@@ -940,3 +940,11 @@ Release|x64 (Rebuild) — 0 предупреждений / 0 ошибок.
 - windows/FlyThemeControls.h: do not owner-draw buttons with BS_BITMAP/BS_ICON (keeps their images).
 - Build not run in this environment (no Docker, no MSBuild in PATH); follow-up: Debug|x64+Release|x64 Rebuild and smoke run on Windows 10/11.
 - windows/FlyThemeControls.h: tooltips use the dark tip background/text; the status-bar tooltips of MainFrm/BaseChatFrame are themed after creation.
+
+## 2026-12-20 (dark theme, branch dark-theme)
+- windows/InputBox.cpp: theme-aware owner window background and WM_CTLCOLOR* in the dark theme, dark title bar, dark mode for child controls; the no-op WM_CTLCOLORSTATIC send is removed.
+- windows/flattabctrl.h: MDI child frames paint their client area with the dark dialog brush in the dark theme.
+- windows/SearchFrm.cpp: owner-drawn status-bar progress and its text use FlyTheme colors.
+- client/FlyFeatures/GradientLabel.h: dark-theme gradient start/stop colors; the inactive color keeps the previous value in the light theme.
+- windows/DimEdit.h: placeholder text uses the theme-aware COLOR_GRAYTEXT by default.
+- Build/check not run in this environment (no Docker, no MSBuild in PATH); follow-up: Debug|x64+Release|x64 Rebuild and smoke run.

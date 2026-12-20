@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "InputBox.h"
 #include "WinUtil.h"
+#include "Colors.h"
 
 HFONT CInputBox::m_hFont = NULL;
 HWND  CInputBox::m_hWndInputBox = NULL;
@@ -49,7 +50,7 @@ CInputBox::CInputBox(HWND hWndParent) : m_Text(nullptr)
 		wcex.hInstance      = hInst;
 		wcex.hIcon          = NULL;//LoadIcon(hInst, (LPCTSTR)IDI_MYINPUTBOX);
 		wcex.hCursor        = LoadCursor(NULL, IDC_ARROW);
-		wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW);
+		wcex.hbrBackground  = nullptr;
 		wcex.lpszMenuName   = NULL;
 		wcex.lpszClassName  = _T("InputBox");
 		wcex.hIconSm        = NULL;
@@ -210,7 +211,6 @@ LRESULT CALLBACK CInputBox::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPAR
 
 			// setting font
 			SendMessage(m_hWndPrompt1, WM_SETFONT, (WPARAM)m_hFont, 0);
-			SendMessage(m_hWndPrompt1, WM_CTLCOLORSTATIC, (WPARAM)COLOR_WINDOW, 0);
 			// static Propmpt
 			m_hWndPrompt2 = CreateWindowEx(NULL,
 			                               _T("static"), _T(""),
@@ -226,6 +226,22 @@ LRESULT CALLBACK CInputBox::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPAR
 			
 			SetFocus(m_hWndEditTTH);
 			break;
+		case WM_ERASEBKGND:
+			if (SettingsManager::isDarkTheme())
+			{
+				RECT l_client = { 0 };
+				::GetClientRect(hWnd, &l_client);
+				::FillRect(reinterpret_cast<HDC>(wParam), &l_client, FlyTheme::getDialogBrush());
+			}
+			return 1;
+		case WM_CTLCOLORDLG:
+		case WM_CTLCOLORSTATIC:
+		case WM_CTLCOLOREDIT:
+			if (SettingsManager::isDarkTheme())
+			{
+				return FlyTheme::handleCtlColor(message, wParam, lParam);
+			}
+			return DefWindowProc(hWnd, message, wParam, lParam);
 		case WM_DESTROY:
 		
 			DeleteObject(m_hFont);
@@ -306,6 +322,10 @@ BOOL CInputBox::DoModal(LPCTSTR szCaption, LPCTSTR szPrompt, LPCTSTR szTextMD5, 
 	                                NULL);
 	if (m_hWndInputBox == NULL)
 		return FALSE;
+
+	FlyTheme::applyDarkTitleBar(m_hWndInputBox, SettingsManager::isDarkTheme());
+	WinUtil::applyDarkMode(m_hWndInputBox);
+	WinUtil::applyDarkModeToAllWindows();
 		
 	SetWindowText(m_hWndPrompt, szPrompt);
 	SetWindowText(m_hWndEditMD5, szTextMD5);

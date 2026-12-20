@@ -1585,6 +1585,7 @@ class ATL_NO_VTABLE MDITabChildWindowImpl : public CMDIChildWindowImpl<T, TBase,
 		typedef MDITabChildWindowImpl<T, C, I, I_state, TBase, TWinTraits> thisClass;
 		typedef CMDIChildWindowImpl<T, TBase, TWinTraits> baseClass;
 		BEGIN_MSG_MAP(thisClass)
+		MESSAGE_HANDLER(WM_ERASEBKGND, onEraseBackground)
 		MESSAGE_HANDLER(WM_CLOSE, onClose)
 		MESSAGE_HANDLER(WM_SYSCOMMAND, onSysCommand)
 		MESSAGE_HANDLER(WM_FORWARDMSG, onForwardMsg)
@@ -1601,6 +1602,19 @@ class ATL_NO_VTABLE MDITabChildWindowImpl : public CMDIChildWindowImpl<T, TBase,
 		CHAIN_MSG_MAP(baseClass)
 		END_MSG_MAP()
 		
+		LRESULT onEraseBackground(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& bHandled)
+		{
+			if (!SettingsManager::isDarkTheme())
+			{
+				bHandled = FALSE;
+				return 0;
+			}
+			RECT l_client = { 0 };
+			::GetClientRect(m_hWnd, &l_client);
+			::FillRect(reinterpret_cast<HDC>(wParam), &l_client, FlyTheme::getDialogBrush());
+			return 1;
+		}
+
 		HWND Create(HWND hWndParent, ATL::_U_RECT rect = NULL, LPCTSTR szWindowName = NULL,
 		            DWORD dwStyle = 0, DWORD dwExStyle = 0,
 		            UINT nMenuID = 0, LPVOID lpCreateParam = NULL)

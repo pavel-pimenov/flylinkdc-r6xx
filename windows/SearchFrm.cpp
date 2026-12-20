@@ -927,19 +927,20 @@ LRESULT SearchFrame::onDrawItem(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& b
 			const uint64_t now = GET_TICK();
 			const uint64_t length = min((uint64_t)(rc.right - rc.left), (rc.right - rc.left) * (now - m_searchStartTime) / l_delta);
 			
-			OperaColors::FloodFill(dc, rc.left, rc.top, rc.left + (LONG)length, rc.bottom, RGB(128, 128, 128), RGB(160, 160, 160));
+			OperaColors::FloodFill(dc, rc.left, rc.top, rc.left + (LONG)length, rc.bottom,
+			                       FlyTheme::getSysColor(COLOR_HIGHLIGHT), FlyTheme::getChromeBorderColor());
 			
 			dc.SetBkMode(TRANSPARENT);
 			const int textHeight = WinUtil::getTextHeight(dc);
 			const LONG top = rc.top + (rc.bottom - rc.top - textHeight) / 2;
 			
-			dc.SetTextColor(RGB(255, 255, 255));
+			dc.SetTextColor(FlyTheme::getSysColor(COLOR_HIGHLIGHTTEXT));
 			RECT rc2 = rc;
 			rc2.right = rc.left + (LONG)length;
 			dc.ExtTextOut(rc.left + borders[2], top, ETO_CLIPPED, &rc2, m_statusLine.c_str(), m_statusLine.size(), NULL);
 			
 			
-			dc.SetTextColor(Colors::g_textColor);
+			dc.SetTextColor(Colors::getSysColor(COLOR_WINDOWTEXT));
 			rc2 = rc;
 			rc2.left = rc.left + (LONG)length;
 			dc.ExtTextOut(rc.left + borders[2], top, ETO_CLIPPED, &rc2, m_statusLine.c_str(), m_statusLine.size(), NULL);

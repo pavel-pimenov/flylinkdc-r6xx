@@ -36,6 +36,8 @@
 #error GradientLabel.h requires atlctrls.h to be included first
 #endif
 
+#include "../../windows/Colors.h"
+
 #if (_WIN32_IE < 0x0400)
 #error GradientLabel.h requires _WIN32_IE >= 0x0400
 #endif
@@ -190,7 +192,9 @@ class ATL_NO_VTABLE CGradientLabelImpl : public CWindowImpl< T, TBase, TWinTrait
 #endif
 			
 			// Draw the caption background
-			COLORREF clrCptn = m_bActive ?  RGB(106, 181, 255) : 255; 
+			COLORREF clrCptn = SettingsManager::isDarkTheme()
+			                   ? FlyTheme::getSysColor(m_bActive ? COLOR_HIGHLIGHT : COLOR_BTNSHADOW)
+			                   : (m_bActive ? RGB(106, 181, 255) : RGB(255, 0, 0));
 			
 			// Gradient from left to right or from bottom to top
 			COLORREF clrCptnRight = Colors::getSysColor(COLOR_BTNFACE);

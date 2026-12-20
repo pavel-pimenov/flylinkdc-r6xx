@@ -36,6 +36,7 @@
 #include <AtlCrack.h>
 #include "../client/Util.h"
 #include "WinUtil.h"
+#include "Colors.h"
 
 class CDimEdit : public CWindowImpl< CDimEdit, CEdit >
 {
@@ -49,13 +50,13 @@ class CDimEdit : public CWindowImpl< CDimEdit, CEdit >
 			  m_getDlgCodeHandled(false),
 			  m_isDim(true),
 			  m_dimText(_T("<Click here to enter value>")),
-			  m_dimColor(RGB(128, 128, 128))
+			  m_dimColor(Colors::getSysColor(COLOR_GRAYTEXT))
 		{
 		}
 		
 		//  Constructor that initializes the dim text and the color.
 		CDimEdit(const tstring& dimText,
-		         const COLORREF dimColor = RGB(128, 128, 128))
+		         const COLORREF dimColor = Colors::getSysColor(COLOR_GRAYTEXT))
 			: CWindowImpl< CDimEdit, CEdit >(),
 			  m_getDlgCodeHandled(false),
 			  m_isDim(true),
@@ -98,7 +99,7 @@ class CDimEdit : public CWindowImpl< CDimEdit, CEdit >
 		}
 		
 		//  Set the color to display the dim text in.
-		CDimEdit& SetDimColor(const COLORREF dimColor)
+		CDimEdit& SetDimColor(const COLORREF dimColor = Colors::getSysColor(COLOR_GRAYTEXT))
 		{
 			m_dimColor = dimColor;
 			return (*this);

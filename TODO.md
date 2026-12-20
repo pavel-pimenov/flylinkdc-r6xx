@@ -1188,3 +1188,12 @@
 - [x] Buttons with BS_BITMAP/BS_ICON are left to the OS (images preserved).
 - [ ] Build/check still not run: Docker and MSBuild unavailable. Need Debug|x64+Release|x64 Rebuild and smoke run.
 - [x] Status-bar tooltips are themed (dark tip colors), including MainFrm and BaseChatFrame.
+
+## 2026-12-20 (branch dark-theme) - dark theme
+- [x] InputBox: dark owner background/CTLCOLOR, title bar and child controls.
+- [x] MDI child frames: dark client background via MDITabChildWindowImpl::WM_ERASEBKGND.
+- [x] SearchFrame: status-bar progress/text uses FlyTheme colors.
+- [x] GradientLabel: theme-aware gradient colors.
+- [x] DimEdit: theme-aware default placeholder color.
+- [ ] Build/check not run: Docker and MSBuild unavailable. Need Debug|x64+Release|x64 Rebuild and smoke run on Windows 10/11.
+- [ ] Verify dark/light live switch and opened MDI windows after applying the theme.
