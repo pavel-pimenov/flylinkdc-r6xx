@@ -50,7 +50,7 @@ CInputBox::CInputBox(HWND hWndParent) : m_Text(nullptr)
 		wcex.hInstance      = hInst;
 		wcex.hIcon          = NULL;//LoadIcon(hInst, (LPCTSTR)IDI_MYINPUTBOX);
 		wcex.hCursor        = LoadCursor(NULL, IDC_ARROW);
-		wcex.hbrBackground  = nullptr;
+		wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW + 1);
 		wcex.lpszMenuName   = NULL;
 		wcex.lpszClassName  = _T("InputBox");
 		wcex.hIconSm        = NULL;
@@ -232,8 +232,9 @@ LRESULT CALLBACK CInputBox::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPAR
 				RECT l_client = { 0 };
 				::GetClientRect(hWnd, &l_client);
 				::FillRect(reinterpret_cast<HDC>(wParam), &l_client, FlyTheme::getDialogBrush());
+				return 1;
 			}
-			return 1;
+			return DefWindowProc(hWnd, message, wParam, lParam);
 		case WM_CTLCOLORDLG:
 		case WM_CTLCOLORSTATIC:
 		case WM_CTLCOLOREDIT:

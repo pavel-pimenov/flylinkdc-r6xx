@@ -1197,3 +1197,10 @@
 - [x] DimEdit: theme-aware default placeholder color.
 - [ ] Build/check not run: Docker and MSBuild unavailable. Need Debug|x64+Release|x64 Rebuild and smoke run on Windows 10/11.
 - [ ] Verify dark/light live switch and opened MDI windows after applying the theme.
+
+## 2026-12-20 (autonomous session) - dark theme
+План: править только тему, CP1251-файлы — побайтово, коммитить и пушить отдельными шагами; посторонние правки в client/ не трогать.
+- [ ] InputBox: исправить светлую тему после WM_ERASEBKGND (пропуск erase в светлом режиме).
+- [ ] Owner-draw: WaitingUsersFrame, SearchFrm/SearchFrm.cpp, flattabctrl — заменить жёстко заданные цвета на SETTING(...)/FlyTheme.
+- [ ] Проверить активные RGB() в windows/ и client/FlyFeatures/ на неучтённые owner-draw участки.
+- [ ] Коммит/пуш и финальная проверка доступности сборки (Docker/MSBuild отсутствуют).
