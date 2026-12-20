@@ -919,3 +919,24 @@ Release|x64 (Rebuild) — 0 предупреждений / 0 ошибок.
 - client/Util.h — Util::toInt()/	oInt64() использовали toi()/_atoi64(): значение вне диапазона типа — это неопределённое поведение (переполнение знакового типа). Теперь значение насыщается на границах типа (модульные тесты: uild-win/check-strutil.cpp, uild-win/check-tformat.cpp).
 - При разработке обнурён впервые значения насыщались на ноль (знак возведение минуса и даше не поверка) — исправление пойманено пойманено возвращается в записи (внешенний код — теперь ведёт себя насыщение вместо занятия всего на ноль).
 - Проверено, что вез есть работает: после добавления вендора весь сильно собран в репозитории после удаления старых файлов проверены на свежение.
+
+
+## 2026-10-21 (dark theme, continued)
+- windows/FlyThemeDlg.h: apply dark theme using real dialog HWND (WM_CTLCOLOR/SHOW/ACTIVATE), reapply on theme change.
+- windows/Colors.h: WM_CTLCOLOR* uses OPAQUE background (no transparent static text bleed).
+- windows/FlyThemeControls.h: handle msctls_statusbar32 (subclass owner-drawn dark status bar).
+- windows/MainFrm.cpp/BaseChatFrame/PublicHubs/Queue/Search/Spy/WaitingUsers/CDMDebug/DirectoryListing/FlySQLExplorer: apply/subclass dark status bars; quick search bar kept themed.
+- windows/PublicHubsFrm.cpp: WM_CTLCOLOR uses dark handler in dark theme.
+- windows/WinUtil.cpp: redraw all top-level windows after live dark-mode apply.
+- Build not run in this environment (no Docker, no MSBuild in PATH); follow-up: Debug|x64+Release|x64 Rebuild in Docker/VS.
+
+
+## 2026-10-21 (dark theme, final audit)
+- Restored CP1251 Russian comments in windows/BaseChatFrame.cpp/.h, windows/MainFrm.cpp/.h, windows/PublicHubsFrm.cpp, windows/TreePropertySheet.cpp, windows/WinUtil.cpp after editor encoding corruption (0 U+FFFD remaining).
+- windows/MainFrm.cpp: restored updateQuickSearches() call before QuickSearchBoxContainer.SubclassWindow().
+- windows/TreePropertySheet.cpp: onTreeCustomDraw uses COLOR_HIGHLIGHTTEXT/COLOR_HIGHLIGHT for selected items, dialog colors otherwise.
+- windows/FlyThemeDlg.h: apply the theme in onInitDialog() to the parent of the focused control (wParam is not the dialog); apply the dark title bar too.
+- windows/Colors.h: added FlyTheme::applyDarkTitleBar(); windows/WinUtil.cpp reuses it.
+- windows/FlyThemeControls.h: do not owner-draw buttons with BS_BITMAP/BS_ICON (keeps their images).
+- Build not run in this environment (no Docker, no MSBuild in PATH); follow-up: Debug|x64+Release|x64 Rebuild and smoke run on Windows 10/11.
+- windows/FlyThemeControls.h: tooltips use the dark tip background/text; the status-bar tooltips of MainFrm/BaseChatFrame are themed after creation.

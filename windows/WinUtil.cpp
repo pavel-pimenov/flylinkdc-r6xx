@@ -29,6 +29,7 @@
 
 #include "WinUtil.h"
 #include "Colors.h"
+#include "FlyThemeControls.h"
 #include "MainFrm.h"
 #include "LimitEditDlg.h"
 
@@ -1083,6 +1084,7 @@ void Colors::init()
 		WinUtil::initDarkMode();
 		WinUtil::applyDarkMode(WinUtil::g_mainWnd);
 		WinUtil::applyDarkModeToAllWindows();
+		::PostMessage(WinUtil::g_mainWnd, FlyTheme::WM_FLY_THEME_CHANGED, 0, 0);
 		::RedrawWindow(WinUtil::g_mainWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 	}
 }
@@ -3789,18 +3791,7 @@ void WinUtil::SetWindowThemeExplorer(HWND p_hWnd)
 
 void WinUtil::applyDarkTitleBar(HWND p_hWnd)
 {
-	const HMODULE l_dwmapi = ::LoadLibrary(_T("dwmapi.dll"));
-	if (l_dwmapi)
-	{
-		typedef HRESULT(WINAPI* DwmSetWindowAttributeFn)(HWND, DWORD, LPCVOID, DWORD);
-		const DwmSetWindowAttributeFn l_setAttr = (DwmSetWindowAttributeFn)::GetProcAddress(l_dwmapi, "DwmSetWindowAttribute");
-		if (l_setAttr)
-		{
-			const BOOL l_dark = SettingsManager::isDarkTheme() ? TRUE : FALSE;
-			l_setAttr(p_hWnd, 20, &l_dark, sizeof(l_dark)); // DWMWA_USE_IMMERSIVE_DARK_MODE = 20
-		}
-		::FreeLibrary(l_dwmapi);
-	}
+	FlyTheme::applyDarkTitleBar(p_hWnd, SettingsManager::isDarkTheme());
 }
 namespace
 {
@@ -3823,6 +3814,7 @@ namespace
 		if (l_pid == static_cast<DWORD>(p_lParam))
 		{
 			WinUtil::applyDarkMode(p_hWnd);
+			::RedrawWindow(p_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME | RDW_UPDATENOW);
 		}
 		return TRUE;
 	}

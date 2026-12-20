@@ -17,6 +17,7 @@
  */
 
 #include "stdafx.h"
+#include "FlyThemeControls.h"
 #include "SpyFrame.h"
 #include "SearchFrm.h"
 #include "MainFrm.h"
@@ -46,6 +47,8 @@ LRESULT SpyFrame::OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, 
 {
 	CreateSimpleStatusBar(ATL_IDS_IDLEMESSAGE, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | SBARS_SIZEGRIP);
 	ctrlStatus.Attach(m_hWndStatusBar);
+	WinUtil::applyDarkMode(m_hWndStatusBar);
+	FlyTheme::subclassDarkStatusBar(m_hWndStatusBar);
 	
 	ctrlSearches.Create(m_hWnd, rcDefault, NULL, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
 	                    WS_HSCROLL | WS_VSCROLL | LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SINGLESEL, WS_EX_CLIENTEDGE, IDC_RESULTS);

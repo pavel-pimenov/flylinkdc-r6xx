@@ -21,6 +21,7 @@
 #include "HubFrame.h"
 #include "../client/BZUtils.h"
 #include "../client/FlyFeatures/flyServer.h"
+#include "FlyThemeControls.h"
 
 int PublicHubsFrame::columnIndexes[] =
 {
@@ -75,6 +76,8 @@ LRESULT PublicHubsFrame::onCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPa
 {
 	CreateSimpleStatusBar(ATL_IDS_IDLEMESSAGE, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | SBARS_SIZEGRIP);
 	ctrlStatus.Attach(m_hWndStatusBar);
+	WinUtil::applyDarkMode(m_hWndStatusBar);
+	FlyTheme::subclassDarkStatusBar(m_hWndStatusBar);
 	
 	int w[3] = { 0, 0, 0 };
 	ctrlStatus.SetParts(3, w);
@@ -582,6 +585,10 @@ LRESULT PublicHubsFrame::onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOO
 	const HDC hDC = (HDC)wParam;
 	if (uMsg == WM_CTLCOLORLISTBOX ||  hWnd == ctrlFilter.m_hWnd || hWnd == ctrlFilterSel.m_hWnd)
 	{
+		if (SettingsManager::isDarkTheme())
+		{
+			return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+		}
 		return Colors::setColor(hDC);
 	}
 	bHandled = FALSE;

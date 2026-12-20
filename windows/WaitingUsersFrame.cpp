@@ -17,6 +17,7 @@
  */
 
 #include "stdafx.h"
+#include "FlyThemeControls.h"
 
 #include "../client/ClientManager.h"
 #include "../client/QueueManager.h"
@@ -61,6 +62,8 @@ LRESULT WaitingUsersFrame::onCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*l
 	// status bar
 	CreateSimpleStatusBar(ATL_IDS_IDLEMESSAGE, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | SBARS_SIZEGRIP);
 	ctrlStatus.Attach(m_hWndStatusBar);
+	WinUtil::applyDarkMode(m_hWndStatusBar);
+	FlyTheme::subclassDarkStatusBar(m_hWndStatusBar);
 	
 	m_ctrlList.Create(m_hWnd, rcDefault, NULL, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
 	                  WS_HSCROLL | WS_VSCROLL | LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS, WS_EX_CLIENTEDGE, IDC_UPLOAD_QUEUE);

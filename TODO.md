@@ -1167,3 +1167,24 @@
   `SetPreferredAppMode(ForceDark)`); на Windows 10 22H2 с светлой системной
   темой ОС не рисует тёмными Win32-контролы.
 - [ ] Финальный Rebuild обеих конфигураций.
+
+
+## 2026-10-21 (session continuation) - dark theme
+- [x] CFlyThemeDlg applies to real dialog HWND and reapplies on WM_FLY_THEME_CHANGED/live switch.
+- [x] WM_CTLCOLORSTATIC uses OPAQUE bg in dark mode (less bleed-through).
+- [x] Status bars subclassed/painted dark (generic msctls_statusbar32 + frame status bars).
+- [x] PublicHubs filter/list WM_CTLCOLOR respects dark theme.
+- [x] FlyThemeDlg.h/FlyThemeControls.h are present in vcxproj/filters.
+- [ ] Build/check not run: Docker and MSBuild unavailable in this environment. Need Debug|x64+Release|x64 Rebuild and smoke run.
+- [ ] Verify on Windows 10/11: menu/toolbar/command bar, status bars, combo/list/edit inside dialogs, live Light<->Dark switch.
+
+
+## 2026-10-21 (final audit) - dark theme
+- [x] Restore CP1251 comments corrupted by the editor (0 U+FFFD left).
+- [x] Restore updateQuickSearches() in MainFrm::OnCreate.
+- [x] TreePropertySheet selection uses dark highlight colors.
+- [x] CFlyThemeDlg applies the theme from onInitDialog() to the parent of the focused control.
+- [x] Dark title bar for dialogs via FlyTheme::applyDarkTitleBar().
+- [x] Buttons with BS_BITMAP/BS_ICON are left to the OS (images preserved).
+- [ ] Build/check still not run: Docker and MSBuild unavailable. Need Debug|x64+Release|x64 Rebuild and smoke run.
+- [x] Status-bar tooltips are themed (dark tip colors), including MainFrm and BaseChatFrame.

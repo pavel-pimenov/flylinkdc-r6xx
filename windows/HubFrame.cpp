@@ -1299,7 +1299,7 @@ bool HubFrame::updateUser(const OnlineUserPtr& p_ou, const int p_index_column)
 		{
 			if (m_client->is_all_my_info_loaded())
 			{
-				m_needsResort |= ui->is_update(m_ctrlUsers->getSortColumn());
+				m_needsResort |= ui->is_update(m_ctrlUsers->getRealSortColumn());
 			}
 			InsertUserList(ui);
 			return true;
@@ -1332,7 +1332,7 @@ bool HubFrame::updateUser(const OnlineUserPtr& p_ou, const int p_index_column)
 				// [!] TODO if (m_client->is_all_my_info_loaded()) // TODO нельзя тут отключать иначе глючит обновления своего ника если хаб PtoX у самого себя шара = 0
 				if (m_ctrlUsers)
 				{
-					m_needsResort |= ui->is_update(m_ctrlUsers->getSortColumn());
+					m_needsResort |= ui->is_update(m_ctrlUsers->getRealSortColumn());
 					const int pos = m_ctrlUsers->findItem(ui);
 					if (pos != -1)
 					{

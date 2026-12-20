@@ -17,6 +17,7 @@
  */
 
 #include "stdafx.h"
+#include "FlyThemeControls.h"
 #include "Resource.h"
 
 #include "../client/util_flylinkdc.h"
@@ -215,6 +216,8 @@ LRESULT DirectoryListingFrame::OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM
 {
 	CreateSimpleStatusBar(ATL_IDS_IDLEMESSAGE, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | SBARS_SIZEGRIP);
 	ctrlStatus.Attach(m_hWndStatusBar);
+	WinUtil::applyDarkMode(m_hWndStatusBar);
+	FlyTheme::subclassDarkStatusBar(m_hWndStatusBar);
 	ctrlStatus.SetFont(Fonts::g_boldFont);
 	statusContainer.SubclassWindow(ctrlStatus.m_hWnd);
 	

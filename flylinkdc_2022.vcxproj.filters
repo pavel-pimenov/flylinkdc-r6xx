@@ -588,6 +588,12 @@
     <ClInclude Include="windows\JAControl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="windows\FlyThemeControls.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="windows\FlyThemeDlg.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="windows\FlyUpdateDlg.h">
       <Filter>Header Files</Filter>
     </ClInclude>

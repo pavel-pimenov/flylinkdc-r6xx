@@ -48,6 +48,7 @@ class TreePropertySheet : public CPropertySheetImpl<TreePropertySheet>,
 			tree_icons.Destroy();
 		}
 		enum { WM_USER_INITDIALOG = WM_APP + 501 };
+		enum { TIMER_APPLY_DARK = 0x5448 };
 		enum { TAB_MESSAGE_MAP = 13 };
 		TreePropertySheet(ATL::_U_STRINGorID title = (LPCTSTR)NULL, UINT uStartPage = 0, HWND hWndParent = NULL) :
 			CPropertySheetImpl<TreePropertySheet>(title, uStartPage, hWndParent)
@@ -74,6 +75,7 @@ class TreePropertySheet : public CPropertySheetImpl<TreePropertySheet>,
 		MESSAGE_HANDLER(WM_USER_INITDIALOG, onInitDialog)
 		MESSAGE_HANDLER(WM_NOTIFYFORMAT, onNotifyFormat)
 		NOTIFY_HANDLER(IDC_PAGE, TVN_SELCHANGED, onSelChanged)
+		NOTIFY_HANDLER(IDC_PAGE, NM_CUSTOMDRAW, onTreeCustomDraw)
 #ifdef SCALOLAZ_PROPPAGE_TRANSPARENCY
 		MESSAGE_HANDLER(WM_HSCROLL, onTranspChanged)    // TrackBar control
 #endif
@@ -88,6 +90,7 @@ class TreePropertySheet : public CPropertySheetImpl<TreePropertySheet>,
 		LRESULT onSetCurSel(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled);
 		
 		LRESULT onSelChanged(int idCtrl, LPNMHDR pnmh, BOOL& bHandled);
+		LRESULT onTreeCustomDraw(int idCtrl, LPNMHDR pnmh, BOOL& bHandled);
 #ifdef SCALOLAZ_PROPPAGE_TRANSPARENCY
 		LRESULT onTranspChanged(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/);
 #endif

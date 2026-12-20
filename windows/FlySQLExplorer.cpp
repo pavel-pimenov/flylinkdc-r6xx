@@ -1,5 +1,6 @@
 
 #include "stdafx.h"
+#include "FlyThemeControls.h"
 
 #ifdef FLYLINKDC_USE_SQL_EXPLORER
 
@@ -74,6 +75,8 @@ LRESULT FlySQLExplorer::OnCreate(UINT, WPARAM, LPARAM, BOOL& bHandled)
 	// Создаем статусбар
 	CreateSimpleStatusBar(ATL_IDS_IDLEMESSAGE, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | SBARS_SIZEGRIP);
 	m_ctrlStatus.Attach(m_hWndStatusBar);
+	WinUtil::applyDarkMode(m_hWndStatusBar);
+	FlyTheme::subclassDarkStatusBar(m_hWndStatusBar);
 	m_ctrlStatus.SetFont(Fonts::g_systemFont);
 	m_statusContainer.SubclassWindow(m_ctrlStatus.m_hWnd);
 	

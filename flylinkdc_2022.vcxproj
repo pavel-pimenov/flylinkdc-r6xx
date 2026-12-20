@@ -405,6 +405,8 @@
     <ClInclude Include="windows\FinishedULFrame.h" />
     <ClInclude Include="windows\FlatTabCtrl.h" />
     <ClInclude Include="windows\FlySQLExplorer.h" />
+    <ClInclude Include="windows\FlyThemeControls.h" />
+    <ClInclude Include="windows\FlyThemeDlg.h" />
     <ClInclude Include="windows\FlyUpdateDlg.h" />
     <ClInclude Include="windows\FolderTree.h" />
     <ClInclude Include="windows\GeneralPage.h" />

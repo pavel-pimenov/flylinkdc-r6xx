@@ -146,12 +146,9 @@ namespace FlyTheme
 	inline LRESULT handleCtlColor(UINT p_uMsg, WPARAM p_wParam, LPARAM /*p_lParam*/)
 	{
 		HDC l_hdc = reinterpret_cast<HDC>(p_wParam);
-		// the static controls are painted with the background of the dialog,
-		// the rest of the controls paint their own background
-		const bool l_isStatic = (p_uMsg == WM_CTLCOLORSTATIC);
 		::SetTextColor(l_hdc, getDialogTextColor());
 		::SetBkColor(l_hdc, getDialogBgColor());
-		::SetBkMode(l_hdc, l_isStatic ? TRANSPARENT : OPAQUE);
+		::SetBkMode(l_hdc, OPAQUE);
 		return (LRESULT)getDialogBrush();
 	}
 
@@ -204,7 +201,30 @@ namespace FlyTheme
 		}
 		if (s_setWindowTheme)
 		{
-			s_setWindowTheme(p_hWnd, p_theme, nullptr);
+			// the empty sub-id list is required to really remove the theme:
+			// SetWindowTheme(hwnd, L"", nullptr) keeps the previous theme
+			s_setWindowTheme(p_hWnd, p_theme, p_theme ? L"" : nullptr);
+		}
+	}
+
+	// The dark title bar of the window (Windows 10 1809 and newer). The theme
+	// of the title bar follows the system theme of the OS, not the theme of the
+	// application: the attribute must be set for every top-level window when
+	// the application uses the dark theme.
+	inline void applyDarkTitleBar(HWND p_hWnd, bool p_dark)
+	{
+		typedef HRESULT(WINAPI *DwmSetWindowAttributeFn)(HWND, DWORD, LPCVOID, DWORD);
+		const HMODULE l_dwmapi = ::LoadLibrary(_T("dwmapi.dll"));
+		if (l_dwmapi)
+		{
+			const DwmSetWindowAttributeFn l_setAttr = reinterpret_cast<DwmSetWindowAttributeFn>(
+				::GetProcAddress(l_dwmapi, "DwmSetWindowAttribute"));
+			if (l_setAttr)
+			{
+				const BOOL l_dark = p_dark ? TRUE : FALSE;
+				l_setAttr(p_hWnd, 20, &l_dark, sizeof(l_dark)); // DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+			}
+			::FreeLibrary(l_dwmapi);
 		}
 	}
 
@@ -230,29 +250,10 @@ namespace FlyTheme
 		return false;
 	}
 
-	// Applies the dark mode of the OS to the window and to all its children.
-	inline void applyDarkModeToWindow(HWND p_hWnd, bool p_dark)
-	{
-		if (!p_hWnd)
-		{
-			return;
-		}
-		wchar_t l_class[64] = { 0 };
-		if (::GetClassName(p_hWnd, l_class, _countof(l_class)))
-		{
-			if (isDarkThemeWindowClass(l_class))
-			{
-				setWindowTheme(p_hWnd, p_dark ? L"DarkMode_Explorer" : nullptr);
-			}
-			// the per window opt-in is required for the controls that are not a
-			// part of the "DarkMode_Explorer" theme
-			allowDarkModeForWindow(p_hWnd, p_dark);
-		}
-		for (HWND l_child = ::GetWindow(p_hWnd, GW_CHILD); l_child; l_child = ::GetWindow(l_child, GW_HWNDNEXT))
-		{
-			applyDarkModeToWindow(l_child, p_dark);
-		}
-	}
+	// The message is sent to the main window when the user changes the theme:
+	// the parts of the frame that are painted by the application itself must be
+	// re-painted with the new colors.
+	const UINT WM_FLY_THEME_CHANGED = WM_APP + 243;
 }
 
 #endif // DCPLUSPLUS_FLY_THEME_COLORS_H

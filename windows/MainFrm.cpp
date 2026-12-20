@@ -39,6 +39,7 @@
 #endif
 #include "WaitingUsersFrame.h"
 #include "LineDlg.h"
+#include "FlyThemeControls.h"
 #include "HashProgressDlg.h"
 #include "RebuildMediainfoProgressDlg.h"
 #include "PrivateFrame.h"
@@ -477,6 +478,34 @@ void MainFrame::createMainMenu(void)
 	
 	#pragma warning(suppress:6387)
 	SetMenu(NULL);  // remove old menu
+
+	applyThemeToCommandBar();
+}
+
+void MainFrame::applyThemeToCommandBar()
+{
+	if (!m_CmdBar.IsWindow())
+	{
+		return;
+	}
+	// the command bar is painted by WTL with the system colors of the light
+	// theme: the flat drawing must be disabled in the dark theme so the
+	// notification NM_CUSTOMDRAW is not handled by WTL and the colors of the
+	// text are set by the dark theme
+	m_CmdBar.GetSystemSettings();
+	if (SettingsManager::isDarkTheme())
+	{
+		m_CmdBar.m_bFlatMenus = false;
+	}
+	m_CmdBar.Invalidate();
+}
+
+LRESULT MainFrame::onThemeChanged(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled)
+{
+	bHandled = TRUE;
+	applyThemeToCommandBar();
+	Invalidate();
+	return 0;
 }
 
 void MainFrame::createTrayMenu()
@@ -655,12 +684,14 @@ LRESULT MainFrame::OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 	// the dark mode of the OS must be applied to the menu bar, the toolbars and
 	// the status bar: they are created after the theme of the application
 	WinUtil::applyDarkMode(m_hWnd);
+	applyThemeToCommandBar();
 	ctrlUpdateProgress.SetStep(1);
 	
 	tabAWAYMenu.CreatePopupMenu();
 	tabAWAYMenu.AppendMenu(MF_STRING, IDC_STATUS_AWAY_ON_OFF, CTSTRING(AWAY));
 	
 	m_ctrlLastLines.Create(m_ctrlStatus, rcDefault, NULL, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP | TTS_BALLOON, WS_EX_TOPMOST);
+	WinUtil::applyDarkMode(m_ctrlLastLines.m_hWnd);
 	m_ctrlLastLines.SetWindowPos(HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 	m_ctrlLastLines.AddTool(m_ctrlStatus.m_hWnd);
 	m_ctrlLastLines.SetDelayTime(TTDT_AUTOPOP, 15000);
@@ -672,6 +703,7 @@ LRESULT MainFrame::OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 	WinUtil::g_tabCtrl = &m_ctrlTab;
 	
 	m_transferView.Create(m_hWnd);
+	WinUtil::applyDarkMode(m_transferView.m_hWnd);
 	ViewTransferView(BOOLSETTING(SHOW_TRANSFERVIEW));
 	
 	tuneTransferSplit();
@@ -1213,15 +1245,15 @@ HWND MainFrame::createQuickSearchBar()
 		                      WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL, 0);
 		                      
 		updateQuickSearches();
-		
+
 		QuickSearchBoxContainer.SubclassWindow(QuickSearchBox.m_hWnd);
 		QuickSearchBox.SetExtendedUI();
 		QuickSearchBox.SetFont(Fonts::g_systemFont, FALSE);
-		
+
 		POINT pt;
 		pt.x = 10;
 		pt.y = 10;
-		
+
 		HWND hWnd = QuickSearchBox.ChildWindowFromPoint(pt);
 		if (hWnd != NULL && !QuickSearchEdit.IsWindow() && hWnd != QuickSearchBox.m_hWnd)
 		{

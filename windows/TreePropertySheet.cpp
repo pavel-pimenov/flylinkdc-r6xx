@@ -21,6 +21,7 @@
 #include "TreePropertySheet.h"
 #include "ResourceLoader.h"
 #include "WinUtil.h"
+#include "FlyThemeControls.h"
 
 static const TCHAR SEPARATOR = _T('\\');
 
@@ -39,11 +40,26 @@ int TreePropertySheet::PropSheetProc(HWND hwndDlg, UINT uMsg, LPARAM lParam)
 LRESULT TreePropertySheet::onDestroy(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled)
 {
 	bHandled = FALSE;
+	KillTimer(TIMER_APPLY_DARK);
 	safe_destroy_timer();
 	return 0;
 }
 LRESULT TreePropertySheet::onTimer(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& /*bHandled*/)
 {
+	if (wParam == TIMER_APPLY_DARK)
+	{
+		// the theme of the controls can be changed only after the property
+		// sheet is visible: the controls keep the light system colors until
+		// they are shown
+		if (!IsWindowVisible())
+		{
+			SetTimer(TIMER_APPLY_DARK, 50);
+			return 0;
+		}
+		KillTimer(TIMER_APPLY_DARK);
+		WinUtil::applyDarkMode(m_hWnd);
+		return 0;
+	}
 	onTimerSec();
 	return 0;
 }
@@ -61,6 +77,11 @@ LRESULT TreePropertySheet::onInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM
 	CenterWindow(GetParent());
 	addTree();
 	fillTree();
+	// a property sheet does not receive WM_INITDIALOG: the dark mode of the OS
+	// must be applied to the tree and to the controls of the pages explicitly
+	setThemeWindow(m_hWnd);
+	WinUtil::applyDarkMode(m_hWnd);
+	SetTimer(TIMER_APPLY_DARK, 50);
 	m_offset = 0;
 #ifdef SCALOLAZ_PROPPAGE_HELPLINK
 	if (BOOLSETTING(SETTINGS_WINDOW_WIKIHELP))
@@ -434,6 +455,36 @@ HTREEITEM TreePropertySheet::findItem(int page, HTREEITEM start)
 		start = ctrlTree.GetNextSiblingItem(start);
 	}
 	return NULL;
+}
+
+LRESULT TreePropertySheet::onTreeCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHandled)
+{
+	if (!SettingsManager::isDarkTheme())
+	{
+		bHandled = FALSE;
+		return CDRF_DODEFAULT;
+	}
+	LPNMTVCUSTOMDRAW l_cd = reinterpret_cast<LPNMTVCUSTOMDRAW>(pnmh);
+	if (l_cd->nmcd.dwDrawStage == CDDS_PREPAINT)
+	{
+		return CDRF_NOTIFYITEMDRAW;
+	}
+	if (l_cd->nmcd.dwDrawStage == CDDS_ITEMPREPAINT)
+	{
+		const bool l_selected = (l_cd->nmcd.uItemState & CDIS_SELECTED) != 0;
+		if (l_selected)
+		{
+			l_cd->clrText = FlyTheme::getSysColor(COLOR_HIGHLIGHTTEXT);
+			l_cd->clrTextBk = FlyTheme::getSysColor(COLOR_HIGHLIGHT);
+		}
+		else
+		{
+			l_cd->clrText = FlyTheme::getDialogTextColor();
+			l_cd->clrTextBk = FlyTheme::getDialogBgColor();
+		}
+		return CDRF_NEWFONT;
+	}
+	return CDRF_DODEFAULT;
 }
 
 LRESULT TreePropertySheet::onSelChanged(int /*idCtrl*/, LPNMHDR pnmh, BOOL& /* bHandled */)

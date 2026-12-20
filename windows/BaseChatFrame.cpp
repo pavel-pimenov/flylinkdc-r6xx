@@ -21,6 +21,7 @@
 #include "../client/QueueManager.h"
 #include "../client/GeoManager.h"
 #include "../client/FlyFeatures/flyServer.h"
+#include "FlyThemeControls.h"
 
 LRESULT BaseChatFrame::OnCreate(HWND p_hWnd, RECT &rcDefault)
 {
@@ -38,8 +39,11 @@ void BaseChatFrame::createStatusCtrl(HWND p_hWndStatusBar)
 {
 	m_ctrlStatus = new CStatusBarCtrl;
 	m_ctrlStatus->Attach(p_hWndStatusBar);
+	WinUtil::applyDarkMode(p_hWndStatusBar);
+	FlyTheme::subclassDarkStatusBar(p_hWndStatusBar);
 	m_ctrlLastLinesToolTip = new CFlyToolTipCtrl;
 	m_ctrlLastLinesToolTip->Create(m_ctrlStatus->m_hWnd, m_MessagePanelRECT, _T("Fly_BaseChatFrame_ToolTips"), WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP | TTS_BALLOON, WS_EX_TOPMOST);
+	WinUtil::applyDarkMode(m_ctrlLastLinesToolTip->m_hWnd);
 	m_ctrlLastLinesToolTip->SetWindowPos(HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 	m_ctrlLastLinesToolTip->AddTool(m_ctrlStatus->m_hWnd);
 	m_ctrlLastLinesToolTip->SetDelayTime(TTDT_AUTOPOP, 15000);
