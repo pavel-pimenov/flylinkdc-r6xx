@@ -1,0 +1,98 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{C1A2B3C4-D5E6-47A8-9B0C-112233445566}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>flylinkdc_wx_core</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="windows\wxwidgets.props" />
+  </ImportGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(SolutionDir)compiled\</OutDir>
+    <IntDir>$(SolutionDir)vc17\$(Platform)\$(Configuration)\$(ProjectName)\</IntDir>
+    <TargetName>FlylinkDC_wx_core_x64</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;__WXMSW__;wxNO_RC_MANIFEST;FLYLINKDC_USE_WX;FLYLINKDC_WITH_CORE;WIN32;_UNICODE;UNICODE;BOOST_ALL_NO_LIB;BOOST_USE_WINDOWS_H;_HAS_STD_BYTE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>false</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <AdditionalIncludeDirectories>$(ProjectDir)boost;$(ProjectDir)bzip2;$(ProjectDir)zlib-ng;$(ProjectDir)openssl\include;$(ProjectDir)MediaInfoLib\Source;$(ProjectDir)Zenlib\Source;$(ProjectDir)leveldb;$(ProjectDir)leveldb\include;$(ProjectDir)leveldb\port\win;$(ProjectDir)jsoncpp\include;$(ProjectDir)client;$(ProjectDir)libtorrent\include;$(ProjectDir)maxminddb;$(ProjectDir)selene\include;$(ProjectDir)lua;$(ProjectDir)windows;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <AdditionalLibraryDirectories>$(SolutionDir)vc17\$(Platform)\$(Configuration)\client;$(SolutionDir)vc17\$(Platform)\$(Configuration)\boost;$(SolutionDir)vc17\$(Platform)\$(Configuration)\bzip2;$(SolutionDir)vc17\$(Platform)\$(Configuration)\LevelDB;$(SolutionDir)vc17\$(Platform)\$(Configuration)\libtorrent;$(SolutionDir)vc17\$(Platform)\$(Configuration)\lua;$(SolutionDir)vc17\$(Platform)\$(Configuration)\MediaInfoLib;$(SolutionDir)vc17\$(Platform)\$(Configuration)\ZenLib;$(SolutionDir)vc17\$(Platform)\$(Configuration)\zlib-ng;$(SolutionDir)vc17\$(Platform)\$(Configuration)\openssl;$(SolutionDir)vc17\$(Platform)\$(Configuration)\GdiOle;$(WXWIDGETS_DIR)\lib\vc_x64_lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>client.lib;boost.lib;bzip2.lib;LevelDB.lib;libtorrent.lib;lua.lib;MediaInfoLib.lib;ZenLib.lib;zlib-ng.lib;openssl.lib;GdiOle.lib;wxmsw39u_aui.lib;wxmsw39u_core.lib;wxbase39u.lib;wxbase39u_net.lib;wxbase39u_xml.lib;wxpng.lib;wxzlib.lib;wxjpeg.lib;wxtiff.lib;wxregexu.lib;wxexpat.lib;wxscintilla.lib;wxlexilla.lib;wxwebp.lib;comctl32.lib;rpcrt4.lib;winmm.lib;advapi32.lib;wsock32.lib;ws2_32.lib;version.lib;oleacc.lib;uxtheme.lib;shlwapi.lib;ole32.lib;oleaut32.lib;uuid.lib;gdiplus.lib;msimg32.lib;wininet.lib;iphlpapi.lib;crypt32.lib;dbghelp.lib;powrprof.lib;Iphlpapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalOptions>/IGNORE:4099 /FORCE:MULTIPLE %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="windows\wxFlylinkAppCore.cpp" />
+    <ClCompile Include="windows\wxMainFrame.cpp" />
+    <ClCompile Include="windows\wxFavHubsFrame.cpp" />
+    <ClCompile Include="windows\wxSearchFrame.cpp" />
+    <ClCompile Include="windows\wxHubFrame.cpp" />
+    <ClCompile Include="windows\wxQueueFrame.cpp" />
+    <ClCompile Include="windows\wxTransfersPane.cpp" />
+    <ClCompile Include="windows\wxUsersFrame.cpp" />
+    <ClCompile Include="windows\wxFinishedFrame.cpp" />
+    <ClCompile Include="windows\wxADLSearchFrame.cpp" />
+    <ClCompile Include="windows\wxTextFrame.cpp" />
+    <ClCompile Include="windows\wxSettingsDialog.cpp" />
+    <ClCompile Include="windows\wxPMFrame.cpp" />
+    <ClCompile Include="windows\wxPublicHubsFrame.cpp" />
+    <ClCompile Include="windows\wxWaitingUsersFrame.cpp" />
+    <ClCompile Include="windows\wxFlylinkTaskBarIcon.cpp" />
+    <ClCompile Include="windows\wxHashProgressFrame.cpp" />
+    <ClCompile Include="windows\wxCDMDebugFrame.cpp" />
+    <ClCompile Include="windows\wxCoreBridgeStubs.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="windows\wxFlylinkApp.h" />
+    <ClInclude Include="windows\wxMainFrame.h" />
+    <ClInclude Include="windows\wxFavHubsFrame.h" />
+    <ClInclude Include="windows\wxSearchFrame.h" />
+    <ClInclude Include="windows\wxHubFrame.h" />
+    <ClInclude Include="windows\wxQueueFrame.h" />
+    <ClInclude Include="windows\wxTransfersPane.h" />
+    <ClInclude Include="windows\wxUsersFrame.h" />
+    <ClInclude Include="windows\wxFinishedFrame.h" />
+    <ClInclude Include="windows\wxADLSearchFrame.h" />
+    <ClInclude Include="windows\wxTextFrame.h" />
+    <ClInclude Include="windows\wxSettingsDialog.h" />
+    <ClInclude Include="windows\wxPMFrame.h" />
+    <ClInclude Include="windows\wxPublicHubsFrame.h" />
+    <ClInclude Include="windows\wxWaitingUsersFrame.h" />
+    <ClInclude Include="windows\wxFlylinkTaskBarIcon.h" />
+    <ClInclude Include="windows\wxHashProgressFrame.h" />
+    <ClInclude Include="windows\wxCDMDebugFrame.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

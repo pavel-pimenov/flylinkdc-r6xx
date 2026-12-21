@@ -979,3 +979,37 @@ Release|x64 (Rebuild) — 0 предупреждений / 0 ошибок.
 - Follow-up: `sqlite` vendored files synced to 3.55.0 amalgamation (3550000); `vendor-update.py` URL aligned to 3550000.
 - Checked upstream versions: libtorrent 2.1.3, boost 1.93.0, lua 5.5.1, sentry-native 0.17.8, ZenLib 0.4.42, MediaInfoLib 26.12 available. Auto-bump not applied where local patches/manifests break (libtorrent 2.1.3 patch conflict; ZenLib 0.4.42 patch conflict; MediaInfoLib 26.12 removes tinyxml2/needs manifest+vcxproj update; boost/lua/sentry major jumps need validation). Kept tree in patched/synced state.
 
+
+## 2026-12-21 (wxWidgets migration, branch wxWidget)
+
+- Created branch `wxWidget` for WTL -> wxWidgets migration; stashed unrelated dark-theme WTL changes as `stash@{0}: On wxwidget: wip-dark-theme-uncommitted` (`AGENTS.md`, `windows/InputBox.cpp`, `windows/MainFrm.cpp`, `windows/OMenu.cpp`).
+- Cleaned `AGENTS.md` (removed Docker/Ubuntu build rule); kept HISTORY/TODO and C++ naming rules (`m_`, `g_`, `p_`, `l_`).
+- Built wxWidgets master as static x64 libs (v143, `/MT`) from `F:\src-git\wxWidgets` into `lib/vc_x64_lib` (no samples/tests/demos).
+- Added standalone wx scaffold: `flylinkdc_wx.vcxproj`, `windows/wxwidgets.props`, `windows/wxFlylinkApp.*`, `windows/wxMainFrame.*` (AUI shell with menus/toolbar/status bar, transfers/log panes, start page).
+- Added wx UI stubs/frames: `windows/wxHubFrame.*` (hub tab with chat/input/filter/users list), `windows/wxFavHubsFrame.*`, `windows/wxSearchFrame.*`; wired Quick Connect, Settings placeholder, Queue/FavHubs/Search actions.
+- Verified: `MSBuild flylinkdc_wx.vcxproj /m /p:Configuration=Release /p:Platform=x64 /v:minimal` builds `compiled/FlylinkDC_wx_x64.exe`; smoke launch returned `running=True`.
+- Core integration attempt (linking existing `client.lib` / calling dcpp startup) is blocked by ABI/dependency mismatch: missing `maxminddb` link input (symbols inside `client.lib`), `boost__type_index__abi` RTTI mismatch (`/GR-` core vs wx exe), unresolved GUI globals/symbols (`g_RAM_*`, `ToolbarManager::load/save`, `g_DisableTestPort`, `g_is_auto_open_queue`). Standalone scaffold restored to buildable state.
+
+- Added more wx stub frames/panes and wired them into the AUI shell: `wxQueueFrame`, `wxTransfersPane`, `wxUsersFrame`, `wxFinishedFrame` (downloads/uploads), `wxADLSearchFrame`, `wxTextFrame` (Notepad/Stats); `wxMainFrame` now opens these from menus/toolbar.
+- Re-verified standalone wx scaffold builds and smoke-runs after each step: `compiled/FlylinkDC_wx_x64.exe` (`MSBuild flylinkdc_wx.vcxproj /m /p:Configuration=Release /p:Platform=x64 /v:minimal`, `running=True`).
+- Investigated core-link path: maxmind symbols are inside `vc17/x64/Release/client/client.lib` (no separate maxminddb.lib produced), but linking `client.lib` still fails due ABI/UI boundary (`boost__type_index__abi` RTTI mismatch and unresolved `g_RAM_*`/`g_DisableTestPort`/`g_is_auto_open_queue`/`ToolbarManager::load/save` from WTL/WinMain code). Kept scaffold standalone/buildable.
+- Added `wxSettingsDialog` (tree+pages), `wxPMFrame` (stub), quick-search field in toolbar (opens search tab), refresh action, transfers pane toggle, UI timer/status polish, About dialog.
+- Updated `wxSearchFrame` to accept initial query; `wxHubFrame` now opens a PM stub tab on user double-click.
+- Verified build+smoke-run after changes: `MSBuild flylinkdc_wx.vcxproj /m /p:Configuration=Release /p:Platform=x64 /v:minimal` -> `compiled/FlylinkDC_wx_x64.exe`.
+- Core integration still blocked (ABI/symbol boundary with existing `client.lib`); wx scaffold remains standalone and buildable.
+
+- Added `wxPublicHubsFrame` and `wxWaitingUsersFrame` stubs and wired them into menus.
+- Added tray icon (`wxFlylinkTaskBarIcon`) with restore/exit and left-double-click toggle; integrated into `wxMainFrame` lifecycle.
+- Fixed `wxWaitingUsersFrame` missing include; rebuilt successfully after each step.
+- Favorite Hubs stub now opens a hub tab on Connect/double-click (uses selected address row).
+- Added `wxPublicHubsFrame`/`wxWaitingUsersFrame`/tray/PM wiring and kept scaffold building.
+- Added `wxHashProgressFrame` stub and menu command.
+- Added singleton page activation helper in `wxMainFrame` (prevents duplicate core tool windows).
+- Verified build after refactor.
+- Added `flylinkdc_wx_core.vcxproj` (experimental): links wx UI with existing `client.lib`/deps using `/GR` and `windows/wxCoreBridgeStubs.cpp` for WTL/GUI globals (`g_RAM_*`, `g_is_auto_open_queue`, `g_DisableTestPort`, `ToolbarManager::load/save`). Builds `compiled/FlylinkDC_wx_core_x64.exe` and smoke-runs.
+- `dcpp::startup/shutdown` not wired yet in core-linked exe (needs safe GUI callback/init bridge); standalone `flylinkdc_wx.vcxproj` kept green.
+
+- Built experimental `flylinkdc_wx_core.vcxproj`: wx UI linked with existing `client.lib`/deps (`/MT`, `/GR-`, v143) using `windows/wxCoreBridgeStubs.cpp` and `windows/wxFlylinkAppCore.cpp`; produces `compiled/FlylinkDC_wx_core_x64.exe`, smoke-run OK.
+- `wxFlylinkAppCore.cpp` supports optional `--init-core` to call `dcpp::startup/preparingCoreToShutdown/shutdown` (default off for safety).
+- Standalone `flylinkdc_wx.vcxproj` still builds; WTL project untouched.
+- Remaining blockers: remove `/FORCE:MULTIPLE`, validate real core init/resources, continue real WTL->wx port (MainFrame/Hub/Queue/Search/Settings).

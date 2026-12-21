@@ -1,6 +1,19 @@
 ﻿
 # TODO
 
+## wxWidget branch (портирование на wxWidgets)
+- [x] Создана ветка wxWidget (от master/dark-theme base).
+- [x] wxWidgets (F:\src-git\wxWidgets) submodules инициализированы (pcre/expat/jpeg/png/tiff/zlib/scintilla/lexilla/...)
+- [x] Сборка статических lib x64 Release: msbuild F:\src-git\wxWidgets\build\msw\wx_vc17.sln /m /p:Configuration=Release /p:Platform=x64 (без samples/tests; только libs). Выход: F:\src-git\wxWidgets\lib\vc_x64_lib (25 .lib).
+- [ ] Собрать Debug x64 static (/p:Configuration=Debug /p:Platform=x64) при необходимости.
+- [x] Добавлен шаблон props: windows/wxwidgets.props (F:\src-git\wxWidgets include/lib, vc_x64_lib).
+- [x] Каркас wx-приложения: windows/wxFlylinkApp.h/.cpp + отдельный проект lylinkdc_wx.vcxproj (сборка: compiled/FlylinkDC_wx_x64.exe, MSVC v145, Release x64, static wx libs).
+- [x] Готовый wx exe запущен (smoke-run): процесс стартовал и работал, затем закрыт после проверки.
+- [ ] Подключить wxWidgets к lylinkdc_2022.vcxproj условно (конфигурация/флаг), не ломая WTL-сборку.
+- [ ] Определить стратегию миграции: параллельный wx entry / постепенная замена окон (WinMain/MDI).
+- [ ] Поэтапный порт UI (окна/диалоги) с сохранения функционала.
+- [ ] Ветка содержит stash с незакоммиченными dark-theme правками: stash@{0} (wip-dark-theme-uncommitted).
+
 Все задачи и план сессии фиксируются здесь, чтобы можно было продолжить работупосле разрыва сессии (пропал интернет, закрыт терминал и т.п.).
 ## Интеграция Sentry (crash reporting)
 Цель: отправлять стек падения в Sentry при краше приложения (Windows x64).
@@ -1211,3 +1224,22 @@
 - [ ] ZenLib 0.4.42 / MediaInfoLib 26.12 ������� (��� ����� ����): ����� ������ ��������� `vendor-patches/zenlib.patch` ��� 0.4.42; MediaInfoLib 26.12 ������ tinyxml2 (����� ��४�� manifest + `mediainfolib/MediaInfoLib_2022.vcxproj`) � ����� ���������� �����. ���� �஢�ન �� ��㯭�.
 - [ ] OpenSSL �� �室����: ������ ��⥫쭠� ����樨 �� 3.0.19 (�. 蠣 ��).
 - [ ] ��ண�/ᡮમ Docker/MSBuild �� ���㭥��.
+
+## 2026-12-21 (wxWidgets migration, branch wxWidget)
+- [x] Создана ветка `wxWidget`; несвязанные незакоммиченные dark-theme правки сохранены в stash `stash@{0}: On wxwidget: wip-dark-theme-uncommitted` (`AGENTS.md`, `windows/InputBox.cpp`, `windows/MainFrm.cpp`, `windows/OMenu.cpp`).
+- [x] `AGENTS.md`: удалено правило про Docker/Ubuntu build (MSVC/x64 сборка).
+- [x] Собран wxWidgets (master, static, x64, v143) из `F:\src-git\wxWidgets` -> `lib/vc_x64_lib` (без samples/tests/demos).
+- [x] Создан каркас wx-приложения: `flylinkdc_wx.vcxproj`, `windows/wxwidgets.props`, `windows/wxFlylinkApp.*`, `windows/wxMainFrame.*` (AUI shell: меню/toolbar/статусбар, transfers/log panes, стартовая вкладка).
+- [x] Добавлены wx-окна/заготовки: `windows/wxHubFrame.*` (+ double-click user -> PM stub), `windows/wxPMFrame.*`, `windows/wxFavHubsFrame.*`, `windows/wxSearchFrame.*` (initial query), `windows/wxQueueFrame.*`, `windows/wxTransfersPane.*`, `windows/wxUsersFrame.*`, `windows/wxFinishedFrame.*` (DL/UL), `windows/wxADLSearchFrame.*`, `windows/wxTextFrame.*` (Notepad/Stats), `windows/wxSettingsDialog.*` (tree/pages).
+- [x] MainFrame: Quick search (toolbar), Refresh action, toggle Transfers pane, About dialog, UI timer/status polish, tray icon (minimize/restore).
+- [x] Добавлены wx-заготовки: `wxPublicHubsFrame`, `wxWaitingUsersFrame`, `wxPMFrame`, `wxFlylinkTaskBarIcon`, `wxHashProgressFrame`.
+- [x] Favorite Hubs: connect/double-click открывает hub-tab (stub address).
+- [x] MainFrame: singleton-открытие основных окон (не плодить дубликаты).
+- [x] Проверено: `MSBuild flylinkdc_wx.vcxproj /m /p:Configuration=Release /p:Platform=x64 /v:minimal` собирает `compiled/FlylinkDC_wx_x64.exe` после каждого шага.
+- [x] Экспериментальная core-сборка: `flylinkdc_wx_core.vcxproj` + `windows/wxFlylinkAppCore.cpp` + `windows/wxCoreBridgeStubs.cpp` (stubs для `g_RAM_*`, `g_is_auto_open_queue`, `g_DisableTestPort`, `g_settings`, `ToolbarManager::load/save/shutdown`). Линкуется с `client.lib`/deps (`/GR-`, `/MT`, v143), собирает `compiled/FlylinkDC_wx_core_x64.exe`, smoke-run OK.
+- [ ] `dcpp::startup/shutdown` в `wxFlylinkAppCore.cpp` подключены под флаг `--init-core` (безопасный дефолт — без init). Нужно проверить реальный init/prefs paths/resources на Windows.
+- [ ] Убрать `/FORCE:MULTIPLE` в `flylinkdc_wx_core.vcxproj`, аккуратно разрешить дубли символов.
+- [ ] Порт реальной логики из WTL (`MainFrm`, Hub/Private/Queue/Search/Settings pages) с сохранением работоспособности WTL-сборки.
+- [ ] Интеграция с core (`client.lib` / dcpp startup-shutdown): блокер ABI/зависимостей (`maxminddb` символы в client.lib, `boost__type_index__abi` RTTI mismatch `/GR-` vs `/GR`, неразрешённые GUI-глобалы `g_RAM_*`, `ToolbarManager::load/save`, `g_DisableTestPort`, `g_is_auto_open_queue`). Нужен мост/сборка в совместимой конфигурации.
+- [ ] Реальный порт MainFrame/Hub/Search/Queue/Settings из WTL (`windows/main.cpp`, `windows/MainFrm.*` и др.) в wx.
+- [ ] Сборка/проверка основного `flylinkdc_2022.sln` после миграционных изменений не выполнялась.

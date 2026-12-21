@@ -1,0 +1,94 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{B7E7A6A1-3D5F-4D2B-9F2D-6A1B2C3D4E5F}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>flylinkdc_wx</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="windows\wxwidgets.props" />
+  </ImportGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(SolutionDir)compiled\</OutDir>
+    <IntDir>$(SolutionDir)vc17\$(Platform)\$(Configuration)\$(ProjectName)\</IntDir>
+    <TargetName>FlylinkDC_wx_x64</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;__WXMSW__;wxNO_RC_MANIFEST;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <AdditionalIncludeDirectories>$(ProjectDir)client;$(ProjectDir)windows;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <AdditionalDependencies>wxmsw39u_aui.lib;wxmsw39u_core.lib;wxbase39u.lib;wxbase39u_net.lib;wxbase39u_xml.lib;wxpng.lib;wxzlib.lib;wxjpeg.lib;wxtiff.lib;wxregexu.lib;wxexpat.lib;wxscintilla.lib;wxlexilla.lib;wxwebp.lib;comctl32.lib;rpcrt4.lib;winmm.lib;advapi32.lib;wsock32.lib;version.lib;oleacc.lib;uxtheme.lib;shlwapi.lib;ole32.lib;oleaut32.lib;uuid.lib;gdiplus.lib;msimg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="windows\wxFlylinkApp.cpp" />
+    <ClCompile Include="windows\wxMainFrame.cpp" />
+    <ClCompile Include="windows\wxFavHubsFrame.cpp" />
+    <ClCompile Include="windows\wxSearchFrame.cpp" />
+    <ClCompile Include="windows\wxHubFrame.cpp" />
+    <ClCompile Include="windows\wxQueueFrame.cpp" />
+    <ClCompile Include="windows\wxTransfersPane.cpp" />
+    <ClCompile Include="windows\wxUsersFrame.cpp" />
+    <ClCompile Include="windows\wxFinishedFrame.cpp" />
+    <ClCompile Include="windows\wxADLSearchFrame.cpp" />
+    <ClCompile Include="windows\wxTextFrame.cpp" />
+    <ClCompile Include="windows\wxSettingsDialog.cpp" />
+    <ClCompile Include="windows\wxPMFrame.cpp" />
+    <ClCompile Include="windows\wxPublicHubsFrame.cpp" />
+    <ClCompile Include="windows\wxWaitingUsersFrame.cpp" />
+    <ClCompile Include="windows\wxFlylinkTaskBarIcon.cpp" />
+    <ClCompile Include="windows\wxHashProgressFrame.cpp" />
+    <ClCompile Include="windows\wxCDMDebugFrame.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="windows\wxFlylinkApp.h" />
+    <ClInclude Include="windows\wxMainFrame.h" />
+    <ClInclude Include="windows\wxFavHubsFrame.h" />
+    <ClInclude Include="windows\wxSearchFrame.h" />
+    <ClInclude Include="windows\wxHubFrame.h" />
+    <ClInclude Include="windows\wxQueueFrame.h" />
+    <ClInclude Include="windows\wxTransfersPane.h" />
+    <ClInclude Include="windows\wxUsersFrame.h" />
+    <ClInclude Include="windows\wxFinishedFrame.h" />
+    <ClInclude Include="windows\wxADLSearchFrame.h" />
+    <ClInclude Include="windows\wxTextFrame.h" />
+    <ClInclude Include="windows\wxSettingsDialog.h" />
+    <ClInclude Include="windows\wxPMFrame.h" />
+    <ClInclude Include="windows\wxPublicHubsFrame.h" />
+    <ClInclude Include="windows\wxWaitingUsersFrame.h" />
+    <ClInclude Include="windows\wxFlylinkTaskBarIcon.h" />
+    <ClInclude Include="windows\wxHashProgressFrame.h" />
+    <ClInclude Include="windows\wxCDMDebugFrame.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
