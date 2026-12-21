@@ -280,7 +280,7 @@ HubFrame::~HubFrame()
 	safe_delete(m_ctrlChatContainer);
 	ClientManager::getInstance()->putClient(m_client);
 	m_client = nullptr;
-	// На форварде падает
+	// пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 	// dcassert(g_frames.find(server) != g_frames.end());
 	// dcassert(g_frames[server] == this);
 	dcassert(m_userMap.empty());
@@ -326,7 +326,7 @@ LRESULT HubFrame::OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, 
 }
 void HubFrame::updateColumnsInfo(const FavoriteHubEntry *p_fhe)
 {
-	if (!m_isUpdateColumnsInfoProcessed) // Апдейт колонок делаем только один раз при первой активации т.к. ListItem не разрушается
+	if (!m_isUpdateColumnsInfoProcessed) // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ.пїЅ. ListItem пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	{
 		FavoriteManager::getInstance()->addListener(this);
 		SettingsManager::getInstance()->addListener(this);
@@ -389,7 +389,7 @@ void HubFrame::updateColumnsInfo(const FavoriteHubEntry *p_fhe)
 		
 		SET_LIST_COLOR_PTR(m_ctrlUsers);
 		m_ctrlUsers->setFlickerFree(Colors::g_bgBrush);
-		// m_ctrlUsers->setSortColumn(-1); // TODO - научится сортировать после активации фрейма а не в начале
+		// m_ctrlUsers->setSortColumn(-1); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 		if (p_fhe && p_fhe->getHeaderSort() >= 0)
 		{
 			m_ctrlUsers->setSortColumn(p_fhe->getHeaderSort());
@@ -518,7 +518,7 @@ void HubFrame::createMessagePanel()
 			dcassert(m_client->getHubUrl() == m_server);
 			const FavoriteHubEntry *fhe = FavoriteManager::getFavoriteHubEntry(m_server);
 			createFavHubMenu(fhe);
-			updateColumnsInfo(fhe); // Настроим колонки списка юзеров
+			updateColumnsInfo(fhe); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 			m_ctrlMessage->SetFocus();
 			if (m_ActivateCounter == 1)
 			{
@@ -527,7 +527,7 @@ void HubFrame::createMessagePanel()
 				{
 					firstLoadAllUsers();
 				}
-				updateSplitterPosition(fhe); // Обновим сплитер
+				updateSplitterPosition(fhe); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 			}
 			l_is_need_update = true;
 		}
@@ -543,8 +543,8 @@ void HubFrame::createMessagePanel()
 #ifdef SCALOLAZ_HUB_MODE
 			HubModeChange();
 #endif
-			UpdateLayout(TRUE); // TODO - сконструировать статус отдельным методом
-			restoreStatusFromCache(); // Восстанавливать статус нужно после UpdateLayout
+			UpdateLayout(TRUE); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+			restoreStatusFromCache(); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ UpdateLayout
 		}
 	}
 }
@@ -565,7 +565,7 @@ void HubFrame::destroyMessagePanel(bool p_is_destroy)
 		            }
 		        }
 		        */
-		safe_destroy_window(m_tooltip_hubframe); // использует m_ctrlSwitchPanels и m_ctrlShowUsers и m_ctrlShowMode
+		safe_destroy_window(m_tooltip_hubframe); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ m_ctrlSwitchPanels пїЅ m_ctrlShowUsers пїЅ m_ctrlShowMode
 		
 #ifdef SCALOLAZ_HUB_MODE
 		safe_destroy_window(m_ctrlShowMode);
@@ -608,7 +608,7 @@ void HubFrame::onBeforeActiveTab(HWND aWnd)
 	if (ClientManager::isStartup() == false)
 	{
 		CFlyLock(g_frames_cs);
-		for (auto i = g_frames.cbegin(); i != g_frames.cend(); ++i) // TODO помнить последний и не перебирать все для разрушения.
+		for (auto i = g_frames.cbegin(); i != g_frames.cend(); ++i) // TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 		{
 			auto& l_frame = i->second;
 			if (!l_frame->isClosedOrShutdown())
@@ -640,7 +640,7 @@ void HubFrame::onInvalidateAfterActiveTab(HWND aWnd)
 			if (m_ctrlStatus)
 			{
 				//m_ctrlStatus->RedrawWindow(NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
-				// TODO подобрать более легкую команду. без этой пропадаю иконки в статусе.
+				// TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 				m_ctrlShowUsers->Invalidate();
 #ifdef SCALOLAZ_HUB_SWITCH_BTN
 				m_ctrlSwitchPanels->Invalidate();
@@ -1016,7 +1016,7 @@ FavoriteHubEntry* HubFrame::addAsFavorite(const FavoriteManager::AutoStartType p
 		addStatus(l_autoConnect ? TSTRING(AUTO_CONNECT_ADDED) : TSTRING(AUTO_CONNECT_REMOVED));
 	}
 	createFavHubMenu(existingHub);
-	dcassert(existingHub); // Функция возвращает иногда nullptr https://crash-server.com/DumpGroup.aspx?ClientID=guest&DumpGroupID=39084
+	dcassert(existingHub); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ nullptr https://crash-server.com/DumpGroup.aspx?ClientID=guest&DumpGroupID=39084
 	return existingHub;
 }
 
@@ -1293,7 +1293,7 @@ bool HubFrame::updateUser(const OnlineUserPtr& p_ou, const int p_index_column)
 			ui = l_item.first->second;
 		}
 	}
-	if (l_is_insert) // Новая запись
+	if (l_is_insert) // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 	{
 		if (m_showUsers)
 		{
@@ -1305,11 +1305,11 @@ bool HubFrame::updateUser(const OnlineUserPtr& p_ou, const int p_index_column)
 			return true;
 		}
 	}
-	if (ui == nullptr) // Юзер скрыт или хаб
+	if (ui == nullptr) // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ
 	{
 		return false;
 	}
-	else // Юзера нашли и нужно обновить
+	else // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	{
 		if (ui->isHidden())
 		{
@@ -1329,24 +1329,24 @@ bool HubFrame::updateUser(const OnlineUserPtr& p_ou, const int p_index_column)
 			if (m_showUsers)
 			{
 				//dcassert(!client->is_all_my_info_loaded());
-				// [!] TODO if (m_client->is_all_my_info_loaded()) // TODO нельзя тут отключать иначе глючит обновления своего ника если хаб PtoX у самого себя шара = 0
+				// [!] TODO if (m_client->is_all_my_info_loaded()) // TODO пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ PtoX пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ = 0
 				if (m_ctrlUsers)
 				{
 					m_needsResort |= ui->is_update(m_ctrlUsers->getRealSortColumn());
 					const int pos = m_ctrlUsers->findItem(ui);
 					if (pos != -1)
 					{
-						// Для невидимых юзеров тоже нужно апдейтить колонки (Шара/сообщения и т.д.
-						// if (pos >= l_top_index && pos <= l_top_index + m_ctrlUsers->GetCountPerPage()) // TODO m_ctrlUsers->GetCountPerPage() закешировать?
+						// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅ/пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅ.пїЅ.
+						// if (pos >= l_top_index && pos <= l_top_index + m_ctrlUsers->GetCountPerPage()) // TODO m_ctrlUsers->GetCountPerPage() пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 						{
 #if 0
 #ifdef _DEBUG
 							const int l_top_index = m_ctrlUsers->GetTopIndex();
 							const int l_item_count = m_ctrlUsers->GetItemCount();
 							
-							//if (Text::toT(ui->getUser()->getLastNick()) == _T("Талисман"))
+							//if (Text::toT(ui->getUser()->getLastNick()) == _T("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ"))
 							//{
-							//  LogManager::message("Талисман");
+							//  LogManager::message("пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ");
 							//}
 							LogManager::message("[!!!!!!!!!!!] bool HubFrame::updateUser! ui->getUser()->getLastNick() = " + ui->getUser()->getLastNick()
 							                    + " top/count_per_page/all_count = " +
@@ -1384,7 +1384,7 @@ bool HubFrame::updateUser(const OnlineUserPtr& p_ou, const int p_index_column)
 					}
 					else
 					{
-						// Не нашли элемент - он спрятан фильтром
+						// пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 						// dcassert(0);
 					}
 				}
@@ -1427,12 +1427,12 @@ void HubFrame::addStatus(const tstring& aLine, const bool bInChat /*= true*/, co
 			const auto l_marker_current_ip = m_last_hub_message.find(l_ipT);
 			if (l_marker_current_ip != tstring::npos)
 			{
-				// 1. Сохраняем последнее сообщение которое приходит от бота или хаба
-				// 2. Если после этого получаем дисконнект - переходим к парсингу последней мессаги хаба.
-				// 3. Ищем упоминание текущего IP в строке
-				// 4. Если нашли - ищем следующий IP и используем его значение при следующем подключении к этому хабу
+				// 1. пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
+				// 2. пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ.
+				// 3. пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ IP пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
+				// 4. пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ IP пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 				
-				// RusHub "В поисковом запросе вы отсылаете неверный IP адрес: 127.0.0.1, ваш реальный IP: 172.23.17.18."
+				// RusHub "пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ IP пїЅпїЅпїЅпїЅпїЅ: 127.0.0.1, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ IP: 172.23.17.18."
 				// <[BOT]VerliHub> Active Search: your IP is not 10.255.252.2 but 10.64.0.135. Disconnecting
 				// <VerliHub> Active Search: Your ip is not 192.168.###.### it is 192.168.###.### bye bye.
 				// <VerliHub> Your reported IP: 192.168.###.### does not match your real IP: 192.168.###.###
@@ -1535,7 +1535,7 @@ void HubFrame::doDisconnected()
 		m_needsUpdateStats = true;
 	}
 }
-#if 0 // Нельзя включит - мигают часы
+#if 0 // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 LRESULT HubFrame::OnSpeakerRange(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& /*bHandled */)
 {
 	if (ClientManager::isBeforeShutdown())
@@ -1651,7 +1651,7 @@ void HubFrame::updateUserJoin(const OnlineUserPtr& p_ou)
 		{
 			if (m_client->is_all_my_info_loaded())
 			{
-				const bool isFavorite = !FavoriteManager::isNoFavUserOrUserBanUpload(p_ou->getUser()); // [!] TODO: в ядро!
+				const bool isFavorite = !FavoriteManager::isNoFavUserOrUserBanUpload(p_ou->getUser()); // [!] TODO: пїЅ пїЅпїЅпїЅпїЅ!
 				const bool isFavNotBan = !FavoriteManager::isNoFavUserOrUserIgnorePrivate(p_ou->getUser());
 				if (isFavorite && isFavNotBan)
 				{
@@ -1748,7 +1748,7 @@ LRESULT HubFrame::onSpeaker(UINT /*uMsg*/, WPARAM /* wParam */, LPARAM /* lParam
 				{
 					const OnlineUserTask& u = static_cast<OnlineUserTask&>(*i->second);
 					m_needsUpdateStats |= updateUser(u.m_ou, COLUMN_EXACT_SHARED);
-					m_needsUpdateStats |= updateUser(u.m_ou, COLUMN_SHARED); // TODO  передать второй параметр
+					m_needsUpdateStats |= updateUser(u.m_ou, COLUMN_SHARED); // TODO  пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				}
 				break;
 #endif
@@ -1909,7 +1909,7 @@ LRESULT HubFrame::onSpeaker(UINT /*uMsg*/, WPARAM /* wParam */, LPARAM /* lParam
 						{
 							m_last_count_resort = l_count_item;
 							m_needsResort = false;
-							m_ctrlUsers->resort(); // убран ресорт если окно не активное!
+							m_ctrlUsers->resort(); // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ!
 #ifdef _DEBUG
 							//LogManager::message("Resort! Hub = " + m_client->getHubUrl() + " count = " + Util::toString(m_ctrlUsers ? l_count_item : 0));
 #endif
@@ -2057,11 +2057,11 @@ void HubFrame::updateWindowText()
 	dcassert(!isClosedOrShutdown());
 	if (isClosedOrShutdown())
 		return;
-	if (ClientManager::isStartup() == false) // Пока конструируемся не нужно апдейтить текст
+	if (ClientManager::isStartup() == false) // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 	{
 		if (m_is_window_text_update)
 		{
-			// TODO - ограничить размер текста
+			// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 			SetWindowText(Text::toT(m_window_text).c_str());
 			m_is_window_text_update = 0;
 			if (m_client->is_all_my_info_loaded())
@@ -2116,11 +2116,11 @@ void HubFrame::UpdateLayout(BOOL bResizeBars /* = TRUE */)
 				szCipherLen = WinUtil::getTextWidth(strCipher, m_ctrlStatus->m_hWnd);
 			}
 			int HubPic = 0;
-			int l_hubIcoSize = 0;   // Ширина иконки режима
+			int l_hubIcoSize = 0;   // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 #ifdef SCALOLAZ_HUB_MODE
 			if (BOOLSETTING(ENABLE_HUBMODE_PIC))
 			{
-				l_hubIcoSize = 22;  // Ширина иконки режима ( 16 px )
+				l_hubIcoSize = 22;  // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ ( 16 px )
 				HubPic += l_hubIcoSize;
 			}
 #endif
@@ -2194,9 +2194,9 @@ void HubFrame::UpdateLayout(BOOL bResizeBars /* = TRUE */)
 		if (m_ctrlStatus)
 		{
 			TuneSplitterPanes();
-			if (!m_showUsers) // Если список пользователей не отображается.
+			if (!m_showUsers) // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 			{
-				if (GetSinglePaneMode() == SPLIT_PANE_NONE) // Если никакая сторона не скрыта.
+				if (GetSinglePaneMode() == SPLIT_PANE_NONE) // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
 				{
 #ifdef SCALOLAZ_HUB_SWITCH_BTN
 					SetSinglePaneMode((m_isClientUsersSwitch == true) ? SPLIT_PANE_LEFT : SPLIT_PANE_RIGHT);
@@ -2205,10 +2205,10 @@ void HubFrame::UpdateLayout(BOOL bResizeBars /* = TRUE */)
 #endif
 				}
 			}
-			else // Если список пользователей отображается.
+			else // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 			{
-				if (GetSinglePaneMode() != SPLIT_PANE_NONE) // Если какая-то сторона скрыта.
-					SetSinglePaneMode(SPLIT_PANE_NONE); // Никакая сторона не скрыта.
+				if (GetSinglePaneMode() != SPLIT_PANE_NONE) // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ-пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
+					SetSinglePaneMode(SPLIT_PANE_NONE); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
 			}
 			SetSplitterRect(rc);
 		}
@@ -2322,11 +2322,11 @@ void HubFrame::TuneSplitterPanes()
 #ifdef SCALOLAZ_HUB_SWITCH_BTN
 		if (m_isClientUsersSwitch == true)
 		{
-			SetSplitterPanes(ctrlClient.m_hWnd, m_ctrlUsers->m_hWnd, false); // Чат, список пользователей.
+			SetSplitterPanes(ctrlClient.m_hWnd, m_ctrlUsers->m_hWnd, false); // пїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 		}
-		else // Если список пользователей слева.
+		else // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.
 		{
-			SetSplitterPanes(m_ctrlUsers->m_hWnd, ctrlClient.m_hWnd, false); // Список пользователей, чат.
+			SetSplitterPanes(m_ctrlUsers->m_hWnd, ctrlClient.m_hWnd, false); // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ.
 		}
 #else
 		SetSplitterPanes(ctrlClient.m_hWnd, m_ctrlUsers->m_hWnd, false);
@@ -2429,9 +2429,9 @@ void HubFrame::storeColumsInfo()
 			        (ClientManager::isStartup() == false && ClientManager::isBeforeShutdown() == false) ||
 			        g_frames.size() == 0 && g_is_change == true
 			   )
-				// Сохраняем только на последней итерации,
-				// или когда не закрываем/запускаем приложение.
-				// или если поменялись размеры колонок
+				// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ,
+				// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ/пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
+				// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 			{
 				FavoriteManager::save_favorites();
 				g_is_change = false;
@@ -2515,7 +2515,7 @@ void HubFrame::clearUserList()
 	//CFlyBusyBool l_busy(m_is_delete_all_items);
 	if (m_ctrlUsers)
 	{
-		CLockRedraw<> l_lock_draw(*m_ctrlUsers); // TODO это нужно или опустить ниже?
+		CLockRedraw<> l_lock_draw(*m_ctrlUsers); // TODO пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ?
 		m_ctrlUsers->DeleteAllItems();
 	}
 	{
@@ -2656,7 +2656,7 @@ void HubFrame::addLine(const Identity& p_from, const bool bMyMess, const bool bT
 		StringMap params;
 		
 		params["message"] = ChatMessage::formatNick(p_from.getNick(), bThirdPerson) + Text::fromT(aLine);
-		// TODO crash "<-FTTBkhv-> Running Verlihub 1.0.0 build Fri Mar 30 2012 ][ Runtime: 5 дн. 15 час. ][ User count: 533"
+		// TODO crash "<-FTTBkhv-> Running Verlihub 1.0.0 build Fri Mar 30 2012 ][ Runtime: 5 пїЅпїЅ. 15 пїЅпїЅпїЅ. ][ User count: 533"
 		if (!extra.empty())
 			params["extra"] = Text::fromT(extra);
 			
@@ -2681,7 +2681,7 @@ LRESULT HubFrame::onTabContextMenu(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, 
 	m_isTabMenuShown = true;
 	OMenu* l_tabMenu = createTabMenu();
 	const string& l_name = m_client->getHubName();
-	l_tabMenu->InsertSeparatorFirst(Text::toT(!l_name.empty() ? (l_name.size() > 50 ? l_name.substr(0, 50) + "…" : l_name) : m_client->getHubUrl()));
+	l_tabMenu->InsertSeparatorFirst(Text::toT(!l_name.empty() ? (l_name.size() > 50 ? l_name.substr(0, 50) + "пїЅ" : l_name) : m_client->getHubUrl()));
 	appendUcMenu(*m_tabMenu, ::UserCommand::CONTEXT_HUB, m_client->getHubUrl());
 	hSysMenu.Attach((wParam == NULL) ? (HMENU)*m_tabMenu : (HMENU)wParam);
 	if (wParam != NULL)
@@ -2982,7 +2982,7 @@ LRESULT HubFrame::onFileReconnect(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWn
 	initShowJoins(fhe);
 	if ((!fhe || fhe->getNick().empty()) && SETTING(NICK).empty())
 	{
-		MessageBox(CTSTRING(ENTER_NICK), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_ICONSTOP | MB_OK);// TODO Добавить адрес хаба в сообщение
+		MessageBox(CTSTRING(ENTER_NICK), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_ICONSTOP | MB_OK);// TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 		return 0;
 	}
 	m_client->reconnect();
@@ -3097,6 +3097,10 @@ LRESULT HubFrame::onHubFrmCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	const HDC hDC = (HDC)wParam;
 	if (m_ctrlFilter && hWnd == m_ctrlFilter->m_hWnd)
 	{
+		if (SettingsManager::isDarkTheme())
+		{
+			return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+		}
 		::SetTextColor(hDC, SETTING(TEXT_SYSTEM_FORE_COLOR));
 		::SetBkColor(hDC, SETTING(TEXT_SYSTEM_BACK_COLOR));
 		return (LRESULT)Colors::g_bgBrush;
@@ -3245,11 +3249,11 @@ void HubFrame::closeAll(size_t thershold)
 {
 	if (thershold == 0)
 	{
-		// Ускорим закрытие всех хабов
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 		FavoriteManager::getInstance()->prepareClose();
 		ClientManager::getInstance()->prepareClose();
-		// ClientManager::getInstance()->prepareClose(); // Отпишемся от подписок клиента
-		// SearchManager::getInstance()->prepareClose(); // Отпишемся от подписок поиска
+		// ClientManager::getInstance()->prepareClose(); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+		// SearchManager::getInstance()->prepareClose(); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 	}
 	{
 		CFlyLock(g_frames_cs);
@@ -3298,7 +3302,7 @@ void HubFrame::timer_process_all()
 	{
 		if (!i->second->isClosedOrShutdown())
 		{
-			i->second->timer_process_internal(); // TODO прокинуть флаг видимости чтобы не обнвлять статус
+			i->second->timer_process_internal(); // TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 		}
 	}
 }
@@ -3354,7 +3358,7 @@ void HubFrame::timer_process_internal()
 				if (!m_is_first_goto_end)
 				{
 					m_is_first_goto_end = true;
-					ctrlClient.GoToEnd(true); // Пока не пашет и не появляется скроллер
+					ctrlClient.GoToEnd(true); // пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				}
 #endif
 			}
@@ -3422,7 +3426,7 @@ void HubFrame::on(Connecting, const Client*) noexcept
 	// speak(ADD_STATUS_LINE, STRING(CONNECTING_TO) + ' ' + l_url_hub + " ...");
 	// force_speak();
 	addStatus(Text::toT(STRING(CONNECTING_TO) + ' ' + l_url_hub + " ..."));
-	// Явно звать addStatus нельзя - вешаемся почему-то
+	// пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ addStatus пїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ-пїЅпїЅ
 	++m_hub_name_update_count;
 }
 void HubFrame::on(ClientListener::Connected, const Client* c) noexcept
@@ -3673,7 +3677,7 @@ void HubFrame::onTimerHubUpdated()
 		
 		setShortHubName(Text::toT(fullHubName));
 		
-		if (!BOOLSETTING(SHOW_FULL_HUB_INFO_ON_TAB)) // Не показываем инфу с хаба
+		if (!BOOLSETTING(SHOW_FULL_HUB_INFO_ON_TAB)) // пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
 		{
 			if (!m_client->getName().empty())
 			{
@@ -4463,7 +4467,7 @@ LRESULT HubFrame::onCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHandled)
 		return CDRF_DODEFAULT;
 	}
 	// http://forums.codeguru.com/showthread.php?512490-NM_CUSTOMDRAW-on-Listview
-	// Последовательность событий при отрисовке
+	// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	//CRect rc;
 	LPNMLVCUSTOMDRAW cd = reinterpret_cast<LPNMLVCUSTOMDRAW>(pnmh);
 	switch (cd->nmcd.dwDrawStage)
@@ -4675,13 +4679,13 @@ LRESULT HubFrame::onCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHandled)
 
 void HubFrame::addDupeUsersToSummaryMenu(ClientManager::UserParams& p_param)
 {
-	// Данная функция ломает меню - http://youtu.be/GaWw-S4ZYJA
-	// Причину пока не знаю - есть краши https://crash-server.com/Problem.aspx?ClientID=guest&ProblemID=27075
-	// L: ретурн убрал, ведь не помогло же! return; // http://www.fly-server.ru/2013/07/flylinkdc-r502-beta92-build-14457.html
+	// пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ - http://youtu.be/GaWw-S4ZYJA
+	// пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ https://crash-server.com/Problem.aspx?ClientID=guest&ProblemID=27075
+	// L: пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ! return; // http://www.fly-server.ru/2013/07/flylinkdc-r502-beta92-build-14457.html
 	/*
 	r502-beta94-x64 build 14474
-	косяк с пкм после alt+d ни куда не делся
-	L: есть значительная вероятность того, что после моего рефакторинга проблемы исчезнут, прошу отписаться.
+	пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ alt+d пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
+	L: пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 	*/
 	vector<std::pair<tstring, UINT> > l_menu_strings;
 	{
@@ -4701,7 +4705,7 @@ void HubFrame::addDupeUsersToSummaryMenu(ClientManager::UserParams& p_param)
 				const auto l_cur_ip = l_id.getUser()->getLastIPfromRAM().to_string();
 				if ((p_param.m_bytesShared && l_id.getBytesShared() == p_param.m_bytesShared) ||
 				        (p_param.m_nick == l_id.getNick()) ||
-				        (!p_param.m_ip.empty() && p_param.m_ip == l_cur_ip)) // .getIpAsString() - нельзя она забирает адрес из базы и тормозит
+				        (!p_param.m_ip.empty() && p_param.m_ip == l_cur_ip)) // .getIpAsString() - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				{
 					tstring info = Text::toT(frame->m_client->getHubName() + " ( " + frame->m_client->getHubUrl() + " ) ") + _T(" - ") + i->second->getText(COLUMN_NICK);
 					const UINT flags = (!p_param.m_ip.empty() && p_param.m_ip == l_cur_ip) ? MF_CHECKED : 0;

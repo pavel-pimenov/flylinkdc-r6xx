@@ -25,23 +25,31 @@
 namespace dcpp {
 
 void GeoManager::init() {
-	geo = std::make_unique<GeoIP>(getDbPath());
+	std::lock_guard<std::mutex> l_lock(m_cs);
+	m_geo = std::make_unique<GeoIP>(getDbPath());
 }
 
 void GeoManager::update() {
-	if (geo) {
-		geo->update();
-		//geo->rebuild();
+	std::lock_guard<std::mutex> l_lock(m_cs);
+	if (m_geo) {
+		m_geo->update();
+		//m_geo->rebuild();
 	}
 }
 
 void GeoManager::close() {
-	geo.reset();
+	std::lock_guard<std::mutex> l_lock(m_cs);
+	m_geo.reset();
 }
 
-string GeoManager::getCountry(const string& ip) const {
-	if (!ip.empty() && geo.get()) {
-		return geo->getCountry(ip);
+string GeoManager::getCountry(const string& p_ip) const {
+	if (p_ip.empty()) {
+		return Util::emptyString;
+	}
+	
+	std::lock_guard<std::mutex> l_lock(m_cs);
+	if (m_geo) {
+		return m_geo->getCountry(p_ip);
 	}
 	
 	return Util::emptyString;

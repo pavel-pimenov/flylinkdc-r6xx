@@ -74,8 +74,8 @@ DownloadManager::~DownloadManager()
 		}
 		Thread::sleep(50);
 		// dcassert(0);
-		// TODO - возможно мы тут висим и не даем разрушиться менеджеру?
-		// Добавить логирование тиков на флай сервер
+		// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 	}
 }
 
@@ -304,8 +304,7 @@ void DownloadManager::checkIdle(const UserPtr& aUser)
 	{
 		CFlyReadLock(*g_csDownload);
 		dcassert(aUser);
-		for (auto i = g_idlers.begin(); i != g_idlers.end(); ++i) {
-			UserConnection* uc = *i;
+		for (auto* uc : g_idlers) {
 			if (uc->getUser() == aUser) {
 				uc->updated();
 				return;
@@ -1220,8 +1219,8 @@ void DownloadManager::onTorrentAlertNotify()
 					//if (const auto l_a = lt::alert_cast<torrent_paused_alert>(a))
 					//{
 					//  LogManager::torrent_message("torrent_paused_alert: " + a->message());
-					// TODO - тут разобрать файлы и показать что хочется качать
-					// Падаем
+					// TODO - пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
+					// пїЅпїЅпїЅпїЅпїЅпїЅ
 					//}
 					if (const auto l_a = lt::alert_cast<lt::file_completed_alert>(a))
 					{
@@ -1242,7 +1241,7 @@ void DownloadManager::onTorrentAlertNotify()
 							l_a->handle.rename_file(l_a->index, l_full_file_path);
 						}
 						
-						// TODO заменить SETTING(DOWNLOAD_DIRECTORY) на путь выбора
+						// TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ SETTING(DOWNLOAD_DIRECTORY) пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 						// const torrent_handle h = l_a->handle;
 						libtorrent::sha1_hash l_sha1;
 						bool p_is_sha1_for_file = false;
@@ -1395,7 +1394,7 @@ void DownloadManager::post_torrent_info()
 	if (m_torrent_session)
 	{
 		m_torrent_session->post_torrent_updates();
-		//m_torrent_session->post_session_stats(); // много спама летит
+		//m_torrent_session->post_session_stats(); // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 		//m_torrent_session->post_dht_stats();
 #ifdef _DEBUG
 		//LogManager::torrent_message("Torrent DownloadManager::post_torrent_info()");
@@ -1596,7 +1595,7 @@ bool DownloadManager::add_torrent_file(const tstring& p_torrent_path, const tstr
 		}
 		ec.clear();
 		p.save_path = SETTING(DOWNLOAD_DIRECTORY);
-		// TODO - прокинуть фичу в либторрент    auto renamed_files = p.renamed_files; // ".!fl" ?
+		// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ    auto renamed_files = p.renamed_files; // ".!fl" ?
 		p.storage_mode = lt::storage_mode_sparse;
 		p.flags &= ~lt::torrent_flags::duplicate_is_error;
 		// TODO p.max_connections = 50;
@@ -1645,7 +1644,7 @@ void DownloadManager::init_torrent(bool p_is_force)
 		               //  | lt::alert::peer_notification
 //		               | lt::alert::session_log_notification
 		               | lt::alert::torrent_log_notification
-		               // Много спама | lt::alert::peer_log_notification
+		               // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ | lt::alert::peer_log_notification
 #endif
 		              );
 		l_sett.set_str(settings_pack::user_agent, "FlylinkDC++ " A_REVISION_NUM_STR); // LIBTORRENT_VERSION //  A_VERSION_NUM_STR

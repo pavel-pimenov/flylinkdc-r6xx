@@ -207,7 +207,6 @@ void UserConnection::on(BufferedSocketListener::Line, const string& aLine) noexc
 	if (cmd == "FLY-TEST-PORT")
 	{
 		const auto l_magic = param.substr(0, 39);
-		SettingsManager::g_TestTCPLevel = false;
 		if (ClientManager::getMyCID().toBase32() == l_magic)
 		{
 			SettingsManager::g_TestTCPLevel = CFlyServerJSON::setTestPortOK(SETTING(TCP_PORT), "tcp");
@@ -219,17 +218,17 @@ void UserConnection::on(BufferedSocketListener::Line, const string& aLine) noexc
 			{
 				//LogManager::message("Test TCP port - OK!");
 			}
+			if (SettingsManager::g_TestTCPLevel)
+			{
+				SettingsManager::set(SettingsManager::FORCE_PASSIVE_INCOMING_CONNECTIONS, 0);
+#ifdef FLYLINKDC_USE_AUTOMATIC_PASSIVE_CONNECTION
+				SettingsManager::set(SettingsManager::AUTO_PASSIVE_INCOMING_CONNECTIONS, 0);
+#endif
+			}
 		}
 		else
 		{
-			CFlyServerJSON::pushError(57, "TCP Error magic value = " + l_magic);
-		}
-		if (SettingsManager::g_TestTCPLevel)
-		{
-			SettingsManager::set(SettingsManager::FORCE_PASSIVE_INCOMING_CONNECTIONS, 0);
-#ifdef FLYLINKDC_USE_AUTOMATIC_PASSIVE_CONNECTION
-			SettingsManager::set(SettingsManager::AUTO_PASSIVE_INCOMING_CONNECTIONS, 0);
-#endif
+			CFlyServerJSON::pushError(57, "TCP Error magic value = " + l_magic.substr(0, 39));
 		}
 	}
 	else if (cmd == "MyNick")
@@ -281,7 +280,15 @@ void UserConnection::on(BufferedSocketListener::Line, const string& aLine) noexc
 		x = param.find('$');
 		if (x != string::npos)
 		{
-			fly_fire3(UserConnectionListener::Get(), this, Text::toUtf8(param.substr(0, x), m_last_encoding), Util::toInt64(param.substr(x + 1)) - (int64_t)1);
+			const int64_t l_offset = Util::toInt64(param.substr(x + 1));
+			if (l_offset > 0)
+			{
+				fly_fire3(UserConnectionListener::Get(), this, Text::toUtf8(param.substr(0, x), m_last_encoding), l_offset - (int64_t)1);
+			}
+			else
+			{
+				fly_fire1(UserConnectionListener::FileNotAvailable(), this);
+			}
 		}
 	}
 	else if (cmd == "Key")

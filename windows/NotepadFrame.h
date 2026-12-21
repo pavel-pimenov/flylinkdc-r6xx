@@ -24,6 +24,7 @@
 
 #include "FlatTabCtrl.h"
 #include "WinUtil.h"
+#include "Colors.h"
 
 #define NOTEPAD_MESSAGE_MAP 13
 
@@ -57,10 +58,15 @@ class NotepadFrame : public MDITabChildWindowImpl < NotepadFrame, RGB(0, 0, 0), 
 		LRESULT onLButton(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& bHandled);
 		void UpdateLayout(BOOL bResizeBars = TRUE);
 		
-		LRESULT onCtlColor(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
+		LRESULT onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 		{
 			const HWND hWnd = (HWND)lParam;
 			const HDC hDC = (HDC)wParam;
+			if (SettingsManager::isDarkTheme())
+			{
+				bHandled = TRUE;
+				return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+			}
 			if (hWnd == ctrlPad.m_hWnd)
 			{
 				return Colors::setColor(hDC);

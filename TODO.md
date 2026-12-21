@@ -111,7 +111,7 @@
 - [ ] Проверить регрессии в светлой теме: `PropPage` теперь вызывает
   `handleCtlColor` **только** в тёмной теме, ветка `SETTINGS_WINDOW_COLORIZE`
   сохранена без изменений.
-- [ ] `windows/FlyThemeDlg.h` добавить в `flylinkdc_2022.vcxproj` (ClInclude) —
+- [x] `windows/FlyThemeDlg.h` / `windows/FlyThemeControls.h` ??? ? `flylinkdc_2022.vcxproj` ? `flylinkdc_2022.vcxproj.filters` (????????? 2026-12-20).
   файл не включён в проект (сборка работает, но он не виден в обозревателе).
 - [ ] Обновить `compiled/Lang/ru-RU.xml`/en-файл, если добавляются новые строки
   (сейчас новых строк нет — используются существующие `ThemeDark`/`ThemeLight`).
@@ -120,7 +120,8 @@
 
 ## Обновление вендорных библиотек (vendor-update.py)
 Скрипт `vendor-update.py` скачивает вендорные исходники с upstream-URL,синхронизирует их в репозиторий, заново накладывает локальные патчи проектаи делает git-commit. Запуск из корня репозитория:`python vendor-update.py [--vendor NAME] [--dry-run] [--no-commit] [--list]`Архивы кэшируются в `build-win/vendor-cache` (директория в .gitignore).
-- [x] sqlite: 3.50.4 -> 3.54.0 (`client/sqlite`) — закоммичено `45872dc1`.  Локальные патчи (`#include "sqlite_fly.h"`, pragma warning disable 4127/4244/4100  в sqlite3.c, `#pragma once` + `sqlite_fly.h` в sqlite3.h) переносятся скриптом.
+- [x] sqlite: 3.50.4 -> 3.54.0 (`45872dc1`), ????? 3.54.0 -> 3.55.0 (2026-12-20, vendor-update.py; ????????? ????? sqlite_fly.h/pragma/pragma once reapplied).
+- [ ] openssl: pinned `b372b1f7` (1.1.1x-dev). Upstream latest 3.6.5/4.1.1 (major API/manifest jump, vendored subset/patches ????????????) ? ?????????? ???????? ?? ????????? ????????+Windows-??????.
 - [x] wtl: 10.0 -> 10.0 (10.0.10320) — сравнение с upstream и применение всех  5 локальных патчей даёт 1:1 воспроизведение текущего дерева, commit не нужен.
 - [x] zlib-ng: пин develop f18efb822a2fc24a1209a836d51bb217476fc08e (2.3.90).  Обновление выполнено. upstream перестроил дерево: `zlib-ng.h`/`zconf-ng.h` стали  генерируемыми из `*.h.in`, добавлен `zlib_name_mangling-ng.h`; `crc32.h`,  `crc32_fold*`, `insert_string_roll.c`/`insert_string_tpl.h` удалены/переименованы.  Заголовки сгенерированы CMake (`-DZLIB_COMPAT=OFF`) и положены в LF.  `zlib-ng_2022.vcxproj` (+`.filters`) пересобран: ClCompile 48 / ClInclude 52.  Введён курируемый манифест `vendor-manifests/zlib-ng.txt` (только library-исходники,  без test/tools/CMakeLists/чужих архитектур) — `vendor-update.py` переведён с  `'tree': True` на `'select'`. Воспроизведение: add=0 update=0 delete=0 unchanged=106.  Debug x64 Rebuild 0/0 (exe 54457856); Release x64 Rebuild 0/0 (exe 20656640).
 - [x] Остальные вендоры в конфиг скрипта (по аналогии).
@@ -1200,7 +1201,13 @@
 
 ## 2026-12-20 (autonomous session) - dark theme
 План: править только тему, CP1251-файлы — побайтово, коммитить и пушить отдельными шагами; посторонние правки в client/ не трогать.
-- [ ] InputBox: исправить светлую тему после WM_ERASEBKGND (пропуск erase в светлом режиме).
-- [ ] Owner-draw: WaitingUsersFrame, SearchFrm/SearchFrm.cpp, flattabctrl — заменить жёстко заданные цвета на SETTING(...)/FlyTheme.
+- [x] InputBox: исправить светлую тему после WM_ERASEBKGND (пропуск erase в светлом режиме) — раунд 3.
+- [x] Owner-draw: WaitingUsersFrame, SearchFrm/SearchFrm.cpp, flattabctrl — заменить жёстко заданные цвета на SETTING(...)/FlyTheme — раунд 4.
 - [ ] Проверить активные RGB() в windows/ и client/FlyFeatures/ на неучтённые owner-draw участки.
 - [ ] Коммит/пуш и финальная проверка доступности сборки (Docker/MSBuild отсутствуют).
+
+## 2026-12-20 (vendor libs)
+- [x] `python vendor-update.py --no-commit` ��� zenlib, mediainfolib, wtl, zlib-ng, jsoncpp, maxminddb, boost, leveldb, bzip2, lua, libtorrent, snappy, sentry-native, selene (�����/���� ���宦���).
+- [ ] ZenLib 0.4.42 / MediaInfoLib 26.12 ������� (��� ����� ����): ����� ������ ��������� `vendor-patches/zenlib.patch` ��� 0.4.42; MediaInfoLib 26.12 ������ tinyxml2 (����� ��४�� manifest + `mediainfolib/MediaInfoLib_2022.vcxproj`) � ����� ���������� �����. ���� �஢�ન �� ��㯭�.
+- [ ] OpenSSL �� �室����: ������ ��⥫쭠� ����樨 �� 3.0.19 (�. 蠣 ��).
+- [ ] ��ண�/ᡮમ Docker/MSBuild �� ���㭥��.

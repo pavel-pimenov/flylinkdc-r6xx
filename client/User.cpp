@@ -225,9 +225,7 @@ string User::getIPAsString()
 uint64_t User::getBytesUpload()
 {
 	initRatio();
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	if (m_ratio_ptr)
 	{
 		return m_ratio_ptr->get_upload();
@@ -245,9 +243,7 @@ uint64_t User::getMessageCount()
 uint64_t User::getBytesDownload()
 {
 	initRatio();
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	if (m_ratio_ptr)
 	{
 		return m_ratio_ptr->get_download();
@@ -271,9 +267,7 @@ void User::incMessagesCount()
 }
 void User::AddRatioUpload(const boost::asio::ip::address_v4& p_ip, uint64_t p_size)
 {
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	initRatioL(p_ip);
 	if (m_ratio_ptr)
 	{
@@ -282,9 +276,7 @@ void User::AddRatioUpload(const boost::asio::ip::address_v4& p_ip, uint64_t p_si
 }
 void User::AddRatioDownload(const boost::asio::ip::address_v4& p_ip, uint64_t p_size)
 {
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	initRatioL(p_ip);
 	if (m_ratio_ptr)
 	{
@@ -293,9 +285,7 @@ void User::AddRatioDownload(const boost::asio::ip::address_v4& p_ip, uint64_t p_
 }
 uint64_t User::getBytesUploadRAW() const
 {
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	if (m_ratio_ptr)
 		return m_ratio_ptr->get_upload();
 	else
@@ -303,9 +293,7 @@ uint64_t User::getBytesUploadRAW() const
 }
 uint64_t User::getBytesDownloadRAW() const
 {
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	if (m_ratio_ptr)
 		return m_ratio_ptr->get_download();
 	else
@@ -327,9 +315,7 @@ bool User::isDirty() const
 	{
 		return true;
 	}
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	if (m_ratio_ptr)
 	{
 		return m_ratio_ptr->is_dirty();
@@ -444,9 +430,7 @@ tstring User::getUpload()
 
 tstring User::getUDratio()
 {
-#ifdef FLYLINKDC_USE_RATIO_CS
 	CFlyFastLock(m_ratio_cs);
-#endif
 	if (m_ratio_ptr && (m_ratio_ptr->get_download() || m_ratio_ptr->get_upload()))
 		return Util::toStringW(m_ratio_ptr->get_download() ? ((double)m_ratio_ptr->get_upload() / (double)m_ratio_ptr->get_download()) : 0) +
 		       L" (" + Util::formatBytesW(m_ratio_ptr->get_upload()) + _T('/') + Util::formatBytesW(m_ratio_ptr->get_download()) + L")";

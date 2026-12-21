@@ -23,6 +23,7 @@
 
 #include "FlatTabCtrl.h"
 #include "WinUtil.h"
+#include "Colors.h"
 
 #ifdef FLYLINKDC_USE_VIEW_AS_TEXT_OPTION
 
@@ -62,10 +63,15 @@ class TextFrame : public MDITabChildWindowImpl<TextFrame>, private SettingsManag
 		
 		void UpdateLayout(BOOL bResizeBars = TRUE);
 		
-		LRESULT onCtlColor(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
+		LRESULT onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 		{
 			const HWND hWnd = (HWND)lParam;
 			const HDC hDC = (HDC)wParam;
+			if (SettingsManager::isDarkTheme())
+			{
+				bHandled = TRUE;
+				return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+			}
 			if (hWnd == ctrlPad.m_hWnd)
 			{
 				return Colors::setColor(hDC);

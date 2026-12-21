@@ -113,7 +113,7 @@ void BaseChatFrame::createMessageCtrl(ATL::CMessageMap *p_map, DWORD p_MsgMapID,
 }
 void BaseChatFrame::destroyMessageCtrl(bool p_is_shutdown)
 {
-	dcassert(!m_msgPanel); // Панелька должна быть разрушена до этого
+	dcassert(!m_msgPanel); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 	//safe_unsubclass_window(m_ctrlMessageContainer);
 	if (m_ctrlMessage)
 	{
@@ -141,7 +141,7 @@ void BaseChatFrame::destroyMessagePanel(bool p_is_shutdown)
 {
 	if (m_msgPanel)
 	{
-		m_msgPanel->DestroyPanel(p_is_shutdown); // Тоже падаем при разрушении https://crash-server.com/Problem.aspx?ClientID=guest&ProblemID=36613
+		m_msgPanel->DestroyPanel(p_is_shutdown); // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ https://crash-server.com/Problem.aspx?ClientID=guest&ProblemID=36613
 		safe_delete(m_msgPanel);
 	}
 }
@@ -259,10 +259,15 @@ LRESULT BaseChatFrame::OnTextTranscode(WORD /*wNotifyCode*/, WORD /*wID*/, HWND 
 	return 0;
 }
 
-LRESULT BaseChatFrame::onCtlColor(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
+LRESULT BaseChatFrame::onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
 	const HWND hWnd = (HWND)lParam;
 	const HDC hDC = (HDC)wParam;
+	if (SettingsManager::isDarkTheme())
+	{
+		bHandled = TRUE;
+		return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+	}
 	if (hWnd == ctrlClient.m_hWnd)
 	{
 		return Colors::setColor(hDC);

@@ -1446,7 +1446,7 @@ class ATL_NO_VTABLE FlatTabCtrlImpl : public CWindowImpl< T, TBase, TWinTraits>
 			}
 			if (tab->m_count_messages)
 			{
-				dc.SetTextColor(RGB(255, 0, 0));
+				dc.SetTextColor(SETTING(ERROR_COLOR));
 				CSelectFont l_half_font(dc, Fonts::g_halfFont); //-V808
 				const auto l_cnt = Text::toT("+" + Util::toString(tab->m_count_messages));
 				dc.TextOut(pos + tab->m_size.cx - width_plus_ico - (l_cnt.size() * 3), ypos + height_plus_ico, l_cnt.c_str(), l_cnt.length());

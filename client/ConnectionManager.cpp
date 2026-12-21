@@ -43,8 +43,8 @@ std::unordered_map<string, ConnectionManager::CFlyTickTTH> ConnectionManager::g_
 std::unordered_map<string, ConnectionManager::CFlyTickFile> ConnectionManager::g_duplicate_search_file;
 std::unordered_set<string> ConnectionManager::g_ddos_ctm2hub;
 std::map<ConnectionManager::CFlyDDOSkey, ConnectionManager::CFlyDDoSTick> ConnectionManager::g_ddos_map;
-std::set<ConnectionQueueItemPtr> ConnectionManager::g_downloads; // TODO - сделать поиск по User?
-std::set<ConnectionQueueItemPtr> ConnectionManager::g_uploads; // TODO - сделать поиск по User?
+std::set<ConnectionQueueItemPtr> ConnectionManager::g_downloads; // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ User?
+std::set<ConnectionQueueItemPtr> ConnectionManager::g_uploads; // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ User?
 
 FastCriticalSection ConnectionManager::g_cs_update;
 std::unordered_set<UserPtr> ConnectionManager::g_users_for_update;
@@ -249,7 +249,7 @@ void ConnectionManager::getDownloadConnection(const UserPtr& aUser)
 			{
 				if (find(m_checkIdle.begin(), m_checkIdle.end(), aUser) == m_checkIdle.end())
 				{
-					m_checkIdle.push_back(aUser); // TODO - Лок?
+					m_checkIdle.push_back(aUser); // TODO - пїЅпїЅпїЅ?
 				}
 			}
 #endif
@@ -300,7 +300,7 @@ void ConnectionManager::putCQI_L(ConnectionQueueItemPtr& cqi)
 void ConnectionManager::putCQIRemoveToken(ConnectionQueueItemPtr& cqi)
 {
 #ifdef FLYLINKDC_USE_LASTIP_AND_USER_RATIO
-	// Вешаемся при активной закачке cqi->getUser()->flushRatio();
+	// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ cqi->getUser()->flushRatio();
 #endif
 	QueueManager::g_userQueue.removeRunning(cqi->getUser());
 	const string l_token = cqi->getConnectionQueueToken();
@@ -321,7 +321,7 @@ bool ConnectionManager::getCipherNameAndIP(UserConnection* p_conn, string& p_chi
 	if (l_conn != g_userConnections.end())
 	{
 		p_chiper_name = p_conn->getCipherName();
-		p_ip = p_conn->getRemoteIp(); // TODO - перевести на boost?
+		p_ip = p_conn->getRemoteIp(); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ boost?
 		return true;
 	}
 	return false;
@@ -559,7 +559,7 @@ void ConnectionManager::on(TimerManagerListener::Second, uint64_t aTick) noexcep
 							if (BOOLSETTING(AUTO_PASSIVE_INCOMING_CONNECTIONS))
 							{
 								cqi->m_count_waiting++;
-								cqi->m_is_force_passive = cqi->m_is_active_client ? (cqi->m_count_waiting > 1) : false; // Делаем вторую попытку подключения в пассивке ?
+								cqi->m_is_force_passive = cqi->m_is_active_client ? (cqi->m_count_waiting > 1) : false; // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ ?
 							}
 							else
 							{
@@ -609,7 +609,7 @@ void ConnectionManager::on(TimerManagerListener::Second, uint64_t aTick) noexcep
 						const CFlyReasonItem l_item(cqi, STRING(CONNECTION_TIMEOUT));
 						l_error_download.push_back(l_item);
 						cqi->setState(ConnectionQueueItem::WAITING);
-						// TODO - удаление пока не делаем - нужно потестировать лучше
+						// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 						// l_removed.push_back(cqi);
 					}
 					else
@@ -623,42 +623,38 @@ void ConnectionManager::on(TimerManagerListener::Second, uint64_t aTick) noexcep
 			}
 		}
 	}
-	if (!l_removed.empty())
+	for (auto* l_cqi : l_removed)
 	{
-		for (auto m = l_removed.begin(); m != l_removed.end(); ++m)
+		const bool l_is_download = l_cqi->isDownload();
+		const auto l_hinted_user = l_cqi->getHintedUser();
+		const auto l_token = l_cqi->getConnectionQueueToken();
+		if (l_is_download)
 		{
-			// const HintedUser l_hinted_user = (*m)->getHintedUser();
-			const bool l_is_download = (*m)->isDownload();
-			const auto l_hinted_user = (*m)->getHintedUser();
-			const auto l_token = (*m)->getConnectionQueueToken();
-			if (l_is_download)
-			{
-				CFlyLock(g_csDownloads);
-				putCQI_L(*m);
-			}
-			else
-			{
-				CFlyLock(g_csUploads);
-				putCQI_L(*m);
-			}
-			putCQIRemoveToken(*m);
-			if (!ClientManager::isBeforeShutdown())
-			{
-				fly_fire3(ConnectionManagerListener::Removed(), l_hinted_user, l_is_download, l_token);
-			}
+			CFlyLock(g_csDownloads);
+			putCQI_L(l_cqi);
 		}
-		l_removed.clear();
+		else
+		{
+			CFlyLock(g_csUploads);
+			putCQI_L(l_cqi);
+		}
+		putCQIRemoveToken(l_cqi);
+		if (!ClientManager::isBeforeShutdown())
+		{
+			fly_fire3(ConnectionManagerListener::Removed(), l_hinted_user, l_is_download, l_token);
+		}
 	}
+	l_removed.clear();
 	
-	for (auto j = l_status_changed.cbegin(); j != l_status_changed.cend(); ++j)
+	for (const auto& l_status : l_status_changed)
 	{
 		if (!ClientManager::isBeforeShutdown())
 		{
-			fly_fire3(ConnectionManagerListener::ConnectionStatusChanged(), j->m_hinted_user, true, j->m_token);
+			fly_fire3(ConnectionManagerListener::ConnectionStatusChanged(), l_status.m_hinted_user, true, l_status.m_token);
 		}
 	}
 	l_status_changed.clear();
-	// TODO - не звать для тех у кого ошибка загрузки
+	// TODO - пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	for (auto k = l_error_download.cbegin(); k != l_error_download.cend(); ++k)
 	{
 		if (!ClientManager::isBeforeShutdown())
@@ -682,7 +678,7 @@ void ConnectionManager::cleanupIpFlood(const uint64_t p_tick)
 	CFlyFastLock(g_csDdosCheck);
 	for (auto j = g_ddos_map.cbegin(); j != g_ddos_map.cend();)
 	{
-		// Если коннектов совершено меньше чем предел в течении минуты - убираем адрес из таблицы - с ним все хорошо!
+		// пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ!
 		const auto l_tick_delta = p_tick - j->second.m_first_tick;
 		const bool l_is_min_ban_close = j->second.m_count_connect < CFlyServerConfig::g_max_ddos_connect_to_me && l_tick_delta > 1000 * 60;
 		if (l_is_min_ban_close)
@@ -693,14 +689,14 @@ void ConnectionManager::cleanupIpFlood(const uint64_t p_tick)
 			//                         " m_ddos_map.size() = " + Util::toString(m_ddos_map.size()));
 #endif
 		}
-		// Если коннектов совершено много и IP находится в бане, но уже прошло время больше чем 5 Минут(по умолчанию)
-		// Также убираем запись из таблицы блокировки
+		// пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ IP пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ, пїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ 5 пїЅпїЅпїЅпїЅпїЅ(пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)
+		// пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 		const bool l_is_ddos_ban_close = j->second.m_count_connect > CFlyServerConfig::g_max_ddos_connect_to_me
 		                                 && l_tick_delta > CFlyServerConfig::g_ban_ddos_connect_to_me * 1000 * 60;
 		if (l_is_ddos_ban_close && BOOLSETTING(LOG_DDOS_TRACE))
 		{
 			string l_type;
-			if (j->first.m_ip.is_unspecified()) // Если нет второго IP то это команада  ConnectToMe
+			if (j->first.m_ip.is_unspecified()) // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ IP пїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ  ConnectToMe
 			{
 				l_type =  "IP-1:" + j->first.m_server + j->second.getPorts();
 			}
@@ -726,7 +722,7 @@ void ConnectionManager::cleanupDuplicateSearchFile(const uint64_t p_tick)
 		if ((p_tick - j->second.m_first_tick) > 1000 * CFlyServerConfig::g_max_unique_file_search)
 		{
 #ifdef FLYLINKDC_USE_LOG_FOR_DUPLICATE_FILE_SEARCH
-			if (j->second.m_count_connect > 1) // Событие возникало больше одного раза - логируем?
+			if (j->second.m_count_connect > 1) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 			{
 				LogManager::ddos_message(string(j->second.m_count_connect, '*') + " BlockID = " + Util::toString(j->second.m_block_id) +
 				                         ", Unlock duplicate File search: " + j->first +
@@ -748,7 +744,7 @@ void ConnectionManager::cleanupDuplicateSearchTTH(const uint64_t p_tick)
 		if ((p_tick - j->second.m_first_tick) > 1000 * CFlyServerConfig::g_max_unique_tth_search)
 		{
 #ifdef FLYLINKDC_USE_LOG_FOR_DUPLICATE_TTH_SEARCH
-			if (j->second.m_count_connect > 1) // Событие возникало больше одного раза - логируем?
+			if (j->second.m_count_connect > 1) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 			{
 				LogManager::ddos_message(string(j->second.m_count_connect, '*') + " BlockID = " + Util::toString(j->second.m_block_id) +
 				                         ", Unlock duplicate TTH search: " + j->first +
@@ -774,7 +770,7 @@ void ConnectionManager::on(TimerManagerListener::Minute, uint64_t aTick) noexcep
 #ifdef _DEBUG
 		if ((l_connection->getLastActivity(false) + 60 * 1000) < aTick)
 #else
-		if ((l_connection->getLastActivity(false) + 60 * 1000) < aTick) // Зачем так много минут висеть?
+		if ((l_connection->getLastActivity(false) + 60 * 1000) < aTick) // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ?
 #endif
 		{
 			l_connection->disconnect(true);
@@ -887,7 +883,7 @@ void ConnectionManager::accept(const Socket& sock, bool secure, Server* p_server
 	}
 	else
 	{
-		/*if (false  // TODO - узнать почему тут такой затыкон оставлен в оригинальном dc++
+		/*if (false  // TODO - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ dc++
 		        && now + g_FLOOD_TRIGGER < m_floodCounter)
 		{
 		    Socket s;
@@ -929,13 +925,13 @@ void ConnectionManager::accept(const Socket& sock, bool secure, Server* p_server
 		LogManager::message("uc->accept(sock) Error = " + e.getError());
 #endif
 		dcdebug("uc->accept(sock); error\n");
-		// Обработка теста порта TLS
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ TLS
 		if (secure && p_server)
 		{
 			const auto l_remote_port = p_server->getServerPort();
-			if (l_remote_port == SETTING(TLS_PORT)) // TODO проверить тут IP внешнего сервера - он должен совпадать с test.fly-server.ru
+			if (l_remote_port == SETTING(TLS_PORT)) // TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ IP пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ test.fly-server.ru
 			{
-				SettingsManager::g_TestTLSLevel = true; // Проверьть магическое число тут не знаю как - считаем если пришел accept на этот порт, то он открыт
+				SettingsManager::g_TestTLSLevel = true; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ accept пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ, пїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 				// ClientManager::getMyCID().toBase32() == l_magic;
 			}
 		}
@@ -956,12 +952,12 @@ bool ConnectionManager::checkDuplicateSearchFile(const string& p_search_command)
 		auto l_result = g_duplicate_search_file.insert(std::pair<string, CFlyTickFile>(l_key, l_item));
 		auto& l_cur_value = l_result.first->second;
 		++l_cur_value.m_count_connect;
-		if (l_result.second == false) // Элемент уже существует - проверим его счетчик и старость.
+		if (l_result.second == false) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 		{
 			l_cur_value.m_last_tick = l_tick;
 			if (l_tick - l_cur_value.m_first_tick > 1000 * CFlyServerConfig::g_max_unique_file_search)
 			{
-				// Тут можно сразу стереть элемент устаревший
+				// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				return false;
 			}
 			if (l_cur_value.m_count_connect > 1)
@@ -997,12 +993,12 @@ bool ConnectionManager::checkDuplicateSearchTTH(const string& p_search_command, 
 	auto l_result = g_duplicate_search_tth.insert(std::pair<string, CFlyTickTTH>(p_search_command + ' ' + p_tth.toBase32(), l_item));
 	auto& l_cur_value = l_result.first->second;
 	++l_cur_value.m_count_connect;
-	if (l_result.second == false) // Элемент уже существует - проверим его счетчик и старость.
+	if (l_result.second == false) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 	{
 		l_cur_value.m_last_tick  = l_tick;
 		if (l_tick - l_cur_value.m_first_tick > 1000 * CFlyServerConfig::g_max_unique_tth_search)
 		{
-			// Тут можно сразу стереть элемент устаревший
+			// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 			return false;
 		}
 		if (l_cur_value.m_count_connect > 1)
@@ -1071,7 +1067,7 @@ bool ConnectionManager::checkIpFlood(const string& aIPServer, uint16_t aPort, co
 		// boost::system::error_code ec;
 		// const auto l_ip = make_address_v4(aIPServer, ec);
 		const CFlyDDOSkey l_key(aIPServer, p_ip_hub);
-		// dcassert(!ec); // TODO - тут бывает и Host
+		// dcassert(!ec); // TODO - пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ Host
 		bool l_is_ctm2hub = false;
 		{
 			CFlyReadLock(*g_csDdosCTM2HUBCheck);
@@ -1105,10 +1101,10 @@ bool ConnectionManager::checkIpFlood(const string& aIPServer, uint16_t aPort, co
 		}
 		if (l_result.second == false)
 		{
-			// Элемент уже существует
-			l_cur_value.m_last_tick = l_tick;   // Корректируем время последней активности.
-			l_cur_value.m_ports.insert(aPort);  // Сохраним последний порт
-			if (l_cur_value.m_count_connect == CFlyServerConfig::g_max_ddos_connect_to_me) // Превысили кол-во коннектов по одному IP
+			// пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+			l_cur_value.m_last_tick = l_tick;   // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
+			l_cur_value.m_ports.insert(aPort);  // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
+			if (l_cur_value.m_count_connect == CFlyServerConfig::g_max_ddos_connect_to_me) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ-пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ IP
 			{
 				static uint16_t g_block_id = 0;
 				l_cur_value.m_block_id = ++g_block_id;
@@ -1121,7 +1117,7 @@ bool ConnectionManager::checkIpFlood(const string& aIPServer, uint16_t aPort, co
 					LogManager::ddos_message("BlockID=" + Util::toString(l_cur_value.m_block_id) + ", " + l_cur_value.m_type_block + p_HubInfo + l_info + l_target + l_user_info);
 					for (auto k = l_cur_value.m_original_query_for_debug.cbegin() ; k != l_cur_value.m_original_query_for_debug.cend(); ++k)
 					{
-						LogManager::ddos_message("  Detail BlockID=" + Util::toString(l_cur_value.m_block_id) + " " + k->first + " Count:" + Util::toString(k->second)); // TODO - сдать дубликаты + показать кол-во
+						LogManager::ddos_message("  Detail BlockID=" + Util::toString(l_cur_value.m_block_id) + " " + k->first + " Count:" + Util::toString(k->second)); // TODO - пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ + пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ-пїЅпїЅ
 					}
 				}
 				l_cur_value.m_original_query_for_debug.clear();
@@ -1130,8 +1126,8 @@ bool ConnectionManager::checkIpFlood(const string& aIPServer, uint16_t aPort, co
 			{
 				if ((l_cur_value.m_last_tick - l_cur_value.m_first_tick) < CFlyServerConfig::g_ban_ddos_connect_to_me * 1000 * 60)
 				{
-					return true; // Лочим этот коннект до наступления амнистии. TODO - проверить эту часть внимательей
-					// в след части фикса - проводить анализ протокола и коннекты на порты лочить на вечно.
+					return true; // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ. TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+					// пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.
 				}
 			}
 		}
@@ -1145,7 +1141,7 @@ bool ConnectionManager::checkIpFlood(const string& aIPServer, uint16_t aPort, co
 			const UserConnection& uc = **j;
 			if (uc.socket == nullptr || !uc.socket->hasSocket())
 				continue;
-			if (uc.getPort() == aPort && uc.getRemoteIp() == aIPServer) // TODO - не поддерживается DNS
+			if (uc.getPort() == aPort && uc.getRemoteIp() == aIPServer) // TODO - пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ DNS
 			{
 				if (++count >= 5)
 				{
@@ -1196,7 +1192,7 @@ void ConnectionManager::nmdcConnect(const string& aIPServer, uint16_t aPort, uin
 	if (!uc)
 		return; // not enough memory for the new connection
 	uc->setServerPort(aIPServer + ':' + Util::toString(aPort)); // CTM2HUB
-	uc->setUserConnectionToken(aNick); // Токен = ник?
+	uc->setUserConnectionToken(aNick); // пїЅпїЅпїЅпїЅпїЅ = пїЅпїЅпїЅ?
 	uc->setHubUrl(hubUrl);
 	uc->setEncoding(encoding);
 	uc->setState(UserConnection::STATE_CONNECT);
@@ -1247,7 +1243,7 @@ void ConnectionManager::adcConnect(const OnlineUser& aUser, uint16_t aPort, uint
 
 void ConnectionManager::disconnect()
 {
-	safe_delete(server); // TODO Зовется чаще чем нужно.
+	safe_delete(server); // TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.
 	safe_delete(secureServer);
 }
 
@@ -1425,7 +1421,7 @@ void ConnectionManager::on(UserConnectionListener::MyNick, UserConnection* aSour
 		}
 #endif // RIP_USE_CONNECTION_AUTODETECT
 		aSource->setUserConnectionToken(i.m_Nick);
-		aSource->setHubUrl(i.m_HubUrl); // TODO - тут юзера почему-то еще нет
+		aSource->setHubUrl(i.m_HubUrl); // TODO - пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ-пїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ
 		const auto l_encoding = ClientManager::findHubEncoding(i.m_HubUrl);
 		aSource->setEncoding(l_encoding);
 	}
@@ -1795,7 +1791,7 @@ void ConnectionManager::failed(UserConnection* aSource, const string& aError, bo
 				l_error_download.m_hinted_user = cqi->getHintedUser();
 				l_error_download.m_reason = aError;
 				l_error_download.m_token = cqi->getConnectionQueueToken();
-				//!!! putCQI_L(cqi); не делаем отключение - теряем докачку https://github.com/pavel-pimenov/flylinkdc-r5xx/issues/1679
+				//!!! putCQI_L(cqi); пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ https://github.com/pavel-pimenov/flylinkdc-r5xx/issues/1679
 				l_is_fire_faled = true;
 			}
 		}
@@ -1824,7 +1820,7 @@ void ConnectionManager::failed(UserConnection* aSource, const string& aError, bo
 				putCQIRemoveToken(cqi);
 			}
 			l_is_fire_faled = false;
-			// такого удаления нет в ApexDC++
+			// пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅ ApexDC++
 			//if (!ClientManager::isBeforeShutdown())
 			//{
 			//  fly_fire3(ConnectionManagerListener::Removed(), aSource->getHintedUser(), l_is_download, l_token);
@@ -1916,7 +1912,7 @@ void ConnectionManager::shutdown()
 		Thread::sleep(10);
 	}
 #ifdef FLYLINKDC_USE_LASTIP_AND_USER_RATIO
-	// Сбрасываем рейтинг в базу пока не нашли причину почему тут остаются записи.
+	// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
 	{
 		{
 			CFlyLock(g_csDownloads);
@@ -1951,7 +1947,7 @@ void ConnectionManager::shutdown()
 void ConnectionManager::on(UserConnectionListener::Supports, UserConnection* p_conn, StringList& feat) noexcept
 {
 	dcassert(p_conn->getUser());
-	if (p_conn->getUser()) // 44 падения https://www.crash-server.com/Problem.aspx?ClientID=guest&ProblemID=48388
+	if (p_conn->getUser()) // 44 пїЅпїЅпїЅпїЅпїЅпїЅпїЅ https://www.crash-server.com/Problem.aspx?ClientID=guest&ProblemID=48388
 	{
 		uint8_t knownUcSupports = 0;
 		auto unknownUcSupports = UcSupports::setSupports(p_conn, feat, knownUcSupports);

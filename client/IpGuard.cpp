@@ -26,11 +26,28 @@
 #include "../client/FlyFeatures/flyServer.h"
 
 IPList IpGuard::g_ipGuardList;
-int IpGuard::g_ipGuardListLoad = 0;
+std::atomic<int> IpGuard::g_ipGuardListLoad(0);
+
+namespace
+{
+	class CFlyAtomicBusy
+	{
+			std::atomic<int>& m_count;
+		public:
+			explicit CFlyAtomicBusy(std::atomic<int>& p_count) : m_count(p_count)
+			{
+				++m_count;
+			}
+			~CFlyAtomicBusy()
+			{
+				--m_count;
+			}
+	};
+}
 
 void IpGuard::load()
 {
-	CFlyBusy l(g_ipGuardListLoad);
+	CFlyAtomicBusy l(g_ipGuardListLoad);
 	if (BOOLSETTING(ENABLE_IPGUARD))
 	{
 		string l_sIPGuard;
@@ -75,6 +92,11 @@ void IpGuard::load()
 					l_IPGuard_log.step("Can't rewrite old IPGuard file: " + e.getError());
 				}
 			}
+			else
+			{
+				l_IPGuard_log.step("parse IPGuard.xml error: keep the previous IPGuard list");
+				return;
+			}
 		}
 		else if (File::isExist(getIPGuardFileName()))
 		{
@@ -87,6 +109,7 @@ void IpGuard::load()
 			{
 				l_IPGuard_log.step("error read IPGuard.ini: " + e.getError());
 				dcdebug("IpGuard::load: %s\n", e.getError().c_str());
+				return;
 			}
 		}
 		else
@@ -116,7 +139,7 @@ bool IpGuard::is_block_ip(const string& aIP, uint32_t& p_ip4)
 
 bool IpGuard::check_ip_str(const string& aIP, string& reason)
 {
-	if (g_ipGuardListLoad > 0) // fix https://drdump.com/Problem.aspx?ProblemID=263631
+	if (g_ipGuardListLoad.load() > 0) // fix https://drdump.com/Problem.aspx?ProblemID=263631
 		return false;
 	if (aIP.empty())
 		return false;
@@ -131,6 +154,10 @@ bool IpGuard::check_ip_str(const string& aIP, string& reason)
 	{
 		if (g_ipGuardList.checkIp(l_ip4))
 		{
+			if (!BOOLSETTING(IP_GUARD_IS_DENY_ALL))
+			{
+				reason = STRING(IPGUARD_BLOCK_LIST);
+			}
 			return !BOOLSETTING(IP_GUARD_IS_DENY_ALL);
 		}
 		
@@ -143,6 +170,8 @@ bool IpGuard::check_ip_str(const string& aIP, string& reason)
 
 void IpGuard::check_ip_str(const string& aIP, Socket* socket /*= nullptr*/)
 {
+	if (g_ipGuardListLoad.load() > 0)
+		return;
 	if (aIP.empty())
 		return;
 		

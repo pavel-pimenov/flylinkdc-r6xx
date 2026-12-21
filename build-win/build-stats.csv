@@ -240,3 +240,30 @@
 2026-10-21 19:37:13,Release,Build,FlyLinkDC_2022.sln,0,39,0,0,20802560,0,trace5
 2026-10-22 06:23:44,Debug,Build,FlyLinkDC_2022.sln,0,59,0,0,54988800,0,dark theme E
 2026-10-22 06:24:11,Release,Build,FlyLinkDC_2022.sln,0,43,0,0,20801536,0,dark theme E
+2026-10-22 17:56:25,Release,Build,FlyLinkDC_2022.sln,0,03,0,0,20801536,0,baseline session r7
+2026-10-22 19:14:00,Debug,Build,FlyLinkDC_2022.sln,1,14,0,0,54994432,0,r7a: locking, geoip, ipguard, userconn
+2026-10-22 19:16:20,Release,Build,FlyLinkDC_2022.sln,2,03,0,0,20804608,0,r7a release check
+2026-10-23 19:06:35,Release,Build,FlyLinkDC_2022.sln,0,12,0,0,20804608,1,theme trace
+2026-10-23 19:07:26,Release,Build,FlyLinkDC_2022.sln,0,53,0,0,20806656,0,theme trace
+2026-10-23 19:38:01,Release,Build,FlyLinkDC_2022.sln,0,60,0,0,20810240,0,dark theme F: chrome + headers + dialog controls
+2026-10-23 19:44:22,Release,Build,FlyLinkDC_2022.sln,0,46,0,0,20815872,0,dark theme F2: command bar class, transfer view, log
+2026-10-23 19:52:40,Release,Build,FlyLinkDC_2022.sln,0,43,0,0,20816896,0,dark theme: command bar and rebar background
+2026-10-23 19:54:49,Release,Build,FlyLinkDC_2022.sln,0,56,0,0,20817920,0,dark theme: log chrome classes
+2026-10-23 19:58:30,Release,Build,FlyLinkDC_2022.sln,0,58,0,0,20818432,0,dark theme: log SetWindowTheme
+2026-10-23 20:04:33,Release,Build,FlyLinkDC_2022.sln,0,44,0,0,20818944,0,dark theme: custom draw command bar
+2026-10-23 20:07:23,Release,Build,FlyLinkDC_2022.sln,0,43,0,0,20820480,0,dark theme: paint command bar
+2026-10-23 20:11:58,Release,Build,FlyLinkDC_2022.sln,0,48,0,0,20820480,0,dark theme: paint toolbars
+2026-10-23 20:15:52,Release,Build,FlyLinkDC_2022.sln,0,50,0,0,20820992,0,dark theme: reapply after show
+2026-10-23 20:19:32,Release,Build,FlyLinkDC_2022.sln,0,40,0,0,20821504,0,dark theme: property sheet deferred apply
+2026-10-23 20:23:34,Release,Build,FlyLinkDC_2022.sln,0,45,0,0,20821504,0,dark theme: remove theme with empty sub-id, dark tree colors
+2026-10-23 20:28:36,Release,Build,FlyLinkDC_2022.sln,0,03,0,10,20821504,1,dark theme: tree custom draw
+2026-10-23 20:29:13,Release,Build,FlyLinkDC_2022.sln,0,37,0,0,20822016,0,dark theme: tree custom draw
+2026-10-23 20:30:48,Release,Build,FlyLinkDC_2022.sln,0,34,0,0,20820480,0,dark theme: debug tree/ctlcolor
+2026-10-23 20:32:07,Release,Build,FlyLinkDC_2022.sln,0,48,0,0,20822016,0,dark theme: debug tree colors
+2026-10-23 20:36:43,Release,Build,FlyLinkDC_2022.sln,0,43,0,0,20821504,0,dark theme: combo and chat status bar
+2026-10-23 20:40:25,Release,Build,FlyLinkDC_2022.sln,0,44,0,0,20821504,0,dark theme: deferred status bar theme
+2026-10-23 20:42:34,Release,Build,FlyLinkDC_2022.sln,0,42,0,0,20822016,0,dark theme: status bar custom draw
+2026-10-23 20:45:41,Release,Build,FlyLinkDC_2022.sln,0,44,0,0,20823040,0,dark theme: paint chat status bar
+2026-10-23 20:47:03,Release,Build,FlyLinkDC_2022.sln,0,36,0,0,20823040,0,dark theme: debug status ctrl
+2026-10-23 20:54:18,Release,Build,FlyLinkDC_2022.sln,0,13,0,0,20823040,1,dark theme: remove debug logging, invalidate status bar
+2026-10-23 20:55:07,Release,Build,FlyLinkDC_2022.sln,0,47,0,0,20816896,0,dark theme: remove debug logging, invalidate status bar

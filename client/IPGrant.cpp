@@ -47,6 +47,7 @@ void IpGrant::load()
 			{
 				l_IPGrant_log.step("Can't read IPGrant.ini file: " + e.getError());
 				dcdebug("IPGrant::load: %s\n", e.getError().c_str());
+				return;
 			}
 		}
 		else

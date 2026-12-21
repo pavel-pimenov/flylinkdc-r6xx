@@ -453,17 +453,17 @@ void ADLSearchManager::save() const
 void ADLSearchManager::matchesFile(DestDirList& destDirVector, DirectoryListing::File *currentFile, const string& fullPath)
 {
 	// Add to any substructure being stored
-	for (auto id = destDirVector.begin(); id != destDirVector.end(); ++id)
+	for (auto& id : destDirVector)
 	{
-		if (id->subdir != NULL)
+		if (id.subdir != NULL)
 		{
 			auto copyFile = new DirectoryListing::File(*currentFile, true);
 			copyFile->setFlags(currentFile->getFlags());
-			dcassert(id->subdir->getAdls());
+			dcassert(id.subdir->getAdls());
 			
-			id->subdir->m_files.push_back(copyFile);
+			id.subdir->m_files.push_back(copyFile);
 		}
-		id->fileAdded = false;  // Prepare for next stage
+		id.fileAdded = false;  // Prepare for next stage
 	}
 	
 	// Prepare to match searches
@@ -474,33 +474,32 @@ void ADLSearchManager::matchesFile(DestDirList& destDirVector, DirectoryListing:
 	
 	string filePath = fullPath + "\\" + currentFile->getName();// TODO Crash
 	// Match searches
-	for (auto is = collection.cbegin(); is != collection.cend(); ++is)
+	for (const auto& l_search : collection)
 	{
-		if (destDirVector[is->ddIndex].fileAdded)
+		auto& l_dest = destDirVector[l_search.ddIndex];
+		if (l_dest.fileAdded)
 		{
 			continue;
 		}
-		if (is->matchesFile(currentFile->getName(), filePath, currentFile->getSize()))
+		if (l_search.matchesFile(currentFile->getName(), filePath, currentFile->getSize()))
 		{
 			auto copyFile = new DirectoryListing::File(*currentFile, true);
 			copyFile->setFlags(currentFile->getFlags());
 			
-			destDirVector[is->ddIndex].dir->m_files.push_back(copyFile);
-			destDirVector[is->ddIndex].fileAdded = true;
+			l_dest.dir->m_files.push_back(copyFile);
+			l_dest.fileAdded = true;
 			
-			if (is->isAutoQueue)
+			if (l_search.isAutoQueue)
 			{
 				try
 				{
 					QueueManager::getInstance()->add(0, currentFile->getName(),
 					                                 currentFile->getSize(), currentFile->getTTH(), getUser()/*, BaseUtil::emptyString*/);
 				}
-				catch (const Exception& e)
+				catch (const Exception&)
 				{
-					LogManager::message("QueueManager::getInstance()->add Error = " + e.getError());
 				}
 			}
-			
 			if (breakOnFirst)
 			{
 				// Found a match, search no more
@@ -513,14 +512,14 @@ void ADLSearchManager::matchesFile(DestDirList& destDirVector, DirectoryListing:
 void ADLSearchManager::matchesDirectory(DestDirList& destDirVector, DirectoryListing::Directory* currentDir, const string& fullPath) const
 {
 	// Add to any substructure being stored
-	for (auto id = destDirVector.begin(); id != destDirVector.end(); ++id)
+	for (auto& id : destDirVector)
 	{
-		if (id->subdir != NULL)
+		if (id.subdir != NULL)
 		{
 			DirectoryListing::Directory* newDir =
-			    new DirectoryListing::AdlDirectory(fullPath, id->subdir, currentDir->getName());
-			id->subdir->directories.push_back(newDir);
-			id->subdir = newDir;
+			    new DirectoryListing::AdlDirectory(fullPath, id.subdir, currentDir->getName());
+			id.subdir->directories.push_back(newDir);
+			id.subdir = newDir;
 		}
 	}
 	
@@ -531,17 +530,18 @@ void ADLSearchManager::matchesDirectory(DestDirList& destDirVector, DirectoryLis
 	}
 	
 	// Match searches
-	for (auto is = collection.cbegin(); is != collection.cend(); ++is)
+	for (const auto& l_search : collection)
 	{
-		if (destDirVector[is->ddIndex].subdir != NULL)
+		auto& l_dest = destDirVector[l_search.ddIndex];
+		if (l_dest.subdir != NULL)
 		{
 			continue;
 		}
-		if (is->matchesDirectory(currentDir->getName()))
+		if (l_search.matchesDirectory(currentDir->getName()))
 		{
-			destDirVector[is->ddIndex].subdir =
-			    new DirectoryListing::AdlDirectory(fullPath, destDirVector[is->ddIndex].dir, currentDir->getName());
-			destDirVector[is->ddIndex].dir->directories.push_back(destDirVector[is->ddIndex].subdir);
+			l_dest.subdir =
+			    new DirectoryListing::AdlDirectory(fullPath, l_dest.dir, currentDir->getName());
+			l_dest.dir->directories.push_back(l_dest.subdir);
 			if (breakOnFirst)
 			{
 				// Found a match, search no more
@@ -553,14 +553,14 @@ void ADLSearchManager::matchesDirectory(DestDirList& destDirVector, DirectoryLis
 
 void ADLSearchManager::stepUpDirectory(DestDirList& destDirVector) const
 {
-	for (auto id = destDirVector.begin(); id != destDirVector.end(); ++id)
+	for (auto& id : destDirVector)
 	{
-		if (id->subdir != nullptr)
+		if (id.subdir != nullptr)
 		{
-			id->subdir = id->subdir->getParent();
-			if (id->subdir == id->dir)
+			id.subdir = id.subdir->getParent();
+			if (id.subdir == id.dir)
 			{
-				id->subdir = nullptr;
+				id.subdir = nullptr;
 			}
 		}
 	}
@@ -570,75 +570,78 @@ void ADLSearchManager::prepareDestinationDirectories(DestDirList& destDirVector,
 {
 	// Load default destination directory (index = 0)
 	destDirVector.clear();
-	auto id = destDirVector.emplace(destDirVector.end(), DestDir());
-	id->name = "ADLSearch";
-	id->dir  = new DirectoryListing::Directory(nullptr, root, "<<<" + id->name + ">>>", true, true, true);
+	{
+		auto& l_rootDir = destDirVector.emplace_back();
+		l_rootDir.name = "ADLSearch";
+		l_rootDir.dir  = new DirectoryListing::Directory(nullptr, root, "<<<" + l_rootDir.name + ">>>", true, true, true);
+	}
 	
 	// Scan all loaded searches
-	for (auto is = collection.begin(); is != collection.end(); ++is)
+	for (auto& l_search : collection)
 	{
 		// Check empty destination directory
-		if (is->destDir.empty())
+		if (l_search.destDir.empty())
 		{
 			// Set to default
-			is->ddIndex = 0;
+			l_search.ddIndex = 0;
 			continue;
 		}
 		
 		// Check if exists
-		bool isNew = true;
-		long ddIndex = 0;
-		for (id = destDirVector.begin(); id != destDirVector.end(); ++id, ++ddIndex)
+		bool l_isNew = true;
+		long l_ddIndex = 0;
+		for (auto& l_id : destDirVector)
 		{
-			if (stricmp(is->destDir.c_str(), id->name.c_str()) == 0)
+			if (stricmp(l_search.destDir.c_str(), l_id.name.c_str()) == 0)
 			{
 				// Already exists, reuse index
-				is->ddIndex = ddIndex;
-				isNew = false;
+				l_search.ddIndex = l_ddIndex;
+				l_isNew = false;
 				break;
 			}
+			++l_ddIndex;
 		}
 		
-		if (isNew)
+		if (l_isNew)
 		{
 			// Add new destination directory
-			id = destDirVector.emplace(destDirVector.end(), DestDir());
-			id->name = is->destDir;
-			id->dir  = new DirectoryListing::Directory(nullptr, root, "<<<" + id->name + ">>>", true, true, true);
-			is->ddIndex = ddIndex;
+			auto& l_newId = destDirVector.emplace_back();
+			l_newId.name = l_search.destDir;
+			l_newId.dir  = new DirectoryListing::Directory(nullptr, root, "<<<" + l_newId.name + ">>>", true, true, true);
+			l_search.ddIndex = l_ddIndex;
 		}
 	}
 	// Prepare all searches
-	for (auto ip = collection.begin(); ip != collection.end(); ++ip)
+	for (auto& l_search : collection)
 	{
-		ip->prepare(params);
+		l_search.prepare(params);
 	}
 }
 
 void ADLSearchManager::finalizeDestinationDirectories(DestDirList& destDirVector, DirectoryListing::Directory* root)
 {
-	string szDiscard("<<<" + STRING(ADLS_DISCARD) + ">>>");
+	string l_szDiscard("<<<" + STRING(ADLS_DISCARD) + ">>>");
 	
 	// Add non-empty destination directories to the top level
-	for (auto id = destDirVector.begin(); id != destDirVector.end(); ++id)
+	for (auto& id : destDirVector)
 	{
-		if (id->dir->m_files.empty() && id->dir->directories.empty())
+		if (id.dir->m_files.empty() && id.dir->directories.empty())
 		{
-			safe_delete(id->dir);
+			safe_delete(id.dir);
 		}
-		else if (stricmp(id->dir->getName(), szDiscard) == 0)
+		else if (stricmp(id.dir->getName(), l_szDiscard) == 0)
 		{
-			safe_delete(id->dir);
+			safe_delete(id.dir);
 		}
 		else
 		{
-			root->directories.push_back(id->dir);
+			root->directories.push_back(id.dir);
 		}
 	}
 	
-	for (auto ip = collection.begin(); ip != collection.end(); ++ip)
+	for (auto& l_search : collection)
 	{
-		ip->unprepare();
+		l_search.unprepare();
 	}
 }
 

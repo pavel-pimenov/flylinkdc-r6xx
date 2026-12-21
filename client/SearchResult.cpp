@@ -38,8 +38,10 @@ SearchResultBaseTTH::SearchResultBaseTTH(Types aType, int64_t aSize, const strin
 
 void SearchResultBaseTTH::initSlot()
 {
-	m_slots     = UploadManager::getSlots();
-	m_freeSlots = UploadManager::getFreeSlots();
+	const int l_slots     = UploadManager::getSlots();
+	const int l_freeSlots = UploadManager::getFreeSlots();
+	m_slots     = static_cast<uint8_t>(l_slots < 0 ? 0 : (l_slots > 255 ? 255 : l_slots));
+	m_freeSlots = static_cast<uint8_t>(l_freeSlots < 0 ? 0 : (l_freeSlots > 255 ? 255 : l_freeSlots));
 }
 
 string SearchResultBaseTTH::toSR(const Client& c) const

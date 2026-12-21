@@ -21,7 +21,7 @@ TIMEOUT = 600
 VENDORS = (
     {
         'name': 'sqlite',
-        'url': 'https://www.sqlite.org/2026/sqlite-amalgamation-3540000.zip',
+        'url': 'https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip',
         'local': 'client/sqlite',
         'strip': 1,
         'files': ['shell.c', 'sqlite3.c', 'sqlite3.h', 'sqlite3ext.h'],

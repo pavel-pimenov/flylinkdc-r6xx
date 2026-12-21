@@ -27,6 +27,8 @@
 #include "CFlylinkDBManager.h"
 #include "FavoriteUser.h"
 
+#include <atomic>
+
 #include "Upload.h"
 
 class UserConnection : public Speaker<UserConnectionListener>,
@@ -341,20 +343,19 @@ class UserConnection : public Speaker<UserConnectionListener>,
 		GETSET(string, m_connection_queue_token, ConnectionQueueToken);
 		GETSET(int64_t, speed, Speed);
 		
-		uint64_t m_lastActivity;
-		unsigned m_count_activite;
+		std::atomic<uint64_t> m_lastActivity;
+		std::atomic<unsigned> m_count_activite;
 		void setLastActivity()
 		{
-			m_count_activite++;
+			m_count_activite.fetch_add(1, std::memory_order_relaxed);
 		}
 		uint64_t getLastActivity(bool p_force_set)
 		{
-			if (m_count_activite || p_force_set)
+			if (m_count_activite.exchange(0, std::memory_order_relaxed) || p_force_set)
 			{
-				m_lastActivity = GET_TICK();
-				m_count_activite = 0;
+				m_lastActivity.store(GET_TICK(), std::memory_order_relaxed);
 			}
-			return m_lastActivity;
+			return m_lastActivity.load(std::memory_order_relaxed);
 		}
 	public:
 		GETSET(string, m_last_encoding, Encoding);

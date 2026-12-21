@@ -22,15 +22,16 @@ CFlyUserRatioInfo::~CFlyUserRatioInfo()
 
 bool CFlyUserRatioInfo::flushRatioL()
 {
+	const string l_nick = m_user->getLastNick();
 	if ((is_dirty() ||
 	        m_user->m_message_count.is_dirty() ||
 	        m_user->m_last_ip_sql.is_dirty())
-	        && m_user->getHubID() && !m_user->m_nick.empty()
+	        && m_user->getHubID() && !l_nick.empty()
 	        && CFlylinkDBManager::isValidInstance())
 	{
 		bool l_is_sql_not_found = m_user->isSet(User::IS_SQL_NOT_FOUND);
 		CFlylinkDBManager::getInstance()->store_all_ratio_and_last_ip(m_user->getHubID(),
-		                                                              m_user->m_nick,
+		                                                              l_nick,
 		                                                              *this,
 		                                                              m_user->m_message_count.get(),
 		                                                              m_user->getLastIPfromRAM(),
@@ -49,11 +50,12 @@ bool CFlyUserRatioInfo::flushRatioL()
 bool CFlyUserRatioInfo::tryLoadRatio(const boost::asio::ip::address_v4& p_last_ip_from_sql)
 {
 	//dcassert(!p_last_ip_from_sql.is_unspecified());
-	if (BOOLSETTING(ENABLE_RATIO_USER_LIST) && m_user->getHubID() && !m_user->m_nick.empty()) // Не грузили данные по рейтингу?
+	const string l_nick = m_user->getLastNick();
+	if (BOOLSETTING(ENABLE_RATIO_USER_LIST) && m_user->getHubID() && !l_nick.empty() && CFlylinkDBManager::isValidInstance()) // Не грузили данные по рейтингу?
 	{
 		CFlylinkDBManager::getInstance()->load_ratio(
 		    m_user->getHubID(),
-		    m_user->m_nick,
+		    l_nick,
 		    *this,
 		    p_last_ip_from_sql);
 		return get_download() || get_upload();

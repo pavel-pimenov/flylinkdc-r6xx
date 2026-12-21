@@ -24,6 +24,7 @@
 #include "Singleton.h"
 
 #include <memory>
+#include <mutex>
 #include <string>
 
 namespace dcpp {
@@ -51,7 +52,8 @@ class GeoManager : public Singleton<GeoManager>
 		friend class Singleton<GeoManager>;
 		
 		// only these 2 for now. in the future, more databases could be added (region / city info...).
-		unique_ptr<GeoIP> geo;
+		unique_ptr<GeoIP> m_geo;
+		mutable std::mutex m_cs;
 		
 		GeoManager() { }
 		virtual ~GeoManager() { }

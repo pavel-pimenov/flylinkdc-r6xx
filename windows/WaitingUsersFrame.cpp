@@ -657,8 +657,8 @@ LRESULT WaitingUsersFrame::onCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHan
 				HFONT oldFont = (HFONT)SelectObject(dc, Fonts::g_font);
 				SetBkMode(dc, TRANSPARENT);
 				
-				CBarShader statusBar(rc.bottom - rc.top, rc.right - rc.left, RGB(150, 0, 0), ii->getSize());
-				statusBar.FillRange(0, ii->getPos(), RGB(222, 160, 0));
+				CBarShader statusBar(rc.bottom - rc.top, rc.right - rc.left, (SettingsManager::isDarkTheme() ? FlyTheme::getSysColor(COLOR_3DDKSHADOW) : RGB(150, 0, 0)), ii->getSize());
+				statusBar.FillRange(0, ii->getPos(), SettingsManager::isDarkTheme() ? SETTING(PROGRESS_COMPRESS_COLOR) : RGB(222, 160, 0));
 				statusBar.Draw(cdc, rc.top, rc.left, SETTING(PROGRESS_3DDEPTH));
 				
 				SetTextColor(dc, SETTING(PROGRESS_TEXT_COLOR_UP));

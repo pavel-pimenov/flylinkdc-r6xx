@@ -18,7 +18,7 @@
 
 /*
  * Automatic Directory Listing Search
- * Henrik Engström, henrikengstrom on home point se
+ * Henrik Engstrï¿½m, henrikengstrom on home point se
  */
 
 
@@ -30,6 +30,7 @@
 
 
 #include "FlatTabCtrl.h"
+#include "Colors.h"
 #include "ExListViewCtrl.h"
 
 #include "../client/ADLSearch.h"
@@ -92,10 +93,15 @@ class ADLSearchFrame : public MDITabChildWindowImpl < ADLSearchFrame, RGB(0, 0, 
 		LRESULT onChar(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& bHandled);
 		
 		// Update colors
-		LRESULT onCtlColor(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
+		LRESULT onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 		{
 			HWND hWnd = (HWND)lParam;
 			HDC hDC   = (HDC)wParam;
+			if (SettingsManager::isDarkTheme())
+			{
+				bHandled = TRUE;
+				return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+			}
 			if (hWnd == ctrlList.m_hWnd)
 			{
 				return Colors::setColor(hDC);

@@ -84,9 +84,11 @@ class UserInfo : public UserInfoBase
 		{
 		}
 		static int compareItems(const UserInfo* a, const UserInfo* b, int col);
-		bool is_update(int sortCol)
+		bool is_update(int p_sortCol)
 		{
-			return (m_ou->getIdentity().getChanges() & (1 << sortCol)) != 0;
+			if (p_sortCol < 0 || p_sortCol >= 32)
+				return false;
+			return (m_ou->getIdentity().getChanges() & (static_cast<uint32_t>(1) << p_sortCol)) != 0;
 		}
 		tstring getText(int p_col) const;
 		bool isOP() const

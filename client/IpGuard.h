@@ -21,6 +21,8 @@
 #ifndef IPGUARD_H
 #define IPGUARD_H
 
+#include <atomic>
+
 #include "Socket.h"
 #include "iplist.h"
 
@@ -52,7 +54,7 @@ class IpGuard
 		
 	private:
 		static IPList g_ipGuardList;
-		static int g_ipGuardListLoad;
+		static std::atomic<int> g_ipGuardListLoad;
 };
 
 #endif // IPGUARD_H

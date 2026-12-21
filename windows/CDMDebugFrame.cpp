@@ -58,7 +58,7 @@ LRESULT CDMDebugFrame::OnCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 	cFilterContainer.SubclassWindow(ctrlFilterIp.m_hWnd);
 	// add ES_AUTOHSCROLL - fix
 	ctrlIPFilter.Create(ctrlStatus.m_hWnd, rcDefault, NULL, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | ES_NOHIDESEL | ES_AUTOHSCROLL, WS_EX_STATICEDGE, IDC_DEBUG_IP_FILTER_TEXT);
-	ctrlIPFilter.SetLimitText(22); // для IP+Port
+	ctrlIPFilter.SetLimitText(22); // пїЅпїЅпїЅ IP+Port
 	ctrlIPFilter.SetFont(Fonts::g_font);
 	eFilterContainer.SubclassWindow(ctrlStatus.m_hWnd);
 	
@@ -175,7 +175,7 @@ void CDMDebugFrame::UpdateLayout(BOOL bResizeBars /* = TRUE */)
 		if (m_bFilterIp)
 		{
 			if (!m_sFilterIp.empty())
-				msg += _T(" IP:Port = ") + Text::toT(m_sFilterIp); // TODO - ругаться если Ip и порт не указан. не найдет иначе.
+				msg += _T(" IP:Port = ") + Text::toT(m_sFilterIp); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ Ip пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.
 			if (!m_sFilterInclude.empty())
 				msg += _T(" Include: ") + Text::toT(m_sFilterInclude);
 			if (!m_sFilterExclude.empty())
@@ -206,19 +206,19 @@ void CDMDebugFrame::addLine(const DebugTask& task)
 		{
 			CLockRedraw<> l_lock_draw(ctrlCMDPad);
 			if (isShutdown())
-				return; // Костыль-1
+				return; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-1
 			ctrlCMDPad.SetSel(0, ctrlCMDPad.LineIndex(ctrlCMDPad.LineFromChar(2000)));
 			if (isShutdown())
-				return; // Костыль-1
+				return; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-1
 			ctrlCMDPad.ReplaceSel(_T(""));
 		}
 		BOOL noscroll = TRUE;
 		if (isShutdown())
-			return; // Костыль-1
+			return; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-1
 		POINT p = ctrlCMDPad.PosFromChar(ctrlCMDPad.GetWindowTextLength() - 1);
 		CRect r;
 		if (isShutdown())
-			return; // Костыль-1
+			return; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-1
 		ctrlCMDPad.GetClientRect(r);
 		
 		if (r.PtInRect(p) || MDIGetActive() != m_hWnd)
@@ -228,17 +228,17 @@ void CDMDebugFrame::addLine(const DebugTask& task)
 		else
 		{
 			if (isShutdown())
-				return; // Костыль-1
+				return; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-1
 			ctrlCMDPad.SetRedraw(FALSE); // Strange!! This disables the scrolling...????
 		}
 		
 		if (isShutdown())
-			return; // Костыль-1
+			return; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-1
 		auto l_message = DebugTask::format(task);
 		LogManager::cmd_debug_message(l_message);
 		l_message += "\r\n";
 		if (isShutdown())
-			return; // Костыль-1
+			return; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ-1
 		ctrlCMDPad.AppendText(Text::toT(l_message).c_str());
 		if (noscroll && !isShutdown())
 		{
@@ -253,17 +253,22 @@ LRESULT CDMDebugFrame::onClear(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCt
 	ctrlCMDPad.SetFocus();
 	return 0;
 }
-LRESULT CDMDebugFrame::onCtlColor(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
+LRESULT CDMDebugFrame::onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
 	const HWND hWnd = (HWND)lParam;
 	const HDC hDC = (HDC)wParam;
+	if (SettingsManager::isDarkTheme())
+	{
+		bHandled = TRUE;
+		return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+	}
 	if (hWnd == ctrlCMDPad.m_hWnd)
 	{
 		return Colors::setColor(hDC);
 	}
 	bHandled = FALSE;
 	return FALSE;
-};
+}
 LRESULT CDMDebugFrame::onChange(WORD /*wNotifyCode*/, WORD wID, HWND /*hWndCtl*/, BOOL& /*bHandled*/)
 {
 	tstring tmp;

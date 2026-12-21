@@ -948,3 +948,34 @@ Release|x64 (Rebuild) — 0 предупреждений / 0 ошибок.
 - client/FlyFeatures/GradientLabel.h: dark-theme gradient start/stop colors; the inactive color keeps the previous value in the light theme.
 - windows/DimEdit.h: placeholder text uses the theme-aware COLOR_GRAYTEXT by default.
 - Build/check not run in this environment (no Docker, no MSBuild in PATH); follow-up: Debug|x64+Release|x64 Rebuild and smoke run.
+
+## 2026-12-20 (dark theme, round 3)
+- windows/InputBox.cpp: WM_ERASEBKGND now delegates to DefWindowProc in the light theme; the window class uses COLOR_WINDOW brush again. The dark theme still fills the client area with FlyTheme::getDialogBrush(). This fixes the light-theme regression introduced by the earlier owner-background patch.
+
+## 2026-12-20 (dark theme, round 4)
+- windows/WaitingUsersFrame.cpp: owner-drawn transfer progress uses the dark-theme 3D shadow as its empty bar and the themed PROGRESS_COMPRESS_COLOR for the filled part; the original colors are kept in the light theme.
+- windows/SearchFrm.cpp: the FlyServer info color switch uses SETTING(ERROR_COLOR) instead of hardcoded red.
+- windows/flattabctrl.h: the unread-message counter uses SETTING(ERROR_COLOR) instead of hardcoded red.
+- audited the remaining active RGB() literals in windows/: setTabColor() callers are no-ops in the current flattabctrl implementation, folder-tree color fields are unused, and the remaining literals belong to color pickers/defaults or dedicated graphics utilities.
+- Build/check not run in this environment (no Docker, no MSBuild in PATH); follow-up: Debug|x64+Release|x64 Rebuild and smoke run.
+## 2026-12-20 (dark theme + vendor, autonomous)
+- Toolchain: switched to C++23 (`CMakeLists.txt` CMAKE_CXX_STANDARD=23, all vcxproj LanguageStandard=stdcpp23). No build verification.
+- windows/SearchFrm.cpp, HubFrame.cpp, PublicHubsFrm.cpp, BaseChatFrame.cpp, CDMDebugFrame.cpp, TextFrame.h, NotepadFrame.h, ADLSearchFrame.h: in dark mode WM_CTLCOLOR* handlers use FlyTheme::handleCtlColor() for consistent dark background/text (including edit/filter controls); missing Colors.h includes added.
+- client/sqlite: synced to SQLite 3.55.0 amalgamation via vendor-update.py (local sqlite_fly.h/pragma patches reapplied). vendor-update.py sqlite URL updated to 3.55.0.
+- vendor check (dry-run): openssl remains pinned to 1.1.1x-dev (upstream latest is 3.x/4.1.x, major API/manifest jump; not bumped without Windows build validation); other vendored libs have no new pinned/tag releases in current manifests.
+- client/ADLSearch.cpp, Client.cpp, ConnectionManager.cpp, DownloadManager.cpp: small C++ modernization (range-for / local refs) with no behavior change.
+- Build/check not run: Docker/MSBuild unavailable in this environment; needs Windows rebuild (Debug|x64 + Release|x64) and smoke run.
+
+## 2026-05-13 - Vendor libs sync (MediaInfoLib/ZenLib + others)
+
+- Updated vendored libraries via `python vendor-update.py --no-commit ...` (Windows host, no Docker/build verification).
+- `zenlib` (v0.4.41 pin): synced files from manifest and reapplied `vendor-patches/zenlib.patch` (30 files updated).
+- `mediainfolib` (v26.10 pin): synced files from manifest and reapplied `vendor-patches/mediainfolib.patch` (110 files updated).
+- Other vendors synced the same way: `wtl`, `zlib-ng`, `jsoncpp`, `maxminddb`, `boost`, `leveldb`, `bzip2`, `lua`, `libtorrent`, `snappy`, `sentry-native`, `selene` (mostly no version bump; local patches/manifests reapplied where configured).
+- `openssl` was NOT updated here (separate OpenSSL 3.0.19 migration in progress; current pin remains 1.1.1x-dev).
+- Verification not run: no Docker/MSBuild in this environment; no Windows rebuild/smoke test.
+- Committed and pushed all current workspace changes for continuation on another machine (no Docker/MSBuild verification).
+
+- Follow-up: `sqlite` vendored files synced to 3.55.0 amalgamation (3550000); `vendor-update.py` URL aligned to 3550000.
+- Checked upstream versions: libtorrent 2.1.3, boost 1.93.0, lua 5.5.1, sentry-native 0.17.8, ZenLib 0.4.42, MediaInfoLib 26.12 available. Auto-bump not applied where local patches/manifests break (libtorrent 2.1.3 patch conflict; ZenLib 0.4.42 patch conflict; MediaInfoLib 26.12 removes tinyxml2/needs manifest+vcxproj update; boost/lua/sentry major jumps need validation). Kept tree in patched/synced state.
+

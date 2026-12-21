@@ -224,7 +224,7 @@ const FavoriteHubEntry* Client::reloadSettings(bool updateNick)
 		if (updateNick)
 		{
 			string l_nick = hub->getNick(true);
-			if (!getRandomTempNick().empty()) // сгенерили _Rxxx?
+			if (!getRandomTempNick().empty()) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ _Rxxx?
 				l_nick = getRandomTempNick();
 			checkNick(l_nick);
 			setMyNick(l_nick);
@@ -385,7 +385,7 @@ void Client::send(const char* aMessage, size_t aLen)
 	if (!isReady())
 	{
 		dcdebug("Send message failed, hub is disconnected!");
-		//dcassert(isReady()); // Под отладкой падаем тут. найти причину.
+		//dcassert(isReady()); // пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 		return;
 	}
 	updateActivity();
@@ -643,8 +643,8 @@ uint64_t Client::search_internal(const SearchParamToken& p_search_param)
 		const uint64_t now = GET_TICK();
 		return m_searchQueue.getSearchTime(p_search_param.m_owner, now) - now;
 	}
-	// TODO - разобраться с этим местом.
-	// мертвый код
+	// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
+	// пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ
 	SearchParamToken l_search_param_token;
 	l_search_param_token.m_token = p_search_param.m_token;
 	l_search_param_token.m_size_mode = p_search_param.m_size_mode;
@@ -653,7 +653,7 @@ uint64_t Client::search_internal(const SearchParamToken& p_search_param)
 	l_search_param_token.m_filter = p_search_param.m_filter;
 	l_search_param_token.m_is_force_passive_searh = p_search_param.m_is_force_passive_searh;
 	l_search_param_token.m_ext_list = p_search_param.m_ext_list;
-	l_search_param_token.m_owner = p_search_param.m_owner; // Раньше тут его не было.
+	l_search_param_token.m_owner = p_search_param.m_owner; // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ.
 	search_token(l_search_param_token);
 	return 0;
 	
@@ -703,8 +703,8 @@ void Client::on(Second, uint64_t aTick) noexcept
 		const bool l_is_active = isActive();
 		if (m_searchQueue.pop(s, aTick, l_is_active))
 		{
-			// TODO - пробежаться по битовой маске?
-			// Если она там есть
+			// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ?
+			// пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 			SearchParamToken l_search_param_token;
 			l_search_param_token.m_token = s.m_token;
 			l_search_param_token.m_size_mode = s.m_sizeMode;
@@ -740,11 +740,11 @@ bool Client::isFloodCommand(const string& p_command, const string& p_line)
 				const auto l_delta = l_result.m_tick - l_result.m_start_tick;
 				if (l_delta > CFlyServerConfig::g_interval_flood_command * 1000)
 				{
-					// Прошла секунда и команд пришло больше 100 (CFlyServerConfig::g_max_flood_command)
-					// логируем счетчик и баним на 20 секунд данные команды (CFlyServerConfig::g_ban_flood_command)
-					if (l_result.m_count > CFlyServerConfig::g_max_flood_command)  // в секунду больше чем 20
+					// пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ 100 (CFlyServerConfig::g_max_flood_command)
+					// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ 20 пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (CFlyServerConfig::g_ban_flood_command)
+					if (l_result.m_count > CFlyServerConfig::g_max_flood_command)  // пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ 20
 					{
-						if (l_result.m_is_ban == false) // В лог кидаем первую мессагу
+						if (l_result.m_is_ban == false) // пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 						{
 							if (BOOLSETTING(LOG_FLOOD_TRACE))
 							{
@@ -776,7 +776,7 @@ bool Client::isFloodCommand(const string& p_command, const string& p_line)
 							}
 							l_result.m_is_ban = true;
 						}
-						if (l_delta > CFlyServerConfig::g_ban_flood_command * 1000) // 20 секунд данные команды в бане!
+						if (l_delta > CFlyServerConfig::g_ban_flood_command * 1000) // 20 пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ!
 						{
 							if (BOOLSETTING(LOG_FLOOD_TRACE))
 							{
@@ -794,7 +794,7 @@ bool Client::isFloodCommand(const string& p_command, const string& p_line)
 					}
 					else
 					{
-						// Команд прибежало мало - зачищаемся
+						// пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 						l_result.m_is_ban = false;
 						l_result.m_count = 0;
 						l_result.m_start_tick = l_result.m_tick = GET_TICK();
@@ -1016,7 +1016,7 @@ bool Client::NmdcPartialSearch(const SearchParam& p_search_param)
 #ifdef _DEBUG
 //		LogManager::message("[Try] handlePartialSearch TTH = " + aString);
 #endif
-		if (QueueManager::handlePartialSearch(aTTH, partialInfo)) // TODO - часто ищется по ТТХ
+		if (QueueManager::handlePartialSearch(aTTH, partialInfo)) // TODO - пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅ
 		{
 #ifdef _DEBUG
 			LogManager::message("[OK] handlePartialSearch TTH = " + p_search_param.m_filter);
@@ -1036,7 +1036,7 @@ bool Client::NmdcPartialSearch(const SearchParam& p_search_param)
 				AdcCommand cmd(AdcCommand::CMD_PSR, AdcCommand::TYPE_UDP);
 				SearchManager::toPSR(cmd, true, getMyNick(), getIpPort(), aTTH.toBase32(), partialInfo);
 				Socket l_udp;
-				l_udp.writeTo(Socket::resolve(l_ip), l_port, cmd.toString(ClientManager::getMyCID())); // TODO - зачем тут resolve кроме IP может быть что-то другое?
+				l_udp.writeTo(Socket::resolve(l_ip), l_port, cmd.toString(ClientManager::getMyCID())); // TODO - пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ resolve пїЅпїЅпїЅпїЅпїЅ IP пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ-пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ?
 				
 				COMMAND_DEBUG("[NmdcPartialSearch]" + cmd.toString(ClientManager::getMyCID()), DebugTask::CLIENT_OUT,  l_ip + ':' + Util::toString(l_port));
 				
@@ -1159,9 +1159,9 @@ void Client::processingPassword()
 
 void Client::escapeParams(StringMap& sm) const
 {
-	for (auto i = sm.begin(); i != sm.end(); ++i)
+	for (auto& l_sm : sm)
 	{
-		i->second = escape(i->second);
+		l_sm.second = escape(l_sm.second);
 	}
 }
 
