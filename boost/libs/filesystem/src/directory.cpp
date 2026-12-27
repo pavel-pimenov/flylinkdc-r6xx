@@ -104,19 +104,30 @@ namespace filesystem {
 //                                                                                      //
 //--------------------------------------------------------------------------------------//
 
-BOOST_FILESYSTEM_DECL void directory_entry::refresh_impl(system::error_code* ec) const
+BOOST_FILESYSTEM_DECL void directory_entry::refresh_impl(update_mask mask, system::error_code* ec) const
 {
-    m_status = filesystem::file_status();
-    m_symlink_status = filesystem::file_status();
+    const bool update_status = (mask & update_mask::status) != update_mask::none;
 
-    m_symlink_status = detail::symlink_status(m_path, ec);
+    if (update_status)
+        m_status = filesystem::file_status();
 
-    if (!filesystem::is_symlink(m_symlink_status))
+    if ((mask & update_mask::symlink_status) != update_mask::none)
     {
-        // Also works if symlink_status fails - set m_status to status_error as well
-        m_status = m_symlink_status;
+        m_symlink_status = filesystem::file_status();
+        m_symlink_status = detail::symlink_status(m_path, ec);
+
+        if (!filesystem::is_symlink(m_symlink_status))
+        {
+            // Also works if symlink_status fails - set m_status to status_error as well.
+            // Do this even if not asked to update status, there's no harm and a possible
+            // performance benefit.
+            m_status = m_symlink_status;
+
+            return;
+        }
     }
-    else
+
+    if (update_status)
     {
         m_status = detail::status(m_path, ec);
     }
@@ -230,6 +241,14 @@ boost::scope::unique_fd openat_directory(int basedir_fd, path const& p, director
 
 BOOST_CONSTEXPR_OR_CONST std::size_t dir_itr_imp_extra_data_alignment = 16u;
 
+#if defined(BOOST_GCC) && (BOOST_GCC >= 110000)
+#pragma GCC diagnostic push
+// 'void free(void*)' called on pointer returned from a mismatched allocation function
+// Bogus warning due to the compiler inlining `operator delete` but not `operator new`.
+// https://gcc.gnu.org/bugzilla/show_bug.cgi?id=103993
+#pragma GCC diagnostic ignored "-Wmismatched-new-delete"
+#endif
+
 BOOST_FILESYSTEM_DECL void* dir_itr_imp::operator new(std::size_t class_size, std::size_t extra_size) noexcept
 {
     if (extra_size > 0)
@@ -252,6 +271,10 @@ BOOST_FILESYSTEM_DECL void dir_itr_imp::operator delete(void* p) noexcept
 {
     std::free(p);
 }
+
+#if defined(BOOST_GCC) && (BOOST_GCC >= 110000)
+#pragma GCC diagnostic pop
+#endif
 
 namespace {
 

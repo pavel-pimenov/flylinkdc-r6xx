@@ -21,6 +21,7 @@ src/lgc.c lgc.c
 src/lgc.h lgc.h
 src/linit.c linit.c
 src/liolib.c liolib.c
+src/ljumptab.h ljumptab.h
 src/llex.c llex.c
 src/llex.h llex.h
 src/llimits.h llimits.h
@@ -32,6 +33,7 @@ src/lobject.c lobject.c
 src/lobject.h lobject.h
 src/lopcodes.c lopcodes.c
 src/lopcodes.h lopcodes.h
+src/lopnames.h lopnames.h
 src/loslib.c loslib.c
 src/lparser.c lparser.c
 src/lparser.h lparser.h

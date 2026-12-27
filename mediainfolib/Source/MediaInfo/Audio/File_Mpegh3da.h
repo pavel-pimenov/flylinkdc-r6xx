@@ -110,7 +110,7 @@ private :
 
         usac_element(UsacElementType Type) :
             Type(Type)
-        {}
+        {};
     };
     vector<usac_element> Elements;
 
@@ -124,7 +124,7 @@ private :
         speaker_layout() :
             numSpeakers(0),
             ChannelLayout(0)
-        {}
+        {};
     };
 
     speaker_layout referenceLayout;
@@ -206,7 +206,6 @@ private :
     void Streams_Finish();
 
     //Buffer - Global
-    void Read_Buffer_Init();
     void Read_Buffer_Continue();
 
     //Buffer - Per element

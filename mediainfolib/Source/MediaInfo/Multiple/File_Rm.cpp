@@ -24,6 +24,9 @@
 #include <ZenLib/ZtringListList.h>
 #include <ZenLib/Utils.h>
 #include "MediaInfo/Multiple/File_Rm.h"
+#if defined(MEDIAINFO_ID3_YES)
+    #include "MediaInfo/Tag/File_Id3.h"
+#endif
 using namespace ZenLib;
 //---------------------------------------------------------------------------
 
@@ -62,7 +65,6 @@ File_Rm::File_Rm()
 {
     //In
     FromMKV_StreamType=Stream_Max;
-    MDPR_IsStream=false;
 }
 
 //***************************************************************************
@@ -72,7 +74,7 @@ File_Rm::File_Rm()
 //---------------------------------------------------------------------------
 bool File_Rm::FileHeader_Begin()
 {
-    if (IsSub)
+    if (IsSub && !IsFormatCandidate)
         return true;
 
     if (4>Buffer_Size)
@@ -129,7 +131,7 @@ void File_Rm::Header_Parse()
     {
         Name=Elements::TAG;
         Element_Offset-=4;
-        Size=0;
+        Size=128; //No chunk header
     }
     else
     {
@@ -301,6 +303,7 @@ void File_Rm::INDX()
     Get_B4 (num_indices,                                        "num_indices"); //Number of index records in the index chunk.
     Skip_B2(                                                    "stream_number"); //The stream number for which the index records in this index chunk are associated.
     Skip_B4(                                                    "next_index_header"); //Offset from start of file to the next index chunk. This member enables RealMedia file format readers to find all the index chunks quickly. A value of zero for this member indicates there are no more index headers in this file.
+    Loop_CheckValue(num_indices, 14, "num_indices");
     for (int32u Pos=0; Pos<num_indices; Pos++)
     {
         Element_Begin1("index");
@@ -696,6 +699,8 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
     Get_B4 (num_subproperties,                                  "num_subproperties"); //The number of subproperties for this MetadataProperty  structure.
     Get_B4 (name_length,                                        "name_length"); //The length of the name data, including the null-terminator.
     Get_String(name_length, name,                               "name"); //The name of the property (string data).
+    while (!name.empty() && !name.back())
+        name.pop_back(); //Null terminator
     Get_B4 (value_length,                                       "value_length"); //The length of the value data.
     switch(type)
     {
@@ -766,6 +771,7 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
     Fill(Stream_General, 0, Name.c_str(), value);
 
     //Parsing
+    Loop_CheckValue(num_subproperties, 8+32, "num_subproperties"); //PropListEntry and MetadataProperty
     for (int32u Pos=0; Pos<num_subproperties; Pos++)
     {
         Element_Begin1("PropListEntry");
@@ -774,9 +780,7 @@ void File_Rm::RJMD_property(std::string Name, int8u Depth)
         Element_End0();
     }
     for (int32u Pos=0; Pos<num_subproperties; Pos++)
-    {
         RJMD_property(Name, Depth+1);
-    }
 
     Element_End0();
 }
@@ -804,6 +808,17 @@ void File_Rm::RMMD()
 void File_Rm::TAG()
 {
     Element_Name("Id3v1 Tag");
+
+    //Parsing
+    #if defined(MEDIAINFO_ID3_YES)
+        File_Id3 MI;
+        Open_Buffer_Init(&MI);
+        Open_Buffer_Continue(&MI);
+        Finish(&MI);
+        Merge_Tags(MI, Tags_Id3v1);
+    #else
+        Skip_XX(Element_Size,                                   "Data");
+    #endif
 }
 
 } //NameSpace

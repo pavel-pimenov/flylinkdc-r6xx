@@ -47,6 +47,7 @@ const char* FieldsToOffset[] =
 #include "MediaInfo/Archive/File_Iso9660.h"
 #include "MediaInfo/MediaInfo_Config.h"
 #include "MediaInfo/MediaInfo_Internal.h"
+#include <memory>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -61,6 +62,9 @@ File_Iso9660::~File_Iso9660()
 {
     for (const auto& MI_Item : MI_MasterFiles)
         delete MI_Item.second; //MI_Item.second=NULL;
+    for (const auto& MI_Item : MI_DataFiles)
+        delete MI_Item.second; //MI_Item.second=NULL;
+    delete MI_Current; //MI_Current=NULL;
 }
 
 //***************************************************************************
@@ -87,7 +91,7 @@ void File_Iso9660::Streams_Finish()
     Fill(Stream_General, 0, General_Format, __T("ISO 9660 / ")+Format, true);
     Fill(Stream_General, 0, General_FileSize, FileSizeS, true);
     Clear(Stream_General, 0, General_OverallBitRate);
-    auto MI_Offsets=new sizes[MI_MasterFiles.size()];
+    std::unique_ptr<sizes[]> MI_Offsets(new sizes[MI_MasterFiles.size()]);
     size_t i=0;
     for (auto& MI_MasterFile : MI_MasterFiles)
     {
@@ -97,7 +101,7 @@ void File_Iso9660::Streams_Finish()
         for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
             for (size_t Pos=MI_Offsets[i][StreamKind]; Pos<Count_Get((stream_t)StreamKind); Pos++)
                 Fill((stream_t)StreamKind, Pos, "Source", MI_MasterFile.first);
-        #pragma warning(suppress : 6385, justification : "code analysis does not handle pointer to array")
+        MEDIAINFO_MSVC_SUPPRESS(6385, justification : "code analysis does not handle pointer to array")
         for (size_t Pos=MI_Offsets[i][Stream_Menu]; Pos<Count_Get(Stream_Menu); Pos++)
             for (auto& Field : FieldsToOffset)
             {
@@ -130,7 +134,6 @@ void File_Iso9660::Streams_Finish()
                 Merge(*MI_DataFile.second->Info, (stream_t)StreamKind, Pos, MI_Offsets[i][StreamKind]+Pos);
         i++;
     }
-    delete[] MI_Offsets;
 }
 
 //***************************************************************************
@@ -141,7 +144,7 @@ void File_Iso9660::Streams_Finish()
 void File_Iso9660::FileHeader_Parse()
 {
     //Element_Size
-    if (Buffer_Size<0x8000+6)
+    if (Buffer_Size<0x8000+8)
     {
         Element_WaitForMoreData();
         return;
@@ -237,7 +240,7 @@ void File_Iso9660::Primary_Volume_Descriptor()
     Element_Name("Primary Volume Descriptor");
 
     //Parsing
-    Ztring VolumeIdentifier, PublisherIdentifier, ApplicationIdentifier, CopyrightIdentifier, CreationDateTime;
+    Ztring VolumeIdentifier, PublisherIdentifier, ApplicationIdentifier, CreationDateTime;
     int32u Volume_Space_Size, Location_Of_Path_Table;
     Skip_Local(32,                                              "System Identifier");
     Get_Local (32, VolumeIdentifier,                            "Volume Identifier");
@@ -247,6 +250,11 @@ void File_Iso9660::Primary_Volume_Descriptor()
     Skip_D2(                                                    "Volume Set Size");
     Skip_D2(                                                    "Volume Sequence Number");
     Get_D2 (Logical_Block_Size,                                 "Logical Block Size");
+    if (!Logical_Block_Size)
+    {
+        Trusted_IsNot("Logical Block Size");
+        Logical_Block_Size=2048;
+    }
     Skip_D4(                                                    "Path Table Size");
     Get_L4 (Location_Of_Path_Table,                             "Location of Occurrence of Type L Path Table");
     Skip_L4(                                                    "Location of Optional Occurrence of Type L Path Table");
@@ -257,7 +265,7 @@ void File_Iso9660::Primary_Volume_Descriptor()
     Get_Local (128, PublisherIdentifier,                        "Publisher Identifier");
     Skip_Local(128,                                             "Data Preparer Identifier");
     Get_Local (128, ApplicationIdentifier,                      "Application Identifier");
-    Get_Local (37, CopyrightIdentifier,                         "Copyright File Identifier");
+    Skip_Local(37,                                              "Copyright File Identifier");
     Skip_Local(37,                                              "Abstract File Identifier");
     Skip_Local(37,                                              "Bibliographic File Identifier");
     Get_DateTime (&CreationDateTime,                            "Volume Creation Date and Time");
@@ -270,7 +278,6 @@ void File_Iso9660::Primary_Volume_Descriptor()
     Fill(Stream_General, 0, General_Title, VolumeIdentifier.Trim(__T(' ')));
     Fill(Stream_General, 0, General_Publisher, PublisherIdentifier.Trim(__T(' ')));
     Fill(Stream_General, 0, General_Encoded_Application, ApplicationIdentifier.Trim(__T(' ')));
-    Fill(Stream_General, 0, General_Copyright, CopyrightIdentifier.Trim(__T(' ')));
     Fill(Stream_General, 0, General_Encoded_Date, CreationDateTime);
 
     if (!NotParsed.empty())
@@ -375,7 +382,6 @@ void File_Iso9660::File()
     {
         Element_Info1(MI_DataFiles.empty()?MI_MasterFileInfos.empty()?Ztring():MI_MasterFileInfos.begin()->first:MI_DataFileInfos.begin()->first);
         MI_Current=new MediaInfo_Internal;
-        MI_Current->Option(__T("FormatDetection_MaximumOffset"), __T("1048576"));
         MI_Current->Option(__T("File_IsReferenced"), __T("1"));
         MI_Current->Open_Buffer_Init(MI_Current_EndOffset-MI_Current_StartOffset);
     }
@@ -413,6 +419,9 @@ void File_Iso9660::File()
 //---------------------------------------------------------------------------
 void File_Iso9660::Directory_Record(int32u Size, const char* Name)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Name;
+    #endif //MEDIAINFO_TRACE
     //Parsing
     Element_Begin1(Name?Name:"Directory Record");
     auto End=Element_Offset+Size;
@@ -446,6 +455,11 @@ void File_Iso9660::Directory_Record(int32u Size, const char* Name)
             Element_Info1(Probe);
             Len_FileID--;
         }
+    }
+    if (Len_FileID>Element_Size-Element_Offset)
+    {
+        Trusted_IsNot("Length of File Identifier not valid");
+        Len_FileID=(int8u)(Element_Size-Element_Offset);
     }
     if (Len_FileID)
     {
@@ -539,7 +553,7 @@ void File_Iso9660::Manage_MasterFiles()
         if (Level1.Name==__T("VIDEO_TS") && Level1.Flags&0x2) // Directory
             for (auto& Level2 : Records[Level1.Location])
                 if (Level2.Name.size()>=4 && Level2.Name.find(__T(".IFO"), Level2.Name.size()-4)!=string::npos && !(Level2.Flags & 0x2))
-                    MI_MasterFileInfos[Level1.Name+PathSeparator+Level2.Name]=&Level2;
+                    MI_MasterFileInfos[Level1.Name+__T('/')+Level2.Name]=&Level2; //Names in the image, "/" on every platform
 
     if (Manage_File(MI_MasterFileInfos))
         ForceFinish(); // Nothing else to do
@@ -586,6 +600,8 @@ void File_Iso9660::Manage_DataFiles()
             int64u Duration=MI_Item.second->Get(Stream_General, 0, General_Duration).To_int64u();
             if (Duration && Duration>=MaxDuration)
                 MI_MasterFiles2[MI_Item.first]=MI_Item.second;
+            else
+                delete MI_Item.second;
         }
         MI_MasterFiles=std::move(MI_MasterFiles2);
     }
@@ -594,7 +610,7 @@ void File_Iso9660::Manage_DataFiles()
     for (const auto& MI_Item : MI_MasterFiles)
     {
         Ztring MI_FileName=MI_Item.first;
-        if (MI_FileName.size()>=5 && MI_FileName.find(__T("0.IFO"), MI_FileName.size()-5)!=string::npos && MI_FileName.rfind(Ztring(__T("VIDEO_TS"))+PathSeparator, 0)!=string::npos)
+        if (MI_FileName.size()>=5 && MI_FileName.find(__T("0.IFO"), MI_FileName.size()-5)!=string::npos && MI_FileName.rfind(__T("VIDEO_TS/"), 0)!=string::npos)
         {
             auto FileSize=MI_MasterFiles.begin()->second->Get(Stream_General, 0, General_FileSize);
             MI_FileName.erase(0, 9);
@@ -605,7 +621,7 @@ void File_Iso9660::Manage_DataFiles()
                     for (auto& Level2 : Records[Level1.Location])
                         if (Level2.Name.size()>=4 && Level2.Name.rfind(MI_FileName, 0)!=string::npos && !(Level2.Flags & 0x2))
                             if (Level2.Name==MI_FileName+__T("1.VOB"))
-                                MI_DataFileInfos[Level1.Name+PathSeparator+Level2.Name]=&Level2;
+                                MI_DataFileInfos[Level1.Name+__T('/')+Level2.Name]=&Level2; //Names in the image, "/" on every platform
         }
     }
  
@@ -639,6 +655,9 @@ bool File_Iso9660::Manage_File(file_infos& MI_FileInfos)
 
 void File_Iso9660::Get_DateTime(Ztring* Value, const char* Info)
 {
+    #if !MEDIAINFO_TRACE
+        (void)Info;
+    #endif //MEDIAINFO_TRACE
     //Parsing
     Element_Begin1(Info);
     Ztring YY, MM, DD, hh, mm, ss, ds;

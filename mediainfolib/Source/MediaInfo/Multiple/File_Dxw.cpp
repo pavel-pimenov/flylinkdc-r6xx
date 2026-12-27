@@ -26,7 +26,7 @@
 #include "MediaInfo/Multiple/File__ReferenceFilesHelper.h"
 #include "ZenLib/FileName.h"
 #include "ZenLib/Format/Http/Http_Utils.h"
-#include "tinyxml2.h"
+#include "ThirdParty/tfsxml/tfsxml_tinyxml2.h"
 using namespace tinyxml2;
 //---------------------------------------------------------------------------
 
@@ -57,7 +57,7 @@ File_Dxw::File_Dxw()
 //---------------------------------------------------------------------------
 bool File_Dxw::FileHeader_Begin()
 {
-    tinyxml2::XMLDocument document;
+    XMLDocument document;
     if (!FileHeader_Begin_XML(document))
        return false;
 

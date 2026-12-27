@@ -42,6 +42,7 @@ include/libtorrent/aux_/bloom_filter.hpp
 include/libtorrent/aux_/bt_peer_connection.hpp
 include/libtorrent/aux_/buffer.hpp
 include/libtorrent/aux_/byteswap.hpp
+include/libtorrent/aux_/ceil_div.hpp
 include/libtorrent/aux_/chained_buffer.hpp
 include/libtorrent/aux_/choker.hpp
 include/libtorrent/aux_/container_wrapper.hpp
@@ -66,6 +67,7 @@ include/libtorrent/aux_/disk_io_thread_pool.hpp
 include/libtorrent/aux_/disk_job.hpp
 include/libtorrent/aux_/disk_job_fence.hpp
 include/libtorrent/aux_/disk_job_pool.hpp
+include/libtorrent/aux_/disk_tick_thread.hpp
 include/libtorrent/aux_/drive_info.hpp
 include/libtorrent/aux_/ed25519.hpp
 include/libtorrent/aux_/enum_net.hpp
@@ -344,6 +346,7 @@ src/disk_io_thread_pool.cpp
 src/disk_job.cpp
 src/disk_job_fence.cpp
 src/disk_job_pool.cpp
+src/disk_tick_thread.cpp
 src/drive_info.cpp
 src/ed25519/LICENSE
 src/ed25519/add_scalar.cpp

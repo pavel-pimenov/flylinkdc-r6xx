@@ -62,8 +62,9 @@ private :
     {
         File__Analyze*  Parser;
 
-        stream():Parser(NULL)
+        stream()
         {
+            Parser=NULL;
         }
 
         ~stream()

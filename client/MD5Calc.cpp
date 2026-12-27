@@ -45,7 +45,7 @@ char* MD5Calc::CalcMD5FromFile(const wchar_t *s8_Path)
 				if (!ReadFile(h_File, l_buf.get(), l_ReadBufSize, &u32_Read, 0))
 				{
 					CloseHandle(h_File);
-					return "";
+					return const_cast<char*>("");
 				}
 				
 				MD5Update(l_buf.get(), u32_Read);
@@ -62,7 +62,7 @@ char* MD5Calc::CalcMD5FromFile(const wchar_t *s8_Path)
 		
 		return MD5FinalToString();
 	}
-	return "";
+	return const_cast<char*>("");
 }
 
 /*********************************************************************/

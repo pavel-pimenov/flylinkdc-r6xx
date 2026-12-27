@@ -28,7 +28,7 @@ using namespace ZenLib;
 #if MEDIAINFO_MD5
     extern "C"
     {
-        #include "ThirdParty/md5/md5.h"
+        #include <md5.h>
     }
 #endif //MEDIAINFO_MD5
 #if MEDIAINFO_SHA1

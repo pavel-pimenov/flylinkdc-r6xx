@@ -267,3 +267,23 @@
 2026-10-23 20:47:03,Release,Build,FlyLinkDC_2022.sln,0,36,0,0,20823040,0,dark theme: debug status ctrl
 2026-10-23 20:54:18,Release,Build,FlyLinkDC_2022.sln,0,13,0,0,20823040,1,dark theme: remove debug logging, invalidate status bar
 2026-10-23 20:55:07,Release,Build,FlyLinkDC_2022.sln,0,47,0,0,20816896,0,dark theme: remove debug logging, invalidate status bar
+2026-12-26 13:33:14,Debug,Build,mediainfolib\MediaInfoLib_2022.vcxproj,0,18,0,7,55129600,1,mediainfolib 26.12 pristine + zlib shim
+2026-12-26 13:35:41,Debug,Build,mediainfolib\MediaInfoLib_2022.vcxproj,0,16,0,1,55129600,1,mediainfolib 26.12 pristine + zlib shim + project defines
+2026-12-26 13:36:01,Debug,Build,mediainfolib\MediaInfoLib_2022.vcxproj,0,18,0,0,55129600,0,mediainfolib 26.12 pristine + zlib shim + ThirdParty include
+2026-12-26 13:36:19,Release,Build,mediainfolib\MediaInfoLib_2022.vcxproj,0,14,0,0,20816896,0,mediainfolib 26.12 pristine + zlib shim release
+2026-12-26 13:36:20,Debug,Build,Zenlib\ZenLib_2022.vcxproj,0,03,0,0,55129600,0,zenlib 0.4.42 pristine debug
+2026-12-26 13:36:22,Release,Build,Zenlib\ZenLib_2022.vcxproj,0,02,0,0,20816896,0,zenlib 0.4.42 pristine release
+2026-12-26 13:39:11,Debug,Build,sentry-native\sentry-native_2022.vcxproj,0,01,0,52,55129600,1,sentry-native 0.17.8 debug
+2026-12-26 13:39:23,Debug,Build,sentry-native\sentry-native_2022.vcxproj,0,02,0,1,55129600,1,sentry-native 0.17.8 debug
+2026-12-26 13:39:38,Debug,Build,sentry-native\sentry-native_2022.vcxproj,0,01,0,1,55129600,1,sentry-native 0.17.8 debug
+2026-12-26 13:39:54,Debug,Build,sentry-native\sentry-native_2022.vcxproj,0,01,0,0,55129600,0,sentry-native 0.17.8 debug
+2026-12-26 13:40:10,Release,Build,sentry-native\sentry-native_2022.vcxproj,0,03,0,0,20816896,0,sentry-native 0.17.8 release
+2026-12-26 13:46:41,Debug,Build,FlyLinkDC_2022.sln,0,30,0,26,55129600,1,full debug after vendor updates 26.12
+2026-12-26 14:06:40,Debug,Build,FlyLinkDC_2022.sln,0,06,0,23,55129600,1,full debug after boost/lua missing files
+2026-12-26 14:18:33,Debug,Build,FlyLinkDC_2022.sln,0,30,0,97,55129600,1,full debug after boost closure and lua fix
+2026-12-26 14:19:11,Debug,Build,FlyLinkDC_2022.sln,0,06,0,72,55129600,1,full debug after typename/atl fixes
+2026-12-26 14:20:50,Debug,Build,FlyLinkDC_2022.sln,0,06,0,72,55129600,1,full debug after MerkleTree includes
+2026-12-26 14:21:21,Debug,Build,FlyLinkDC_2022.sln,0,16,0,4,55129600,1,full debug after MerkleTree log helper
+2026-12-26 14:22:09,Debug,Build,FlyLinkDC_2022.sln,0,19,3,501,55129600,1,full debug after AdcCommand/BufferedSocket conformance fixes
+2026-12-26 14:23:22,Debug,Build,FlyLinkDC_2022.sln,0,07,1,10,55129600,1,full debug after C++23 conformance fixes
+2026-12-26 14:24:31,Debug,Build,FlyLinkDC_2022.sln,0,63,3,3997,55129600,1,full debug after FilteredFile/Util fixes

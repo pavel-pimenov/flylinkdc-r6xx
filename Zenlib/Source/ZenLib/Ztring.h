@@ -109,7 +109,7 @@ public :
     Ztring& From_UTF16LE (const char *S, size_type Length)                      {return From_UTF16LE(S, 0, Length);}
         /// @brief convert an Locael encoded string into Ztring
     Ztring& From_Local   (const std::string &S)                                 {return From_Local(S.c_str());}
-        /// @brief convert an Local encoded string into Ztring
+        /// @brief convert an Local encoded string into Ztring (without Unicode: into UTF-8 text, the bytes which are not valid kept)
     Ztring& From_Local   (const char  *S);
         /// @brief convert an Local encoded string into Ztring
     Ztring& From_Local   (const char  *S, size_type Start,  size_type Length);
@@ -131,9 +131,9 @@ public :
     Ztring& From_ISO_8859_2   (const char  *S, size_type Length)                {return From_ISO_8859_2(S, 0, Length);}
 
         /// @brief convert an 16 byte GUID into Ztring
-    Ztring& From_GUID    (const int128u& S);
+    Ztring& From_GUID    (const int128u S);
         /// @brief convert an 16 byte UUID into Ztring
-    Ztring& From_UUID    (const int128u& S);
+    Ztring& From_UUID    (const int128u S);
         /// @brief convert an 4 Character Code into Ztring
     Ztring& From_CC4     (const char  *S)                                       {return From_Local(S, 0, 4);}
         /// @brief convert an 4 Character Code into Ztring
@@ -175,7 +175,7 @@ public :
         /// @brief convert number into Ztring
     Ztring& From_Number  (const int64u,   int8u Radix=10);
         /// @brief convert number into Ztring
-    Ztring& From_Number  (const int128u&,  int8u Radix=10);
+    Ztring& From_Number  (const int128u,  int8u Radix=10);
     /// @brief convert number into Ztring
     Ztring& From_Number  (const float32,  int8u AfterComma=3, ztring_t Options=Ztring_Nothing);
         /// @brief convert number into Ztring
@@ -214,9 +214,6 @@ public :
     Ztring& Date_From_Seconds_1970 (const int64s Seconds);
         /// @brief convert count of seconds since 1970 into a readable and sortable string (in local time)
     Ztring& Date_From_Seconds_1970_Local (const int32u Seconds);
-private:
-    Ztring& Date_From_Seconds_1970_internal(const struct tm *Gmt, Ztring Date = __T("UTC "));
-public:
         /// @brief convert a free formated string into a readable and sortable string
     Ztring& Date_From_String (const char* Date, size_type Value_Size=Error);
         /// @brief convert numbers into a readable and sortable string
@@ -224,14 +221,16 @@ public:
 
     //Conversions - To
     #ifndef WSTRING_MISSING
-        /// @brief Convert into Unicode chars
+        /// @brief Convert into Unicode chars (without Unicode: from UTF-8, the bytes which are not valid kept as U+DC80 to U+DCFF, and the
+        /// UTF-16 surrogates which are not in a pair, which From_Unicode() encodes as 3 bytes as in WTF-8; on Windows a string which is not
+        /// UTF-8 text is the bytes of the code page, decoded as the narrow functions of Windows do, e.g. the arguments of main())
         /// @return the string corresponding \n
     std::wstring To_Unicode () const;
     #endif //WSTRING_MISSING
-        /// @brief Convert into char* (UTF-8 encoded)
+        /// @brief Convert into char* (UTF-8 encoded, without Unicode on Windows a string which is not UTF-8 text decoded as with To_Unicode())
         /// @return the string corresponding \n
     std::string To_UTF8     () const;
-        /// @brief Convert into char* (Local encoded)
+        /// @brief Convert into char* (Local encoded, without Unicode from UTF-8 text, the bytes kept by From_Local() back)
         /// @return the string corresponding \n
     std::string To_Local    () const;
         /// @brief Convert into 16 byte UUID number
@@ -311,7 +310,7 @@ public:
     static Ztring ToZtring  (const int32u   I, int8u Radix=10)                   {return Ztring().From_Number(I, Radix);}
     static Ztring ToZtring  (const int64s   I, int8u Radix=10)                   {return Ztring().From_Number(I, Radix);}
     static Ztring ToZtring  (const int64u   I, int8u Radix=10)                   {return Ztring().From_Number(I, Radix);}
-    static Ztring ToZtring  (const int128u&  I, int8u Radix=10)                   {return Ztring().From_Number(I, Radix);}
+    static Ztring ToZtring  (const int128u  I, int8u Radix=10)                   {return Ztring().From_Number(I, Radix);}
     static Ztring ToZtring  (const float32  F, int8u AfterComma=3)               {return Ztring().From_Number(F, AfterComma);}
     static Ztring ToZtring  (const float64  F, int8u AfterComma=3)               {return Ztring().From_Number(F, AfterComma);}
     static Ztring ToZtring  (const float80  F, int8u AfterComma=3)               {return Ztring().From_Number(F, AfterComma);}
@@ -365,19 +364,6 @@ public:
         ///                Available : Ztring_CaseSensitive
         /// @return The result of comparasion
     bool Compare (const Ztring &ToCompare, const Ztring &Comparator=__T("=="), ztring_t Options=Ztring_Nothing) const;
-};
-
-class ZSeparator // [+]FlylinkDC++
-{
-   public:
-	   ZSeparator()
-	   {
-		   Max[0] = Max[1] = Error;
-	   }
-   protected:
-	Ztring Separator[2];
-	Ztring Quote;
-	size_t Max[2];
 };
 
 } //NameSpace

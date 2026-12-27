@@ -43,6 +43,7 @@ see LICENSE file.
 
 #include "libtorrent/aux_/part_file.hpp"
 #include "libtorrent/aux_/io_bytes.hpp"
+#include "libtorrent/aux_/ceil_div.hpp"
 #include "libtorrent/assert.hpp"
 #include "libtorrent/aux_/vector.hpp"
 #include "libtorrent/aux_/path.hpp"
@@ -195,7 +196,7 @@ namespace libtorrent::aux {
 		auto const i = m_piece_map.find(piece);
 		if (i == m_piece_map.end())
 		{
-			ec = make_error_code(boost::system::errc::no_such_file_or_directory);
+			ec.assign(errors::partfile_missing_piece, libtorrent_category());
 			return -1;
 		}
 
@@ -238,8 +239,7 @@ namespace libtorrent::aux {
 		auto const i = m_piece_map.find(piece);
 		if (i == m_piece_map.end())
 		{
-			ec = error_code(boost::system::errc::no_such_file_or_directory
-				, boost::system::generic_category());
+			ec.assign(errors::partfile_missing_piece, libtorrent_category());
 			return -1;
 		}
 
@@ -320,7 +320,8 @@ namespace libtorrent::aux {
 			if (ec)
 			{
 				storage_error se;
-				aux::copy_file(old_path, new_path, se);
+				aux::copy_file_buffer buf;
+				aux::copy_file(old_path, new_path, se, buf);
 				ec = se.ec;
 				if (ec) return;
 				remove(old_path, ec);
@@ -338,7 +339,8 @@ namespace libtorrent::aux {
 		if (m_piece_map.empty()) return;
 
 		piece_index_t piece(int(offset / m_piece_size));
-		piece_index_t const end = piece_index_t(int(((offset + size) + m_piece_size - 1) / m_piece_size));
+		piece_index_t const end = piece_index_t(
+			static_cast<int>(aux::ceil_div(offset + size, std::int64_t(m_piece_size))));
 
 		std::unique_ptr<char[]> buf;
 

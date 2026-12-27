@@ -24,13 +24,11 @@
 namespace MediaInfoLib
 {
 
-#ifdef FLYLINKDC_USE_MEDIAINFO_LIST
-
 class MediaInfoList_Internal : public ZenLib::Thread
 {
 public :
     //Class
-    explicit MediaInfoList_Internal (size_t Count_Init=64);
+    MediaInfoList_Internal (size_t Count_Init=64);
     virtual ~MediaInfoList_Internal ();
 
     //Files
@@ -67,6 +65,9 @@ private :
     std::vector<String> ToParse_ToIgnore;
     #endif //defined(MEDIAINFO_FILE_YES)
     std::queue<String> ToParse;
+    #if defined(MEDIAINFO_DIRECTORY_YES)
+    ZtringList ToParse_Listed; //Names given by Dir::GetAllFileNames(), released when the files are parsed (see Dir::ReleaseFileNames())
+    #endif //defined(MEDIAINFO_DIRECTORY_YES)
     std::map<String, String> Config_MediaInfo_Items; //Config per file
     size_t  ToParse_AlreadyDone;
     size_t  ToParse_Total;
@@ -80,8 +81,6 @@ private :
     void    Entry();
     ZenLib::CriticalSection CS;
 };
-
-#endif // FLYLINKDC_USE_MEDIAINFO_LIST
 
 } //NameSpace
 #endif

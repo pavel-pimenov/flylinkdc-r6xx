@@ -125,7 +125,7 @@ VENDORS = (
     },
     {
         'name': 'boost',
-        'url': 'https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz',
+        'url': 'https://archives.boost.io/release/1.93.0/source/boost_1_93_0.tar.gz',
         'local': 'boost',
         'strip': 1,
         'select': 'vendor-manifests/boost.txt',
@@ -145,11 +145,10 @@ VENDORS = (
     },
     {
         'name': 'zenlib',
-        'url': 'https://github.com/MediaArea/ZenLib/archive/refs/tags/v0.4.41.tar.gz',
+        'url': 'https://github.com/MediaArea/ZenLib/archive/refs/tags/v0.4.42.tar.gz',
         'local': 'Zenlib',
         'strip': 1,
         'select': 'vendor-manifests/zenlib.txt',
-        'diff': ['vendor-patches/zenlib.patch'],
         'version': {'paths': ['History.txt'],
                     'pattern': r'^Version\s+([\d.]+)'},
     },
@@ -167,7 +166,7 @@ VENDORS = (
     },
     {
         'name': 'lua',
-        'url': 'https://www.lua.org/ftp/lua-5.4.9.tar.gz',
+        'url': 'https://www.lua.org/ftp/lua-5.5.1.tar.gz',
         'local': 'lua',
         'strip': 1,
         'select': 'vendor-manifests/lua.txt',
@@ -179,8 +178,8 @@ VENDORS = (
     },
     {
         'name': 'libtorrent',
-        'url': 'https://github.com/arvidn/libtorrent/releases/download/v2.1.2/'
-               'libtorrent-rasterbar-2.1.2.tar.gz',
+        'url': 'https://github.com/arvidn/libtorrent/releases/download/v2.1.3/'
+               'libtorrent-rasterbar-2.1.3.tar.gz',
         'local': 'libtorrent',
         'strip': 1,
         'select': 'vendor-manifests/libtorrent.txt',
@@ -192,11 +191,10 @@ VENDORS = (
     },
     {
         'name': 'mediainfolib',
-        'url': 'https://github.com/MediaArea/MediaInfoLib/archive/refs/tags/v26.10.tar.gz',
+        'url': 'https://github.com/MediaArea/MediaInfoLib/archive/refs/tags/v26.12.tar.gz',
         'local': 'mediainfolib',
         'strip': 1,
         'select': 'vendor-manifests/mediainfolib.txt',
-        'diff': ['vendor-patches/mediainfolib.patch'],
         'version': {'paths': ['History_DLL.txt'],
                     'pattern': r'^Version\s+([\d.]+)'},
     },
@@ -209,12 +207,12 @@ VENDORS = (
     },
     {
         'name': 'sentry-native',
-        'url': 'https://github.com/getsentry/sentry-native/archive/refs/tags/0.7.20.tar.gz',
+        'url': 'https://github.com/getsentry/sentry-native/archive/refs/tags/0.17.8.tar.gz',
         'local': 'sentry-native',
         'strip': 1,
         'select': 'vendor-manifests/sentry-native.txt',
         'version': {'paths': ['include/sentry.h'],
-                    'pattern': r'#define\s+SENTRY_SDK_VERSION\s+"([^"]+)"'},
+                    'pattern': r'#\s*define\s+SENTRY_SDK_VERSION\s+"([^"]+)"'},
     },
     {
         'name': 'selene',

@@ -50,12 +50,8 @@ class Reader__Base;
 /// @version 0.7
 //***************************************************************************
 
-class MediaInfo_Internal 
-#ifdef FLYLINKDC_ZENLIB_USE_THREAD
-	: public ZenLib::Thread
-#endif
+class MediaInfo_Internal : public ZenLib::Thread
 {
-	friend class sequence;
 public :
     //Constructor/Destructor
     MediaInfo_Internal ();
@@ -63,6 +59,7 @@ public :
 
     //File
     size_t Open (const String &File_Name);
+    size_t Open (const std::vector<Ztring> &File_Names); //Names in the internal form, e.g. the names of the files referenced by a file
     size_t Open (const ZenLib::int8u* Begin, size_t Begin_Size, const ZenLib::int8u* End=NULL, size_t End_Size=0, ZenLib::int64u File_Size=0);
     size_t Open_Buffer_Init (ZenLib::int64u File_Size=(ZenLib::int64u)-1, const String &File_Name=String());
     size_t Open_Buffer_Init (ZenLib::int64u File_Size, ZenLib::int64u File_Offset);
@@ -82,9 +79,7 @@ public :
     void Close ();
 
     //General information
-#ifdef FLYLINKDC_USE_MEDIAINFO_INFORM
     Ztring  Inform ();
-#endif
 #if defined(MEDIAINFO_TEXT_YES) || defined(MEDIAINFO_HTML_YES) || defined(MEDIAINFO_XML_YES) || defined(MEDIAINFO_JSON_YES) || defined(MEDIAINFO_CSV_YES) || defined(MEDIAINFO_CUSTOM_YES)
     Ztring  Inform (stream_t StreamKind, size_t StreamNumber, bool IsDirect); //All about only a specific stream
 #endif
@@ -110,12 +105,11 @@ public :
 
     //Internal
     static bool LibraryIsModified(); //Is the library has been modified? (#defines...)
-#ifdef FLYLINKDC_USE_MEDIAINFO_INFORM
     static Ztring Inform (MediaInfo_Internal* Info); // Central place for XML headers
     static Ztring Inform (std::vector<MediaInfo_Internal*> &Info); // Central place for XML headers
-#endif
-    
+
 private :
+    size_t Open_FileNames (); //Parsing of the files of Config.File_Names
     friend class File_Bdmv;  //Theses classes need access to internal structure for optimization. There is recursivity with theses formats
     friend class File_Cdxa;  //Theses classes need access to internal structure for optimization. There is recursivity with theses formats
     friend class File_Iso9660;  //Theses classes need access to internal structure for optimization. There is recursivity with theses formats
@@ -131,7 +125,10 @@ private :
     friend class File__ReferenceFilesHelper; //Theses classes need access to internal structure for optimization. There is recursivity with theses formats
     friend class resource;//Theses classes need access to internal structure for optimization. There is recursivity with theses formats
     friend class Reader_File; //For Info member
+    friend class Reader_Directory; //For Reader member
     friend class MediaInfoList_Internal; //For Info member
+    friend class File__Analyze; //For the structured data of the conformance fields when merging
+    friend class ebuqc_messages_reader; //For the structured data of the conformance fields in the EBU QC output
 
     //Parsing handles
     File__Analyze*  Info;
@@ -159,6 +156,7 @@ private :
         string Inform_Cache;
     #endif //MEDIAINFO_ADVANCED
     Ztring ParserName;
+    bool Inform_InCustomTemplate; //%Inform% in a custom template is the default report of the stream
     void Traiter(Ztring &C); //enleve les $if...
 
 public :
@@ -172,7 +170,7 @@ public :
     #if defined(MEDIAINFO_FILE_YES)
         int  ListFormats(const String &File_Name=String());
     #else //!defined(MEDIAINFO_FILE_YES)
-        int  ListFormats(const String &File_Name=String()) {return 0;}
+        int  ListFormats(const String &/*File_Name*/=String()) {return 0;}
     #endif //!defined(MEDIAINFO_FILE_YES)
     MediaInfo_Config_MediaInfo Config;
 

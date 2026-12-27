@@ -32,13 +32,14 @@
 #include "MediaInfo/Image/File_Png.h"
 #include "MediaInfo/Image/File_GainMap.h"
 #include "MediaInfo/MediaInfo_Config_MediaInfo.h"
-#include "MediaInfo/Tag/File_Xmp.h"
-#include <zlib-ng.h>
 #if defined(MEDIAINFO_JPEG_YES)
     #include "MediaInfo/Image/File_Jpeg.h"
 #endif
 #if defined(MEDIAINFO_PSD_YES)
     #include "MediaInfo/Image/File_Psd.h"
+#endif
+#if defined(MEDIAINFO_SMPTEST209450_YES)
+    #include "MediaInfo/Video/File_SmpteSt209450.h"
 #endif
 #if defined(MEDIAINFO_C2PA_YES)
     #include "MediaInfo/Tag/File_C2pa.h"
@@ -55,7 +56,7 @@
 #if defined(MEDIAINFO_XMP_YES)
     #include "MediaInfo/Tag/File_Xmp.h"
 #endif
-#include <zlib-ng.h>
+#include <zlib.h>
 #include <memory>
 //---------------------------------------------------------------------------
 
@@ -67,6 +68,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Png_Colour_type(int8u Colour_type)
 {
     switch (Colour_type)
@@ -79,6 +81,7 @@ static const char* Png_Colour_type(int8u Colour_type)
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 static string Png_Colour_type_Settings(int8u Colour_type, int8u Bit_depth)
 {
     switch (Colour_type)
@@ -91,6 +94,7 @@ static string Png_Colour_type_Settings(int8u Colour_type, int8u Bit_depth)
         default: return "";
     }
 }
+#if MEDIAINFO_TRACE
 static const char* Png_sRGB_Rendering_intent(int8u Colour_type)
 {
     switch (Colour_type)
@@ -102,6 +106,7 @@ static const char* Png_sRGB_Rendering_intent(int8u Colour_type)
     default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
@@ -139,6 +144,7 @@ namespace Elements
     const int32u gAMA=0x67414D41;
     const int32u gdAT=0x67644154;
     const int32u gmAP=0x676D4150;
+    const int32u haTM=0x6861544D;
     const int32u hIST=0x68495354;
     const int32u iCCP=0x69434350;
     const int32u iTXt=0x69545874;
@@ -203,6 +209,35 @@ void File_Png::Streams_Accept()
 //---------------------------------------------------------------------------
 void File_Png::Streams_Finish()
 {
+    //Color description, cICP then iCCP then sRGB
+    if (cICP_IsPresent && Count_Get(StreamKind))
+    {
+        const auto ColourPrimaries=cICP_Values[0];
+        const auto TransferFunction=cICP_Values[1];
+        const auto MatrixCoefficients=cICP_Values[2];
+        const auto VideoFullRangeFlag=cICP_Values[3];
+        Fill(StreamKind, 0, "colour_description_present", "Yes", Unlimited, true, true);
+        auto colour_primaries=Mpegv_colour_primaries(ColourPrimaries);
+        Fill(StreamKind, 0, "colour_primaries", (*colour_primaries)?colour_primaries:std::to_string(ColourPrimaries).c_str(), Unlimited, true, true);
+        auto transfer_characteristics=Mpegv_transfer_characteristics(TransferFunction);
+        Fill(StreamKind, 0, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str(), Unlimited, true, true);
+        auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
+        Fill(StreamKind, 0, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str(), Unlimited, true, true);
+        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
+        if (MatrixCoefficients && !ColorSpace.empty() && ColorSpace!=Retrieve_Const(StreamKind, 0, "ColorSpace")) // 0 (identity) is the value for all PNG images, the colour type tells which components are present
+            Fill(StreamKind, 0, "ColorSpace", ColorSpace, true);
+        Fill(StreamKind, 0, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1), Unlimited, true, true);
+    }
+    else if (sRGB_IsPresent && Count_Get(StreamKind))
+    {
+        if (Retrieve_Const(StreamKind, 0, "colour_primaries").empty())
+            Fill(StreamKind, 0, "colour_primaries", Mpegv_colour_primaries(1));
+        if (Retrieve_Const(StreamKind, 0, "transfer_characteristics").empty())
+            Fill(StreamKind, 0, "transfer_characteristics", Mpegv_transfer_characteristics(13));
+        if (Retrieve_Const(StreamKind, 0, "matrix_coefficients").empty())
+            Fill(StreamKind, 0, "matrix_coefficients", Mpegv_matrix_coefficients(0));
+    }
+
     if (isAPNG) {
         Fill(StreamKind, 0, Video_Duration, duration * 1000);
         Fill(StreamKind, 0, Video_FrameCount, framecount);
@@ -217,6 +252,19 @@ void File_Png::Streams_Finish()
             Fill(StreamKind, 0, Video_FrameRate_Minimum, framerate_min);
             Fill(StreamKind, 0, Video_FrameRate_Maximum, framerate_max);
         }
+    }
+    if (GainMap_Parser) {
+        //In the gain map image, or in this image if it is the gain map image
+        size_t GainMap_StreamPos = 0;
+        for (size_t StreamPos = Count_Get(Stream_Image); StreamPos--;) {
+            if (Retrieve_Const(Stream_Image, StreamPos, Image_Type) == __T("Gain map")) {
+                GainMap_StreamPos = StreamPos;
+                break;
+            }
+        }
+        if (GainMap_StreamPos < Count_Get(Stream_Image) && GainMap_Parser->Count_Get(Stream_Image))
+            Merge(*GainMap_Parser, Stream_Image, 0, GainMap_StreamPos);
+        GainMap_Parser.reset();
     }
     if (Data_Size != (int64u)-1) {
         if (StreamKind == Stream_Video && !IsSub && File_Size != (int64u)-1 && !Config->File_Sizes.empty())
@@ -319,6 +367,11 @@ void File_Png::Header_Parse()
 //---------------------------------------------------------------------------
 void File_Png::Data_Parse()
 {
+    if (Element_Size<4) //Chunk truncated before its CRC, e.g. at the end of the file
+    {
+        Skip_XX(Element_Size,                                   "(Incomplete)");
+        return;
+    }
     Element_Size-=4; //For CRC
 
     #define CASE_INFO(_NAME, _DETAIL) \
@@ -349,6 +402,7 @@ void File_Png::Data_Parse()
         CASE_INFO(gAMA,                                         "Gamma");
         CASE_INFO(gdAT,                                         "Gain map image data");
         CASE_INFO(gmAP,                                         "Gain map metadata");
+        CASE_INFO(haTM,                                         "Headroom-adaptive tone mapping");
         CASE_INFO(hIST,                                         "Image histogram"); 
         CASE_INFO(iCCP,                                         "Embedded ICC profile");
         CASE_INFO(iTXt,                                         "International textual data");
@@ -391,10 +445,6 @@ void File_Png::IDAT()
     Skip_XX(Element_TotalSize_Get()-4,                          "Data");
     Param2("CRC",                                               "(Skipped) (4 bytes)");
     Data_Common();
-    if (Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty()) {
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "PNG");
-        Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "PNG");
-    }
     if (Config->ParseSpeed < 1.0 && Signature != 0x8B4A4E47 && Config->File_Names_Pos > 1) {
         if (Data_Size != (int64u)-1) {
             if (File_Size == (int64u)-1) {
@@ -448,6 +498,11 @@ void File_Png::IHDR()
     Get_B1 (Interlace_method,                                   "Interlace method");
 
     FILLING_BEGIN_PRECISE();
+        if (Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty()) //From the image header, also if the image data is not reached
+        {
+            Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format), "PNG");
+            Fill(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Codec), "PNG");
+        }
         if (!Status[IsFilled])
         {
             auto Packing=Png_Colour_type_Settings(Colour_type, Bit_depth);
@@ -587,17 +642,14 @@ void File_Png::cICP()
     Get_B1 (VideoFullRangeFlag,                                 "Video Full Range Flag"); Param_Info1(Mk_Video_Colour_Range(VideoFullRangeFlag + 1));
 
     FILLING_BEGIN()
-        Fill(StreamKind_Last, StreamPos_Last, "colour_description_present", "Yes");
-        auto colour_primaries=Mpegv_colour_primaries(ColourPrimaries);
-        Fill(StreamKind_Last, StreamPos_Last, "colour_primaries", (*colour_primaries)?colour_primaries:std::to_string(ColourPrimaries).c_str());
-        auto transfer_characteristics=Mpegv_transfer_characteristics(TransferFunction);
-        Fill(StreamKind_Last, StreamPos_Last, "transfer_characteristics", (*transfer_characteristics)?transfer_characteristics:std::to_string(TransferFunction).c_str());
-        auto matrix_coefficients=Mpegv_matrix_coefficients(MatrixCoefficients);
-        Fill(StreamKind_Last, StreamPos_Last, "matrix_coefficients", (*matrix_coefficients)?matrix_coefficients:std::to_string(MatrixCoefficients).c_str());
-        Ztring ColorSpace=Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients);
-        if (!ColorSpace.empty() && ColorSpace!=Retrieve_Const(StreamKind_Last, StreamPos_Last, "ColorSpace"))
-            Fill(StreamKind_Last, StreamPos_Last, "ColorSpace", Mpegv_matrix_coefficients_ColorSpace(MatrixCoefficients));
-        Fill(StreamKind_Last, StreamPos_Last, "colour_range", Mk_Video_Colour_Range(VideoFullRangeFlag+1));
+        if (!cICP_IsPresent) //Using only the first one
+        {
+            cICP_IsPresent=true;
+            cICP_Values[0]=ColourPrimaries;
+            cICP_Values[1]=TransferFunction;
+            cICP_Values[2]=MatrixCoefficients;
+            cICP_Values[3]=VideoFullRangeFlag;
+        }
     FILLING_END()
 
     Data_Common();
@@ -629,7 +681,7 @@ void File_Png::eXIf()
     Open_Buffer_Init(&MI);
     Open_Buffer_Continue(&MI);
     Open_Buffer_Finalize(&MI);
-    Merge(MI, Stream_General, 0, 0, false);
+    Merge_Tags(MI, Tags_Exif);
     Merge(MI, Stream_Image, 0, 0, false);
     size_t Count = MI.Count_Get(Stream_Image);
     for (size_t i = 1; i < Count; ++i) {
@@ -711,22 +763,38 @@ void File_Png::gdAT()
     Open_Buffer_Continue(&MI);
     Open_Buffer_Finalize(&MI);
     Merge(MI, Stream_Image, 0, StreamPos_Last);
-    if (MI.GainMap_metadata_ISO) {
-        GainMap_metadata_ISO.reset(new GainMap_metadata());
-        *static_cast<GainMap_metadata*>(GainMap_metadata_ISO.get()) = *static_cast<GainMap_metadata*>(MI.GainMap_metadata_ISO.get());
-    }
 }
 
 //---------------------------------------------------------------------------
 void File_Png::gmAP()
 {
     //Parsing
-    File_GainMap MI;
-    GainMap_metadata_ISO.reset(new GainMap_metadata());
-    MI.output = static_cast<GainMap_metadata*>(GainMap_metadata_ISO.get());
-    Open_Buffer_Init(&MI);
-    Open_Buffer_Continue(&MI);
-    Open_Buffer_Finalize(&MI);
+    auto MI = new File_GainMap;
+    GainMap_Parser.reset(MI);
+    Open_Buffer_Init(MI);
+    Open_Buffer_Continue(MI);
+    Open_Buffer_Finalize(MI);
+}
+
+//---------------------------------------------------------------------------
+void File_Png::haTM()
+{
+    #if defined(MEDIAINFO_SMPTEST209450_YES)
+        Element_Info1("SMPTE ST 2094-50");
+
+        //Parsing
+        File_SmpteSt209450 MI;
+        Open_Buffer_Init(&MI);
+        Open_Buffer_Continue(&MI);
+
+        FILLING_BEGIN();
+            if (Fill_HDR_Format(StreamKind_Last, StreamPos_Last, MI.HDR)) //Before the static metadata, not again if the same metadata is in the ICC profile
+                for (const auto& Info : MI.Infos)
+                    Fill(StreamKind_Last, StreamPos_Last, Info.first.c_str(), Info.second);
+        FILLING_END();
+    #endif //defined(MEDIAINFO_SMPTEST209450_YES)
+
+    Data_Common();
 }
 
 //---------------------------------------------------------------------------
@@ -751,7 +819,7 @@ void File_Png::iCCP()
     {
     #if defined(MEDIAINFO_ICC_YES)
         //Uncompress init
-        zng_stream strm;
+        z_stream strm{};
         strm.next_in=(Bytef*)Buffer+Buffer_Offset+(size_t)Element_Offset;
         strm.avail_in=(int)(Element_Size-Element_Offset);
         strm.next_out=NULL;
@@ -759,7 +827,7 @@ void File_Png::iCCP()
         strm.total_out=0;
         strm.zalloc=Z_NULL;
         strm.zfree=Z_NULL;
-        zng_inflateInit(&strm);
+        inflateInit(&strm);
 
         //Prepare out
         strm.avail_out=0x1000000; //Blocks of 64 KiB, arbitrary chosen, as a begin //TEMP increase
@@ -769,12 +837,12 @@ void File_Png::iCCP()
         for (;;)
         {
             //inflate
-            int inflate_Result=zng_inflate(&strm, Z_NO_FLUSH);
+            int inflate_Result=inflate(&strm, Z_NO_FLUSH);
             if (inflate_Result<0)
                 break;
 
             //Check if we need to stop
-            if (strm.avail_out || inflate_Result)
+            if (strm.avail_out || inflate_Result || strm.total_out>=0x4000000) //Arbitrary limit of 64 MiB
                 break;
 
             //Need to increase buffer
@@ -787,7 +855,7 @@ void File_Png::iCCP()
         }
         auto Buffer=(const char*)strm.next_out-strm.total_out;
         auto Buffer_Size=(size_t)strm.total_out;
-        zng_inflateEnd(&strm);
+        inflateEnd(&strm);
 
         File_Icc ICC_Parser;
         ICC_Parser.StreamKind=StreamKind_Last;
@@ -812,11 +880,10 @@ void File_Png::iCCP()
 void File_Png::mDCV()
 {
     Ztring MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance;
-    Get_MasteringDisplayColorVolume(MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance);
+    Get_MasteringDisplayColorVolume(MasteringDisplay_ColorPrimaries, MasteringDisplay_Luminance, MdcvFormat_Png);
 
     FILLING_BEGIN();
-        Fill(StreamKind_Last, StreamPos_Last, "HDR_Format", "SMPTE ST 2086");
-        Fill(StreamKind_Last, StreamPos_Last, "HDR_Format_Compatibility", "HDR10");
+        Fill_HDR_Format(StreamKind_Last, StreamPos_Last, {{"HDR_Format", __T("SMPTE ST 2086")}, {"HDR_Format_Compatibility", __T("HDR10")}}, false); //After the dynamic metadata
         Fill(StreamKind_Last, StreamPos_Last, "MasteringDisplay_ColorPrimaries", MasteringDisplay_ColorPrimaries);
         Fill(StreamKind_Last, StreamPos_Last, "MasteringDisplay_Luminance", MasteringDisplay_Luminance);
     FILLING_END();
@@ -872,9 +939,7 @@ void File_Png::sRGB()
     Get_B1(rendering_intent,                                    "Rendering intent"); Param_Info1(Png_sRGB_Rendering_intent(rendering_intent));
 
     FILLING_BEGIN()
-        Fill(StreamKind_Last, 0, "colour_primaries", Mpegv_colour_primaries(1));
-        Fill(StreamKind_Last, 0, "transfer_characteristics", Mpegv_transfer_characteristics(13));
-        Fill(StreamKind_Last, 0, "matrix_coefficients", Mpegv_matrix_coefficients(0));
+        sRGB_IsPresent=true;
     FILLING_END()
 
     Data_Common();
@@ -978,7 +1043,7 @@ void File_Png::Textual(bitset8 Method)
         if (!Compression)
         {
             //Uncompress init
-            zng_stream strm;
+            z_stream strm;
             strm.next_in=(Bytef*)Buffer+Buffer_Offset+(size_t)Element_Offset;
             strm.avail_in=(int)(Element_Size-Element_Offset);
             strm.next_out=NULL;
@@ -986,7 +1051,7 @@ void File_Png::Textual(bitset8 Method)
             strm.total_out=0;
             strm.zalloc=Z_NULL;
             strm.zfree=Z_NULL;
-            zng_inflateInit(&strm);
+            inflateInit(&strm);
 
             //Prepare out
             strm.avail_out=0x10000; //Blocks of 64 KiB, arbitrary chosen, as a begin
@@ -996,12 +1061,12 @@ void File_Png::Textual(bitset8 Method)
             for (;;)
             {
                 //inflate
-                int inflate_Result=zng_inflate(&strm, Z_NO_FLUSH);
+                int inflate_Result=inflate(&strm, Z_NO_FLUSH);
                 if (inflate_Result<0)
                     break;
 
                 //Check if we need to stop
-                if (strm.avail_out || inflate_Result)
+                if (strm.avail_out || inflate_Result || strm.total_out>=0x4000000) //Arbitrary limit of 64 MiB
                     break;
 
                 //Need to increase buffer
@@ -1014,12 +1079,12 @@ void File_Png::Textual(bitset8 Method)
             }
             auto Buffer=(const char*)strm.next_out-strm.total_out;
             auto Buffer_Size=(size_t)strm.total_out;
-            zng_inflateEnd(&strm);
+            inflateEnd(&strm);
             if (Method[IsUTF8])
                 Text.From_UTF8(Buffer, Buffer_Size);
             else
                 Text.From_ISO_8859_1(Buffer, Buffer_Size);
-            zng_inflateEnd(&strm);
+            inflateEnd(&strm);
             delete[](strm.next_out - strm.total_out);
         }
         Skip_XX(Element_Size-Element_Offset,                    "(Compressed)");
@@ -1058,7 +1123,7 @@ void File_Png::Textual(bitset8 Method)
             Open_Buffer_Continue(&MI, (const int8u*)Text_UTF8.c_str(), Text_UTF8.size());
             Open_Buffer_Finalize(&MI);
             Element_Show(); //Needed since element (including the previous trace) will be removed if sub parser has no trace output
-            Merge(MI, Stream_General, 0, 0, false);
+            Merge_Tags(MI, Tags_Xmp);
             Text.clear();
             #endif
         }
@@ -1130,6 +1195,9 @@ void File_Png::Decode_RawProfile(const char* in, size_t in_len, const string& ty
         return;
     }
     ++end;
+    if ((size_t)(end - in) > in_len || expected_length > (in_len - (end - in)) / 2) {
+        return; // 2 hex digits per byte
+    }
 
     // 'end' now points to the profile payload.
     auto data = HexStringToBytes(end, in_len - (end - in), expected_length);
@@ -1142,16 +1210,19 @@ void File_Png::Decode_RawProfile(const char* in, size_t in_len, const string& ty
         Pos = 6;
 
     std::unique_ptr<File__Analyze> MI;
+    auto Format = Tags_Max;
 #if defined(MEDIAINFO_PSD_YES)
     if (type == "8bim" || (type == "iptc" && !data.compare(0, 4, "8bim", 4))) {
         auto Parser = new File_Psd;
         Parser->Step = File_Psd::Step_ImageResourcesBlock;
         MI.reset(Parser);
+        Format = Tags_Photoshop;
     }
 #endif //MEDIAINFO_PSD_YES
 #if defined(MEDIAINFO_EXIF_YES)
     if (type == "APP1" || type == "exif") {
         MI.reset(new File_Exif);
+        Format = Tags_Exif;
     }
 #endif //MEDIAINFO_EXIF_YES
 #if defined(MEDIAINFO_ICC_YES)
@@ -1162,11 +1233,13 @@ void File_Png::Decode_RawProfile(const char* in, size_t in_len, const string& ty
 #if defined(MEDIAINFO_IIM_YES)
     if (type == "iptc" && data.compare(0, 4, "8bim", 4)) {
         MI.reset(new File_Iim);
+        Format = Tags_Iim;
     }
 #endif //MEDIAINFO_IIM_YES
 #if defined(MEDIAINFO_XMP_YES)
     if (type == "xmp") {
         MI.reset(new File_Xmp);
+        Format = Tags_Xmp;
     }
 #endif //MEDIAINFO_ICC_YES
     if (!MI) {
@@ -1187,7 +1260,10 @@ void File_Png::Decode_RawProfile(const char* in, size_t in_len, const string& ty
     Open_Buffer_Init(MI.get());
     Open_Buffer_Continue(MI.get());
     Open_Buffer_Finalize(MI.get());
-    Merge(*MI, Stream_General, 0, 0, false);
+    if (Format == Tags_Max)
+        Merge(*MI, Stream_General, 0, 0, false);
+    else
+        Merge_Tags(*MI, Format);
     Merge(*MI, Stream_Image, 0, 0, false);
     size_t Count = MI->Count_Get(Stream_Image);
     for (size_t i = 1; i < Count; ++i) {

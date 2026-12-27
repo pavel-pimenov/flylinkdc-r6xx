@@ -40,23 +40,24 @@ see LICENSE file.
 
 namespace libtorrent::aux {
 
-	pread_storage::pread_storage(storage_params const& params
-		, file_pool& pool)
-		: m_files(params.files)
-		, m_renamed_files(params.renamed_files)
-		, m_file_priority(params.priorities)
-		, m_save_path(complete(params.path))
-		, m_part_file_dir(params.part_file_dir)
-		, m_part_file_name("." + to_hex(params.info_hash) + ".parts")
-		, m_pool(pool)
-		, m_allocate_files(params.mode == storage_mode_allocate)
-		, m_v1(params.v1)
-		, m_v2(params.v2)
-	{
-		// a torrent must be either v1 or v2 (or both)
-		TORRENT_ASSERT(m_v1 || m_v2);
-		TORRENT_ASSERT(files().num_files() > 0);
-	}
+pread_storage::pread_storage(
+	storage_params const& params, file_pool& pool, bool const disable_hash_checks)
+	: m_files(params.files)
+	, m_renamed_files(params.renamed_files)
+	, m_file_priority(params.priorities)
+	, m_save_path(complete(params.path))
+	, m_part_file_dir(params.part_file_dir)
+	, m_part_file_name("." + to_hex(params.info_hash) + ".parts")
+	, m_pool(pool)
+	, m_allocate_files(params.mode == storage_mode_allocate)
+	, m_v1(params.v1)
+	, m_v2(params.v2)
+	, m_disable_hash_checks(disable_hash_checks)
+{
+	// a torrent must be either v1 or v2 (or both)
+	TORRENT_ASSERT(m_v1 || m_v2);
+	TORRENT_ASSERT(files().num_files() > 0);
+}
 
 	pread_storage::~pread_storage()
 	{
@@ -99,6 +100,7 @@ namespace libtorrent::aux {
 
 	void pread_storage::need_partfile()
 	{
+		std::lock_guard<std::mutex> l(m_part_file_mutex);
 		if (m_part_file) return;
 
 		m_part_file = std::make_unique<part_file>(
@@ -229,6 +231,10 @@ namespace libtorrent::aux {
 	{
 		m_stat_cache.reserve(files().num_files());
 
+		// a check follows, which must hash what is on disk now, not v2 block
+		// hashes left over from when the pieces were downloaded
+		m_precomputed_v2.clear();
+
 #ifdef TORRENT_WINDOWS
 		// don't do full file allocations on network drives
 		auto const file_name = convert_to_native_path_string(m_save_path);
@@ -344,7 +350,10 @@ namespace libtorrent::aux {
 		// if there's a part file open, make sure to destruct it to have it
 		// release the underlying part file. Otherwise we may not be able to
 		// delete it
-		if (m_part_file) m_part_file.reset();
+		{
+			std::lock_guard<std::mutex> l(m_part_file_mutex);
+			m_part_file.reset();
+		}
 		std::string const part_file = combine_path(
 			m_part_file_dir.empty() ? m_save_path : combine_path(m_save_path, m_part_file_dir)
 			, m_part_file_name);
@@ -455,6 +464,84 @@ namespace libtorrent::aux {
 
 			return ret;
 		});
+	}
+
+	// vectored counterpart to read(), used to coalesce several contiguous
+	// block reads (from the same piece) into a single preadv() call. Each
+	// entry in bufs is filled independently, same as if read() had been
+	// called once per entry.
+	int pread_storage::readv(settings_interface const& sett,
+		span<span<char> const> bufs,
+		piece_index_t const piece,
+		int offset,
+		open_mode_t const mode,
+		disk_job_flags_t const flags,
+		storage_error& error)
+	{
+		return readwrite_vec(files(),
+			bufs,
+			piece,
+			offset,
+			error,
+			[this, mode, flags, &sett](file_index_t const file_index,
+				std::int64_t const file_offset,
+				span<span<char> const> const vec,
+				storage_error& ec) {
+				// reading from a pad file yields zeroes
+				if (files().pad_file_at(file_index))
+				{
+					int ret = 0;
+					for (auto const& b : vec)
+						ret += read_zeroes(b);
+					return ret;
+				}
+
+				if (file_index < m_file_priority.end_index()
+					&& m_file_priority[file_index] == dont_download && use_partfile(file_index))
+				{
+					TORRENT_ASSERT(m_part_file);
+
+					// skipped files served from the part file are rare (this only
+					// matters for a seed with some files deprioritized), so no
+					// need to vectorize this path -- just read each buffer in turn.
+					peer_request map = files().map_file(file_index, file_offset, 0);
+					int ret = 0;
+					for (auto const& b : vec)
+					{
+						error_code e;
+						int const r = m_part_file->read(b, map.piece, map.start, e);
+						if (e)
+						{
+							ec.ec = e;
+							ec.file(file_index);
+							ec.operation = operation_t::partfile_read;
+							return -1;
+						}
+						ret += r;
+						map.start += int(b.size());
+					}
+					return ret;
+				}
+
+				auto handle = open_file(sett, file_index, mode, ec);
+				if (ec)
+					return -1;
+
+				// set this unconditionally in case the upper layer would like to treat
+				// short reads as errors
+				ec.operation = operation_t::file_read;
+
+				int const ret = preadv_all(handle->fd(), vec, file_offset, ec.ec);
+				if (ec.ec)
+				{
+					ec.file(file_index);
+					return ret;
+				}
+				if (flags & disk_interface::volatile_read)
+					advise_dont_need(handle->fd(), file_offset, bufs_size(vec));
+
+				return ret;
+			});
 	}
 
 	int pread_storage::write(settings_interface const& sett
@@ -803,6 +890,7 @@ namespace libtorrent::aux {
 	bool pread_storage::tick()
 	{
 		error_code ec;
+		std::lock_guard<std::mutex> l(m_part_file_mutex);
 		if (m_part_file) m_part_file->flush_metadata(ec);
 
 		return false;

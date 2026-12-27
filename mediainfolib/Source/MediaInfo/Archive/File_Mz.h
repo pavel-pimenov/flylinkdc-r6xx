@@ -17,6 +17,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/File__Analyze.h"
+#include <set>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -38,7 +39,8 @@ protected :
     void Goto_Next();
     void Parse_ReadonlyData();
     void Parse_ImageDebugDirectory();
-    void Parse_Resources();
+    void Parse_ExtendedDllCharacteristics();
+    void Parse_Resources(size_t Depth=0);
     bool Parse_StringFileInfo(int8u level = 0);
     void Parse_SBAT();
     void Parse_CargoAuditable();
@@ -48,6 +50,7 @@ protected :
         Main,
         ReadonlyData,
         ImageDebug,
+        ExtendedDllCharacteristics,
         Resources,
         SBAT,
         CargoAuditable
@@ -56,10 +59,12 @@ protected :
     struct PESectionInfo {
         int32u virtual_address;
         int32u size;
+        int32u raw_size;
         int32u offset;
     };
     std::map<State, PESectionInfo> to_parse;
     map<int32u, Ztring> Named_Resource;
+    set<int32u> Resource_Directories_Parsed;
     map<int32u, int32u> Resource;
 };
 

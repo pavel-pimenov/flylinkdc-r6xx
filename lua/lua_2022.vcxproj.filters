@@ -151,6 +151,12 @@
     <ClInclude Include="lparser.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="ljumptab.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="lopnames.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="lprefix.h">
       <Filter>Header Files</Filter>
     </ClInclude>

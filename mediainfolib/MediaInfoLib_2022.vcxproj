@@ -54,10 +54,10 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <AdditionalOptions>/MP %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)Source;$(ProjectDir)../ZenLib/Source;$(ProjectDir)../zlib-ng;$(ProjectDir)Source/ThirdParty/tinyxml2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/MP /wd4458 /wd4456 /wd4244 /wd4505 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(ProjectDir)Source;$(ProjectDir)Source/ThirdParty;$(ProjectDir)../Zenlib/Source;$(ProjectDir)../compat;$(ProjectDir)../zlib-ng;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalUsingDirectories>%(AdditionalUsingDirectories)</AdditionalUsingDirectories>
-      <PreprocessorDefinitions>WIN32;_DEBUG;MEDIAINFO_TRACE_YES;MEDIAINFO_EVENTS_NO;MEDIAINFO_DEMUX_NO;MEDIAINFO_DUPLICATE_NO;MEDIAINFO_DVDIF_ANALYZE_NO;MEDIAINFO_MPEGTS_DUPLICATE_NO;MEDIAINFO_LIBCURL_NO;MEDIAINFO_SEEK_NO;MEDIAINFO_IBI_NO;MEDIAINFO_NEXTPACKET_NO;MEDIAINFO_AES_NO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;MEDIAINFO_TRACE_YES;MEDIAINFO_EVENTS_NO;MEDIAINFO_DEMUX_NO;MEDIAINFO_DUPLICATE_NO;MEDIAINFO_DVDIF_ANALYZE_NO;MEDIAINFO_MPEGTS_DUPLICATE_NO;MEDIAINFO_LIBCURL_NO;MEDIAINFO_SEEK_NO;MEDIAINFO_IBI_NO;MEDIAINFO_NEXTPACKET_NO;MEDIAINFO_AES_NO;MEDIAINFO_MINIMAL_YES;MEDIAINFO_MINIMIZESIZE;MEDIAINFO_TEXT_YES;MEDIAINFO_ARCHIVE_NO;MEDIAINFO_MD5_NO;MEDIAINFO_SHA1_NO;MEDIAINFO_SHA2_NO;MEDIAINFO_CONFORMANCE_NO;MEDIAINFO_GRAPHVIZ_NO;MEDIAINFO_P2_NO;MEDIAINFO_XDCAM_NO;MEDIAINFO_TGA_NO;MEDIAINFO_DCP_NO;MEDIAINFO_RKAU_NO;MEDIAINFO_EXPORT_NO;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -80,11 +80,11 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
-      <AdditionalOptions>/MP %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/MP /wd4458 /wd4456 /wd4244 /wd4505 %(AdditionalOptions)</AdditionalOptions>
       <Optimization>Full</Optimization>
-      <AdditionalIncludeDirectories>$(ProjectDir)Source;$(ProjectDir)../ZenLib/Source;$(ProjectDir)../zlib-ng;$(ProjectDir)Source/ThirdParty/tinyxml2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)Source;$(ProjectDir)Source/ThirdParty;$(ProjectDir)../Zenlib/Source;$(ProjectDir)../compat;$(ProjectDir)../zlib-ng;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalUsingDirectories>%(AdditionalUsingDirectories)</AdditionalUsingDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;MEDIAINFO_TRACE_NO;MEDIAINFO_EVENTS_NO;MEDIAINFO_DEMUX_NO;MEDIAINFO_DVDIF_ANALYZE_NO;MEDIAINFO_MPEGTS_DUPLICATE_NO;MEDIAINFO_NEXTPACKET_NO;MEDIAINFO_SEEK_NO;MEDIAINFO_IBI_NO;MEDIAINFO_AES_NO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;MEDIAINFO_TRACE_NO;MEDIAINFO_EVENTS_NO;MEDIAINFO_DEMUX_NO;MEDIAINFO_DVDIF_ANALYZE_NO;MEDIAINFO_MPEGTS_DUPLICATE_NO;MEDIAINFO_NEXTPACKET_NO;MEDIAINFO_SEEK_NO;MEDIAINFO_IBI_NO;MEDIAINFO_AES_NO;MEDIAINFO_MINIMAL_YES;MEDIAINFO_MINIMIZESIZE;MEDIAINFO_TEXT_YES;MEDIAINFO_ARCHIVE_NO;MEDIAINFO_MD5_NO;MEDIAINFO_SHA1_NO;MEDIAINFO_SHA2_NO;MEDIAINFO_CONFORMANCE_NO;MEDIAINFO_GRAPHVIZ_NO;MEDIAINFO_P2_NO;MEDIAINFO_XDCAM_NO;MEDIAINFO_TGA_NO;MEDIAINFO_DCP_NO;MEDIAINFO_RKAU_NO;MEDIAINFO_EXPORT_NO;FMT_UNICODE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -269,7 +269,10 @@
     <ClCompile Include="Source\MediaInfo\Text\File_Teletext.cpp" />
     <ClCompile Include="Source\MediaInfo\Text\File_TimedText.cpp" />
     <ClCompile Include="Source\MediaInfo\Text\File_Ttml.cpp" />
-    <ClCompile Include="Source\MediaInfo\TimeCode.cpp" />
+    <ClCompile Include="Source\MediaInfo\TimeCode.cpp">
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Source\MediaInfo\Video\File_Aic.cpp" />
     <ClCompile Include="Source\MediaInfo\Video\File_Apv.cpp" />
     <ClCompile Include="Source\MediaInfo\Video\File_Av1.cpp" />
@@ -370,11 +373,26 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Audio\Auro.cpp" />
+    <ClCompile Include="Source\MediaInfo\Export\Export_EbuCorePlus.cpp" />
+    <ClCompile Include="Source\MediaInfo\Export\Export_EbuQc.cpp" />
+    <ClCompile Include="Source\MediaInfo\Image\File_JpegXL.cpp" />
+    <ClCompile Include="Source\MediaInfo\MediaInfo_Conformance.cpp" />
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Mmt.cpp" />
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Mmt_Descriptors.cpp" />
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Mmt_Signaling.cpp" />
+    <ClCompile Include="Source\MediaInfo\Multiple\File_T35.cpp" />
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Tlv.cpp" />
+    <ClCompile Include="Source\MediaInfo\Video\File_SmpteSt209450.cpp" />
+    <ClCompile Include="Source\MediaInfo\Video\File__Nalu.cpp" />
+    <ClCompile Include="Source\ThirdParty\tfsxml\tfsxml_tinyxml2.cpp">
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Source\ThirdParty\tfsxml\tfsxml.c">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">NotUsing</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Source\ThirdParty\tinyxml2\tinyxml2.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\MediaInfo\Archive\File_Iso9660.h" />
@@ -621,13 +639,29 @@
     <ClInclude Include="Source\MediaInfo\Video\File_Vvc.h" />
     <ClInclude Include="Source\MediaInfo\Video\File_Y4m.h" />
     <ClInclude Include="Source\MediaInfo\XmlUtils.h" />
+    <ClInclude Include="Source\MediaInfo\Audio\Auro.h" />
+    <ClInclude Include="Source\MediaInfo\CountMessages.h" />
+    <ClInclude Include="Source\MediaInfo\CountPlural.h" />
+    <ClInclude Include="Source\MediaInfo\Export\Export_EbuCorePlus.h" />
+    <ClInclude Include="Source\MediaInfo\Export\Export_EbuQc.h" />
+    <ClInclude Include="Source\MediaInfo\Image\File_JpegXL.h" />
+    <ClInclude Include="Source\MediaInfo\MediaInfo_Conformance.h" />
+    <ClInclude Include="Source\MediaInfo\MediaInfo_Conformance_EbuQc.h" />
+    <ClInclude Include="Source\MediaInfo\MediaInfo_Conformance_List.h" />
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Mmt.h" />
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Mmt_Descriptors.h" />
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Mmt_Signaling.h" />
+    <ClInclude Include="Source\MediaInfo\Multiple\File_T35.h" />
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Tlv.h" />
+    <ClInclude Include="Source\MediaInfo\Video\File_SmpteSt209450.h" />
+    <ClInclude Include="Source\MediaInfo\Video\File__Nalu.h" />
+    <ClInclude Include="Source\ThirdParty\tfsxml\tfsxml_tinyxml2.h" />
     <ClInclude Include="Source\ThirdParty\base64\base64.h" />
     <ClInclude Include="Source\ThirdParty\fmt\base.h" />
     <ClInclude Include="Source\ThirdParty\fmt\format-inl.h" />
     <ClInclude Include="Source\ThirdParty\fmt\format.h" />
     <ClInclude Include="Source\ThirdParty\md5\md5.h" />
     <ClInclude Include="Source\ThirdParty\tfsxml\tfsxml.h" />
-    <ClInclude Include="Source\ThirdParty\tinyxml2\tinyxml2.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

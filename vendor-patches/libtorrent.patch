@@ -51,10 +51,10 @@ index b8030e4..985303f 100644
  	// The ``storage_moved_alert`` is generated when all the disk IO has
  	// completed and the files have been moved, as an effect of a call to
 diff --git a/include/libtorrent/aux_/disk_io_thread_pool.hpp b/include/libtorrent/aux_/disk_io_thread_pool.hpp
-index 7c73d63..3d67ea3 100644
+index 5b2fd73..2c3bdad 100644
 --- a/include/libtorrent/aux_/disk_io_thread_pool.hpp
 +++ b/include/libtorrent/aux_/disk_io_thread_pool.hpp
-@@ -188,6 +188,8 @@ namespace libtorrent::aux {
+@@ -204,6 +204,8 @@ namespace libtorrent::aux {
  		// timer to check for and reap idle threads
  		deadline_timer m_idle_timer;
  
@@ -64,7 +64,7 @@ index 7c73d63..3d67ea3 100644
  
  		// used to wake up the disk IO thread when there are new
 diff --git a/include/libtorrent/config.hpp b/include/libtorrent/config.hpp
-index 94e4c10..79c11d3 100644
+index 6cfa592..36df3b5 100644
 --- a/include/libtorrent/config.hpp
 +++ b/include/libtorrent/config.hpp
 @@ -18,6 +18,42 @@ see LICENSE file.
@@ -118,7 +118,7 @@ index 94e4c10..79c11d3 100644
  
  #endif
  
-@@ -546,7 +583,7 @@ see LICENSE file.
+@@ -551,7 +588,7 @@ see LICENSE file.
  #endif
  
  #ifndef TORRENT_USE_RTC
@@ -204,7 +204,7 @@ index 516de3c..14ef0a4 100644
  	storage_moved_alert::storage_moved_alert(aux::stack_allocator& alloc
  		, torrent_handle const& h, string_view p, string_view old)
 diff --git a/src/disk_io_thread_pool.cpp b/src/disk_io_thread_pool.cpp
-index 0a6da81..7754acf 100644
+index 31153bb..876fd9c 100644
 --- a/src/disk_io_thread_pool.cpp
 +++ b/src/disk_io_thread_pool.cpp
 @@ -12,6 +12,11 @@ see LICENSE file.
@@ -241,10 +241,10 @@ index 0a6da81..7754acf 100644
  		TORRENT_ASSERT(num_threads() == 0);
  
 diff --git a/src/http_parser.cpp b/src/http_parser.cpp
-index 65cfc2a..f26395f 100644
+index eb4a52e..13b5434 100644
 --- a/src/http_parser.cpp
 +++ b/src/http_parser.cpp
-@@ -213,10 +213,10 @@ restart_response:
+@@ -225,10 +225,10 @@ restart_response:
  			std::get<1>(ret) += int(newline - (m_recv_buffer.data() + start_pos));
  			pos = newline;
  
@@ -257,7 +257,7 @@ index 65cfc2a..f26395f 100644
  				char const* const code_end = code_str.data() + code_str.size();
  				auto const r = std::from_chars(code_str.data(), code_end, m_status_code);
  				// require a non-negative status code that consumed the full
-@@ -228,7 +228,7 @@ restart_response:
+@@ -240,7 +240,7 @@ restart_response:
  					error = true;
  					return ret;
  				}
@@ -266,7 +266,7 @@ index 65cfc2a..f26395f 100644
  
  				// HTTP 1.0 always closes the connection after
  				// each request
-@@ -241,8 +241,8 @@ restart_response:
+@@ -253,8 +253,8 @@ restart_response:
  				// the content length is assumed to be 0 for requests
  				m_content_length = 0;
  				m_protocol.clear();
@@ -300,10 +300,10 @@ index c36a0c4..176bde3 100644
  		{0, "OP", "Opera"},
  		{2, "RS", "Rufus"},
 diff --git a/src/peer_connection.cpp b/src/peer_connection.cpp
-index b849932..4aaf2ca 100644
+index 3505db0..6324d5b 100644
 --- a/src/peer_connection.cpp
 +++ b/src/peer_connection.cpp
-@@ -2739,11 +2739,13 @@ namespace {
+@@ -2753,11 +2753,13 @@ namespace {
  			m_download_queue.insert(m_download_queue.begin(), b);
  			if (!in_req_queue)
  			{
@@ -317,22 +317,23 @@ index b849932..4aaf2ca 100644
  #ifndef TORRENT_DISABLE_LOGGING
  				peer_log(peer_log_alert::info, peer_log_alert::invalid_request
  					, "The block we just got was not in the request queue");
-@@ -2896,12 +2898,14 @@ namespace {
+@@ -2913,6 +2915,7 @@ namespace {
  
  		if (b == m_download_queue.end())
  		{
 +#ifndef TORRENT_NO_BLOCK_ALERTS
  			if (t->alerts().should_post<unwanted_block_alert>())
  			{
- 				t->alerts().emplace_alert<unwanted_block_alert>(t->get_handle()
- 					, m_remote, m_peer_id, block_finished.block_index
- 					, block_finished.piece_index);
+ 				t->alerts().emplace_alert<unwanted_block_alert>(t->get_handle(),
+@@ -2921,6 +2924,7 @@ namespace {
+ 					block_finished.block_index,
+ 					block_finished.piece_index);
  			}
 +#endif
  #ifndef TORRENT_DISABLE_LOGGING
  			peer_log(peer_log_alert::info, peer_log_alert::invalid_request, "The block we just got was not in the request queue");
  #endif
-@@ -3269,12 +3273,14 @@ namespace {
+@@ -3288,6 +3292,7 @@ namespace {
  
  		t->maybe_done_flushing();
  
@@ -340,28 +341,29 @@ index b849932..4aaf2ca 100644
  		if (t->alerts().should_post<block_finished_alert>())
  		{
  			t->alerts().emplace_alert<block_finished_alert>(t->get_handle(),
- 				remote(), pid(), block_finished.block_index
- 				, block_finished.piece_index);
+@@ -3296,6 +3301,7 @@ namespace {
+ 				block_finished.block_index,
+ 				block_finished.piece_index);
  		}
 +#endif
  
  		disconnect_if_redundant();
  
-@@ -3693,11 +3699,13 @@ namespace {
+@@ -3728,11 +3734,13 @@ namespace {
  			return false;
  		}
  
 +#ifndef TORRENT_NO_BLOCK_ALERTS
  		if (t->alerts().should_post<block_downloading_alert>())
  		{
- 			t->alerts().emplace_alert<block_downloading_alert>(t->get_handle()
- 				, remote(), pid(), block.block_index, block.piece_index);
+ 			t->alerts().emplace_alert<block_downloading_alert>(
+ 				t->get_handle(), remote_endpoint(), pid(), block.block_index, block.piece_index);
  		}
 +#endif // #ifndef TORRENT_NO_BLOCK_ALERTS
  
  		pending_block pb(block);
  		pb.busy = (flags & busy) ? true : false;
-@@ -4862,27 +4870,30 @@ namespace {
+@@ -4917,27 +4925,30 @@ namespace {
  
  		auto t = m_torrent.lock();
  
@@ -410,27 +412,27 @@ index b849932..4aaf2ca 100644
  			}
  		}
  
-@@ -5228,13 +5239,14 @@ namespace {
- 				send_block_requests();
+@@ -5284,6 +5295,7 @@ namespace {
  				return;
  			}
--
+ 
 +#ifndef TORRENT_NO_BLOCK_ALERTS
  			if (t->alerts().should_post<block_timeout_alert>())
  			{
- 				t->alerts().emplace_alert<block_timeout_alert>(t->get_handle()
- 					, remote(), pid(), qe.block.block_index
- 					, qe.block.piece_index);
+ 				t->alerts().emplace_alert<block_timeout_alert>(t->get_handle(),
+@@ -5292,6 +5304,7 @@ namespace {
+ 					qe.block.block_index,
+ 					qe.block.piece_index);
  			}
 +#endif
  
  			// request a new block before removing the previous
  			// one, in order to prevent it from
 diff --git a/src/session_impl.cpp b/src/session_impl.cpp
-index 5fdf0a0..571f5d2 100644
+index 5d26ace..c70c767 100644
 --- a/src/session_impl.cpp
 +++ b/src/session_impl.cpp
-@@ -4983,6 +4983,8 @@ retry:
+@@ -5012,6 +5012,8 @@ retry:
  		std::vector<torrent*>& state_updates
  			= m_torrent_lists[aux::session_impl::torrent_state_updates];
  
@@ -440,10 +442,10 @@ index 5fdf0a0..571f5d2 100644
  		m_posting_torrent_updates = true;
  #endif
 diff --git a/src/torrent.cpp b/src/torrent.cpp
-index 70ab02c..c8c15d1 100644
+index 5b90b91..8ea69ad 100644
 --- a/src/torrent.cpp
 +++ b/src/torrent.cpp
-@@ -1592,12 +1592,14 @@ aux::vector<download_priority_t, piece_index_t> file_to_piece_prio(
+@@ -1618,12 +1618,14 @@ aux::vector<download_priority_t, piece_index_t> file_to_piece_prio(
  		picker().mark_as_finished(block_finished, nullptr);
  		maybe_done_flushing();
  
@@ -458,7 +460,7 @@ index 70ab02c..c8c15d1 100644
  	}
  	catch (...) { handle_exception(); }
  
-@@ -4682,9 +4684,10 @@ namespace {
+@@ -4778,9 +4780,10 @@ namespace {
  			update_want_tick();
  		}
  
@@ -470,7 +472,7 @@ index 70ab02c..c8c15d1 100644
  		// update m_file_progress (if we have one)
  		m_file_progress.update(m_torrent_file->layout(), index
  			, [this](file_index_t const file_index)
-@@ -12330,11 +12333,13 @@ namespace {
+@@ -12515,11 +12518,13 @@ namespace {
  
  		if (int(m_state) == s) return;
  
@@ -485,10 +487,10 @@ index 70ab02c..c8c15d1 100644
  		if (s == torrent_status::finished
  			&& alerts().should_post<torrent_finished_alert>())
 diff --git a/src/web_peer_connection.cpp b/src/web_peer_connection.cpp
-index 5af7453..0ae68d2 100644
+index 0dea0ba..fb1dfcf 100644
 --- a/src/web_peer_connection.cpp
 +++ b/src/web_peer_connection.cpp
-@@ -273,7 +273,7 @@ void web_peer_connection::disconnect(error_code const& ec
+@@ -357,7 +357,7 @@ void web_peer_connection::disconnect(error_code const& ec
  			, std::bind(&aux::torrent::maybe_connect_web_seeds, t));
  	}
  

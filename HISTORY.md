@@ -1,4 +1,14 @@
 ﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
+## 2026-12-26 - ZenLib/MediaInfoLib -> vendor (manifests)
+- ZenLib (0.4.42) и MediaInfoLib (26.12) переведены на чистый vendor-статус: `vendor-update.py --vendor zenlib --vendor mediainfl` (dry-run: add=0 update=0; upstream 0.4.42 / 26.12 уже синхронизированы).
+- Манифесты `vendor-manifests/zenlib.txt`, `vendor-manifests/mediainfl.txt`; патчи `vendor-patches/zenlib.patch`, `vendor-patches/mediainfl.patch` удалены.
+- mediainfl: добавлены новые upstream-файлы (Auro, CountMessages, CountPlural, Export_EbuCorePlus, Export_EbuQc, File_JpegXL, File_Mmt*, File_SmpteSt209450, File__Nalu, tfsxml_tinyxml2); удалён tinyxml2 (26.12).
+- Убраны лишние артефакты: `Zenlib/merge-vendors.bat`, `Zenlib/ZenLib_2022.vcxproj.user`, `Zenlib/vc17`, `mediainfl/vc17`.
+- Исправлены ссылки на каталоги в `FlyLinkDC_2022.sln`, `flylinkdc_2022.vcxproj`, `client_2022.vcxproj`, `flylinkdc_wx_core.vcxproj`, `mediainfl/MediaInfoLib_2022.vcxproj`: `zenlib\` -> `Zenlib\`, `MediaInfoLib\` -> `mediainfl\`, `...\source` -> `...\Source`, `$(ProjectDir)../ZenLib/Source` -> `$(ProjectDir)../Zenlib/Source`.
+## 2026-12-26 - SQLite 3.55.0 / vendor check
+- Verified `sqlite-amalgamation-3550000.zip` (matches `build-win/vendor-cache/sqlite-6b05f8c9f624.zip`, SHA256 identical). `client/sqlite/sqlite3.{c,h}` already match amalgamation 3550000 (3.55.0, 2026-12-07, source `c63252be...`) with local `vendor-update.py` patches applied; `shell.c`/`sqlite3ext.h` identical. `vendor-update.py --vendor sqlite --dry-run` shows no content delta.
+- Checked other vendored libs (`vendor-update.py --dry-run` + upstream releases): no safe auto-update applied. Upstream newer: zlib-ng 2.3.3 tag, libtorrent 2.1.3, boost 1.93.0, lua 5.5.1, sentry-native 0.17.8, ZenLib 0.4.42, MediaInfoLib 26.12, OpenSSL 4.1.1. Blockers: libtorrent/ZenLib/MediaInfoLib have patch/manifest/vcxproj conflicts (per prior notes); boost/lua/sentry/openssl are major jumps needing Windows build validation; jsoncpp/maxminddb/leveldb/bzip2/snappy/wtl/selene have no new pinned release for current manifests. No build run (no MSBuild/Docker here).
+
 ## 2026-10-21 (продолжение сессии 4) — тёмная тема: тёмный фон и белый текст везде
 ### Тёмная тема интерфейса (Phase E)
 - [x] `windows/PropPage.cpp` — **устранена главная проблема тёмной темы**:
@@ -1013,3 +1023,7 @@ Release|x64 (Rebuild) — 0 предупреждений / 0 ошибок.
 - `wxFlylinkAppCore.cpp` supports optional `--init-core` to call `dcpp::startup/preparingCoreToShutdown/shutdown` (default off for safety).
 - Standalone `flylinkdc_wx.vcxproj` still builds; WTL project untouched.
 - Remaining blockers: remove `/FORCE:MULTIPLE`, validate real core init/resources, continue real WTL->wx port (MainFrame/Hub/Queue/Search/Settings).
+## 2026-12-27 - Release|x64 rebuild (MSBuild) - exe flylinkdc_x64.exe
+- Build via MSBuild (vcvars64 + MSBuild.exe) of FlyLinkDC_2022.sln (Release|x64): all projects (boost, bzip2, client, zlib-ng, GdiOle, MediaInfoLib, ZenLib, openssl, libtorrent, lua, LevelDB, sentry-native, flylinkdc, MakeDefs) built; exit code 0; only warnings (C5054, C4456, C4756).
+- exe compiled\flylinkdc_x64.exe created (22093824 bytes, PE/MZ header); ignored by .gitignore (case-insensitive match with compiled/FlyLinkDC_x64.exe), so not committed.
+- Working tree changes committed: line-ending normalization (LF->CRLF), untracked vendor files, deletions (sentry-native transports, xbox toolchains).

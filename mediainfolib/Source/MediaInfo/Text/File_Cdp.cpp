@@ -42,6 +42,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Cdp_cc_type(int8u cc_type)
 {
     switch (cc_type)
@@ -53,6 +54,7 @@ static const char* Cdp_cc_type(int8u cc_type)
         default : return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 static float64 Cdp_cdp_frame_rate(int8u cdp_frame_rate)
@@ -110,7 +112,6 @@ File_Cdp::File_Cdp()
     //cdp_length
     cdp_length_Min=(int8u)-1;
     cdp_length_Max=0;
-    cdp_length=0;
 }
 
 //---------------------------------------------------------------------------
@@ -255,8 +256,6 @@ bool File_Cdp::Synchronize()
     //Parsing last bytes if needed
     if (Buffer_Offset+3>Buffer_Size)
     {
-        if (Buffer_Offset+3==Buffer_Size && CC2(Buffer+Buffer_Offset)!=0x9669)
-            Buffer_Offset++;
         if (Buffer_Offset+2==Buffer_Size && CC2(Buffer+Buffer_Offset)!=0x9669)
             Buffer_Offset++;
         if (Buffer_Offset+1==Buffer_Size && CC1(Buffer+Buffer_Offset)!=0x96)
@@ -585,7 +584,7 @@ void File_Cdp::ccsvcinfo_section()
         Element_Begin1("service");
         string language;
         int8u caption_service_number=0;
-        bool digital_cc, wide_aspect_ratio, line21_field=0;
+        bool digital_cc, wide_aspect_ratio, line21_field;
         Get_String(3, language,                                 "language");
         BS_Begin();
         Get_SB (digital_cc,                                     "digital_cc");

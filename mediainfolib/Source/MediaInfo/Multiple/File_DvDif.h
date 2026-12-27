@@ -290,6 +290,7 @@ protected :
     Ztring Speed_RecDateZ_First;
     Ztring Speed_RecDateZ_Last;
     Ztring Speed_RecDateZ_Current;
+    bool FrameIsNotFake;
     std::vector<size_t> Video_STA_Errors; //Per STA type
     std::vector<size_t> Video_STA_Errors_ByDseq; //Per Dseq & STA type
     std::vector<size_t> Video_STA_Errors_Total; //Per STA type
@@ -386,7 +387,7 @@ protected :
         BlockStatus_NOK,
     };
     static const size_t BlockStatus_MaxSize=1800*4; // Max 1800 if PAL * 4 if DV100
-    MediaInfo_int8u BlockStatus[BlockStatus_MaxSize];
+    int8u BlockStatus[BlockStatus_MaxSize];
 
     struct arb
     {

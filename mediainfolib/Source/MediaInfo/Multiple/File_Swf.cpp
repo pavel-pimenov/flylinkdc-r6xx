@@ -22,7 +22,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Multiple/File_Swf.h"
-#include <zlib-ng.h>
+#include <zlib.h>
 using namespace ZenLib;
 //---------------------------------------------------------------------------
 
@@ -373,7 +373,7 @@ void File_Swf::FileHeader_Parse()
     {
         int16u FrameRate_8_8;
         Get_L2(FrameRate_8_8,                                   "FrameRate");
-        FrameRate=((float32)FrameRate_8_8)/0x0100+(((float32)(FrameRate_8_8&0x00FF))/0x0100); //8.8 format
+        FrameRate=((float32)FrameRate_8_8)/0x0100; //8.8 format
         Param_Info1(FrameRate);
     }
     Get_L2 (FrameCount,                                         "FrameCount");
@@ -668,12 +668,18 @@ bool File_Swf::Decompress()
     }
 
     //Sizes
-    size_t Source_Size=(unsigned long)(File_Size-8);
-    size_t Dest_Size=(unsigned long)(FileLength-8);
+    if (FileLength<8 || File_Size<8 || FileLength-8>0x4000000 || (FileLength-8)/1032>File_Size-8) // 1032 is the maximum zlib compression ratio
+    {
+        Trusted_IsNot("Invalid FileLength");
+        Reject("SWF");
+        return false;
+    }
+    unsigned long Source_Size=(unsigned long)(File_Size-8);
+    unsigned long Dest_Size=(unsigned long)(FileLength-8);
 
     //Uncompressing
     int8u* Dest=new int8u[Dest_Size];
-    if (zng_uncompress((Bytef*)Dest, &Dest_Size, (const Bytef*)Buffer+Buffer_Offset+8, Source_Size)<0)
+    if (uncompress((Bytef*)Dest, &Dest_Size, (const Bytef*)Buffer+Buffer_Offset+8, Source_Size)<0)
     {
         delete[] Dest; //Dest=NULL
         Trusted_IsNot("Error while decompressing");

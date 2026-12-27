@@ -75,9 +75,6 @@
     <Filter Include="ThirdParty\base64">
       <UniqueIdentifier>{d307708b-372c-475a-98e6-a76965d555ac}</UniqueIdentifier>
     </Filter>
-    <Filter Include="ThirdParty\tinyxml2">
-      <UniqueIdentifier>{5b70a9dd-eddc-44ba-bce4-35d86e77acdb}</UniqueIdentifier>
-    </Filter>
     <Filter Include="ThirdParty\md5">
       <UniqueIdentifier>{fafb9172-1356-49d7-9551-13c1d24db797}</UniqueIdentifier>
     </Filter>
@@ -604,9 +601,6 @@
     </ClCompile>
     <ClCompile Include="Source\MediaInfo\Multiple\File_Hls.cpp">
       <Filter>Source Files\Multiple</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\ThirdParty\tinyxml2\tinyxml2.cpp">
-      <Filter>ThirdParty\tinyxml2</Filter>
     </ClCompile>
     <ClCompile Include="Source\MediaInfo\Audio\File_Opus.cpp">
       <Filter>Source Files\Audio</Filter>
@@ -1342,9 +1336,6 @@
     <ClInclude Include="Source\MediaInfo\Multiple\File_Hls.h">
       <Filter>Header Files\Multiple</Filter>
     </ClInclude>
-    <ClInclude Include="Source\ThirdParty\tinyxml2\tinyxml2.h">
-      <Filter>ThirdParty\tinyxml2</Filter>
-    </ClInclude>
     <ClInclude Include="Source\MediaInfo\Audio\File_Opus.h">
       <Filter>Header Files\Audio</Filter>
     </ClInclude>
@@ -1617,6 +1608,96 @@
     </ClInclude>
     <ClInclude Include="Source\MediaInfo\Tag\File_SphericalVideo.h">
       <Filter>Source Files\Tag</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\MediaInfo\Audio\Auro.cpp">
+      <Filter>Source Files\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Export\Export_EbuCorePlus.cpp">
+      <Filter>Source Files\Export</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Export\Export_EbuQc.cpp">
+      <Filter>Source Files\Export</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Image\File_JpegXL.cpp">
+      <Filter>Source Files\Image</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\MediaInfo_Conformance.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Mmt.cpp">
+      <Filter>Source Files\Multiple</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Mmt_Descriptors.cpp">
+      <Filter>Source Files\Multiple</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Mmt_Signaling.cpp">
+      <Filter>Source Files\Multiple</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Multiple\File_T35.cpp">
+      <Filter>Source Files\Multiple</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Multiple\File_Tlv.cpp">
+      <Filter>Source Files\Multiple</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Video\File_SmpteSt209450.cpp">
+      <Filter>Source Files\Video</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\MediaInfo\Video\File__Nalu.cpp">
+      <Filter>Source Files\Video</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\ThirdParty\tfsxml\tfsxml_tinyxml2.cpp">
+      <Filter>ThirdParty\tfsxml</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\MediaInfo\Audio\Auro.h">
+      <Filter>Header Files\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\CountMessages.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\CountPlural.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Export\Export_EbuCorePlus.h">
+      <Filter>Header Files\Export</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Export\Export_EbuQc.h">
+      <Filter>Header Files\Export</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Image\File_JpegXL.h">
+      <Filter>Header Files\Image</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\MediaInfo_Conformance.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\MediaInfo_Conformance_EbuQc.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\MediaInfo_Conformance_List.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Mmt.h">
+      <Filter>Header Files\Multiple</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Mmt_Descriptors.h">
+      <Filter>Header Files\Multiple</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Mmt_Signaling.h">
+      <Filter>Header Files\Multiple</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Multiple\File_T35.h">
+      <Filter>Header Files\Multiple</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Multiple\File_Tlv.h">
+      <Filter>Header Files\Multiple</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Video\File_SmpteSt209450.h">
+      <Filter>Header Files\Video</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\MediaInfo\Video\File__Nalu.h">
+      <Filter>Header Files\Video</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\ThirdParty\tfsxml\tfsxml_tinyxml2.h">
+      <Filter>ThirdParty\tfsxml</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

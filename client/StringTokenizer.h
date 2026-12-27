@@ -33,10 +33,10 @@ class StringTokenizer
 		{
 			if (p_count_hint)
 				m_tokens.reserve(p_count_hint);
-			T::size_type next = 0;
+			typename T::size_type next = 0;
 			while (true)
 			{
-				const T::size_type cur = str.find(tok, next);
+				const typename T::size_type cur = str.find(tok, next);
 				if (cur != T::npos)
 				{
 					const T l_value = str.substr(next, cur - next);

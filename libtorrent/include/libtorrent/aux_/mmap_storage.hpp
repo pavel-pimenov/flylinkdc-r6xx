@@ -56,7 +56,8 @@ namespace libtorrent::aux {
 		// an empty vector. Any file whose index is not represented by the vector
 		// (because the vector is too short) are assumed to have priority 1.
 		// this is used to treat files with priority 0 slightly differently.
-		mmap_storage(storage_params const& params, aux::file_view_pool&);
+		mmap_storage(
+			storage_params const& params, aux::file_view_pool&, bool disable_hash_checks = false);
 
 		// hidden
 		~mmap_storage();
@@ -92,19 +93,20 @@ namespace libtorrent::aux {
 		int hash(settings_interface const&, hasher& ph, std::ptrdiff_t len
 			, piece_index_t piece, int offset, aux::open_mode_t mode
 			, disk_job_flags_t flags, storage_error&);
-		int hash2(settings_interface const&, hasher256& ph, std::ptrdiff_t len
-			, piece_index_t piece, int offset, aux::open_mode_t mode
-			, disk_job_flags_t flags, storage_error&);
+		int hash2(settings_interface const&,
+			hasher256& ph,
+			std::ptrdiff_t len,
+			piece_index_t piece,
+			int offset,
+			aux::open_mode_t mode,
+			disk_job_flags_t flags,
+			storage_error&);
 
 		file_storage const& files() const { return m_files; }
 		filenames names() const;
 
-		bool set_need_tick()
-		{
-			bool const prev = m_need_tick;
-			m_need_tick = true;
-			return prev;
-		}
+		// returns whether a tick was already pending
+		bool set_need_tick() { return m_need_tick.exchange(true); }
 
 		void do_tick()
 		{
@@ -112,13 +114,14 @@ namespace libtorrent::aux {
 			tick();
 		}
 
-		void set_owner(std::shared_ptr<void> const& tor) { m_torrent = tor; }
+		void set_owner(std::shared_ptr<void> const& owner) { m_owner = owner; }
 
 		storage_index_t storage_index() const { return m_storage_index; }
 		void set_storage_index(storage_index_t st) { m_storage_index = st; }
 
 		bool v1() const { return m_v1; }
 		bool v2() const { return m_v2; }
+		bool disable_hash_checks() const { return m_disable_hash_checks; }
 
 		// SHA-256 block hashes computed inline during write jobs (see
 		// m_precomputed_v2). Consumed by hash/hash2 jobs to avoid re-reading the
@@ -132,19 +135,14 @@ namespace libtorrent::aux {
 		void drop_precomputed_v2(piece_index_t piece);
 
 	private:
-
-		bool m_need_tick = false;
+		std::atomic<bool> m_need_tick{false};
 		bool m_use_mmap_writes = false;
 
 		file_storage const& m_files;
 
-		// the reason for this to be a void pointer
-		// is to avoid creating a dependency on the
-		// torrent. This shared_ptr is here only
-		// to keep the torrent object alive until
-		// the storage destructs. This is because
-		// the file_storage object is owned by the torrent.
-		std::shared_ptr<void> m_torrent;
+		// keeps whatever owns m_files alive until the storage destructs. It's
+		// opaque to avoid a dependency on the torrent
+		std::shared_ptr<void> m_owner;
 
 		storage_index_t m_storage_index{0};
 
@@ -187,7 +185,10 @@ namespace libtorrent::aux {
 		// to make all storage instances share the pool
 		aux::file_view_pool& m_pool;
 
-		// used for skipped files
+		// used for skipped files. tick() runs outside the job fence that
+		// serializes every other access, so creating and destroying the
+		// part file must be locked against it
+		std::mutex m_part_file_mutex;
 		std::unique_ptr<part_file> m_part_file;
 
 		// this is a bitfield with one bit per file. A bit being set means
@@ -215,6 +216,9 @@ namespace libtorrent::aux {
 		// whether this torrent has v1 and/or v2 piece hashes
 		bool m_v1;
 		bool m_v2;
+		// latched for the lifetime of the storage, it must agree with the
+		// torrent's view of the setting
+		bool m_disable_hash_checks;
 
 		// SHA-256 block hashes computed during write jobs. An entry is added
 		// when the first block of a piece is written and removed by

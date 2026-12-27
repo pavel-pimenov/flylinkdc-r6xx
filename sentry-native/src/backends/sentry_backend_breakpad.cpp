@@ -2,20 +2,28 @@ extern "C" {
 #include "sentry_boot.h"
 
 #include "sentry_alloc.h"
+#include "sentry_attachment.h"
 #include "sentry_backend.h"
+#include "sentry_client_report.h"
 #include "sentry_core.h"
+#include "sentry_crash_reserve.h"
 #include "sentry_database.h"
 #include "sentry_envelope.h"
+#include "sentry_hint.h"
+#include "sentry_logger.h"
 #include "sentry_options.h"
 #ifdef SENTRY_PLATFORM_WINDOWS
 #    include "sentry_os.h"
 #endif
 #include "sentry_path.h"
+#include "sentry_screenshot.h"
+#include "sentry_session_replay.h"
 #include "sentry_string.h"
 #include "sentry_sync.h"
+#include "sentry_telemetry.h"
+#include "sentry_tracing.h"
 #include "sentry_transport.h"
 #include "sentry_unix_pageallocator.h"
-#include "transports/sentry_disk_transport.h"
 }
 
 #ifdef __GNUC__
@@ -25,7 +33,16 @@ extern "C" {
 #endif
 
 #ifdef SENTRY_PLATFORM_WINDOWS
+#    ifdef __clang__
+#        pragma clang diagnostic push
+#        pragma clang diagnostic ignored "-Wnested-anon-types"
+#        pragma clang diagnostic ignored "-Wmicrosoft-enum-value"
+#        pragma clang diagnostic ignored "-Wzero-length-array"
+#    endif
 #    include "client/windows/handler/exception_handler.h"
+#    ifdef __clang__
+#        pragma clang diagnostic pop
+#    endif
 #elif defined(SENTRY_PLATFORM_MACOS)
 #    include "client/mac/handler/exception_handler.h"
 #    include <sys/sysctl.h>
@@ -41,13 +58,21 @@ extern "C" {
 #endif
 
 #ifdef SENTRY_PLATFORM_WINDOWS
+static void
+handle_sigabrt(EXCEPTION_POINTERS *exception_pointers)
+{
+    sentry_ucontext_t uctx = {};
+    uctx.exception_ptrs = *exception_pointers;
+    sentry_handle_exception(&uctx);
+}
+
 static bool
 breakpad_backend_callback(const wchar_t *breakpad_dump_path,
     const wchar_t *minidump_id, void *UNUSED(context),
     EXCEPTION_POINTERS *exinfo, MDRawAssertionInfo *UNUSED(assertion),
     bool succeeded)
 #elif defined(SENTRY_PLATFORM_DARWIN)
-#    ifdef SENTRY_BREAKPAD_SYSTEM
+#    if defined(SENTRY_BREAKPAD_SYSTEM) || defined(SENTRY_PLATFORM_IOS)
 static bool
 breakpad_backend_callback(const char *breakpad_dump_path,
     const char *minidump_id, void *UNUSED(context), bool succeeded)
@@ -63,7 +88,14 @@ breakpad_backend_callback(const google_breakpad::MinidumpDescriptor &descriptor,
     void *UNUSED(context), bool succeeded)
 #endif
 {
-    SENTRY_INFO("entering breakpad minidump callback");
+    // Disable logging during crash handling if the option is set
+    SENTRY_WITH_OPTIONS (options) {
+        if (!options->enable_logging_when_crashed) {
+            sentry__logger_disable();
+        }
+    }
+
+    SENTRY_SIGNAL_SAFE_LOG("INFO entering breakpad minidump callback");
 
     // this is a bit strange, according to docs, `succeeded` should be true when
     // a minidump file was successfully generated. however, when running our
@@ -80,12 +112,13 @@ breakpad_backend_callback(const google_breakpad::MinidumpDescriptor &descriptor,
 
 #ifndef SENTRY_PLATFORM_WINDOWS
     sentry__page_allocator_enable();
-    sentry__enter_signal_handler();
+    (void)!sentry__enter_signal_handler();
 #endif
+    sentry__enter_crash_handler();
 
     sentry_path_t *dump_path = nullptr;
 #ifdef SENTRY_PLATFORM_WINDOWS
-    sentry_path_t *tmp_path = sentry__path_new(breakpad_dump_path);
+    sentry_path_t *tmp_path = sentry__path_from_wstr(breakpad_dump_path);
     dump_path = sentry__path_join_wstr(tmp_path, minidump_id);
     sentry__path_free(tmp_path);
     tmp_path = dump_path;
@@ -108,12 +141,20 @@ breakpad_backend_callback(const google_breakpad::MinidumpDescriptor &descriptor,
     SENTRY_WITH_OPTIONS (options) {
         sentry__write_crash_marker(options);
 
+        sentry_value_t transaction
+            = sentry__trace_finish(SENTRY_SPAN_STATUS_ABORTED);
+        sentry_uuid_t event_id = sentry_uuid_nil();
+
+        sentry_hint_t hint;
+        sentry__hint_init(&hint);
+
         bool should_handle = true;
 
         if (options->on_crash_func) {
             sentry_ucontext_t *uctx = nullptr;
 
-#if defined(SENTRY_PLATFORM_DARWIN) && !defined(SENTRY_BREAKPAD_SYSTEM)
+#if defined(SENTRY_PLATFORM_DARWIN)                                            \
+    && !(defined(SENTRY_BREAKPAD_SYSTEM) || defined(SENTRY_PLATFORM_IOS))
             sentry_ucontext_t uctx_data;
             uctx_data.user_context = user_context;
             uctx = &uctx_data;
@@ -125,17 +166,41 @@ breakpad_backend_callback(const google_breakpad::MinidumpDescriptor &descriptor,
             uctx = &uctx_data;
 #endif
 
-            SENTRY_DEBUG("invoking `on_crash` hook");
-            sentry_value_t result
-                = options->on_crash_func(uctx, event, options->on_crash_data);
-            should_handle = !sentry_value_is_null(result);
+            event = sentry__invoke_on_crash(options, uctx, event, &hint);
+            should_handle = !sentry_value_is_null(event);
         }
 
+        sentry__transport_suspend(options->transport);
+
+        // Flush logs and metrics in a crash-safe manner before crash handling
+        sentry__telemetry_flush_crash_safe();
+
         if (should_handle) {
-            sentry_envelope_t *envelope = sentry__prepare_event(
-                options, event, nullptr, !options->on_crash_func);
+            bool capture_screenshot = options->attach_screenshot;
+#ifndef SENTRY_SCREENSHOT_NONE
+            if (capture_screenshot && options->before_screenshot_func) {
+                SENTRY_SIGNAL_SAFE_LOG(
+                    "DEBUG invoking `before_screenshot` hook");
+                capture_screenshot = options->before_screenshot_func(
+                                         event, options->before_screenshot_data)
+                    != 0;
+            }
+#endif
+
+            event = sentry__prepare_event(options, event, nullptr);
+            if (!options->on_crash_func) {
+                event = sentry__invoke_before_send(options, event, &hint);
+            }
+            sentry_value_t attachments
+                = sentry__hint_resolve_attachments(&hint);
+            sentry_envelope_t *envelope
+                = sentry__enclose_event(options, event, nullptr, attachments);
+            sentry_value_decref(attachments);
+            if (envelope) {
+                event_id = sentry__envelope_get_event_id(envelope);
+            }
             sentry_session_t *session = sentry__end_current_session_with_status(
-                SENTRY_SESSION_STATUS_CRASHED);
+                options, SENTRY_SESSION_STATUS_CRASHED);
             sentry__envelope_add_session(envelope, session);
 
             // the minidump is added as an attachment,
@@ -144,40 +209,102 @@ breakpad_backend_callback(const google_breakpad::MinidumpDescriptor &descriptor,
                 envelope, dump_path, "attachment");
             if (item) {
                 sentry__envelope_item_set_header(item, "attachment_type",
-                    sentry_value_new_string("event.minidump"));
+                    sentry_value_new_string(SENTRY_ATTACHMENT_TYPE_MINIDUMP));
 
                 sentry__envelope_item_set_header(item, "filename",
-#ifdef SENTRY_PLATFORM_WINDOWS
-                    sentry__value_new_string_from_wstr(
-#else
-                    sentry_value_new_string(
-#endif
-                        sentry__path_filename(dump_path)));
+                    sentry_value_new_string(sentry__path_filename(dump_path)));
+            } else if (options->enable_large_attachments) {
+                sentry_value_t attachment
+                    = sentry__attachment_from_file(dump_path->path);
+                sentry_attachment_set_type(
+                    attachment, SENTRY_ATTACHMENT_TYPE_MINIDUMP);
+                if (!sentry__cache_attachment_ref(envelope, attachment,
+                        options->run->cache_path, nullptr)) {
+                    SENTRY_SIGNAL_SAFE_LOG(
+                        "WARN failed to cache minidump attachment-ref");
+                    sentry__client_report_discard(
+                        SENTRY_DISCARD_REASON_SEND_ERROR,
+                        SENTRY_DATA_CATEGORY_ATTACHMENT, 1);
+                }
+                sentry_value_decref(attachment);
+            } else {
+                SENTRY_SIGNAL_SAFE_LOG(
+                    "WARN failed to add minidump attachment");
+                sentry__client_report_discard(SENTRY_DISCARD_REASON_SEND_ERROR,
+                    SENTRY_DATA_CATEGORY_ATTACHMENT, 1);
             }
 
-            // capture the envelope with the disk transport
-            sentry_transport_t *disk_transport
-                = sentry_new_disk_transport(options->run);
-            sentry__capture_envelope(disk_transport, envelope);
-            sentry__transport_dump_queue(disk_transport, options->run);
-            sentry_transport_free(disk_transport);
+            if (capture_screenshot) {
+                sentry_path_t *path = sentry__screenshot_get_path(options);
+                sentry_value_t screenshot
+                    = sentry_attachment_from_file(path ? path->path : nullptr);
+                if (!sentry_value_is_null(screenshot)
+                    && sentry__screenshot_capture(path, 0)) {
+                    sentry__envelope_add_attachment(envelope, screenshot);
+                }
+                sentry_value_decref(screenshot);
+                sentry__path_free(path);
+            }
+
+            if (options->attach_session_replay) {
+                sentry_path_t *path = sentry__session_replay_get_path(options);
+                sentry_value_t replay
+                    = sentry_attachment_from_file(path ? path->path : nullptr);
+                if (!sentry_value_is_null(replay)
+                    && sentry__session_replay_capture(
+                        path, options->session_replay_duration, 0)) {
+                    sentry__envelope_add_attachment(envelope, replay);
+                }
+                sentry_value_decref(replay);
+                sentry__path_free(path);
+            }
+
+            if (envelope && sentry__session_replay_has_pending(options)) {
+                sentry_value_t crash_event
+                    = sentry_envelope_get_event(envelope);
+                sentry__session_replay_flush_pending(
+                    options, options->transport, crash_event);
+            }
+
+            if (!sentry__launch_external_crash_reporter(options, envelope)) {
+                if (!sentry_value_is_null(transaction)) {
+                    sentry_envelope_t *tx_envelope
+                        = sentry__prepare_transaction(
+                            options, transaction, nullptr);
+                    if (tx_envelope) {
+                        sentry__submit_envelope(
+                            options->transport, tx_envelope, options);
+                    }
+                }
+                sentry__submit_envelope(options->transport, envelope, options);
+            } else {
+                sentry_value_decref(transaction);
+            }
 
             // now that the envelope was written, we can remove the temporary
             // minidump file
             sentry__path_remove(dump_path);
             sentry__path_free(dump_path);
         } else {
-            SENTRY_DEBUG("event was discarded by the `on_crash` hook");
+            SENTRY_SIGNAL_SAFE_LOG(
+                "DEBUG event was discarded by the `on_crash` hook");
             sentry_value_decref(event);
+            sentry_value_decref(transaction);
         }
+        sentry__hint_deinit(&hint);
 
         // after capturing the crash event, try to dump all the in-flight
         // data of the previous transports
         sentry__transport_dump_queue(options->transport, options->run);
+        if (!sentry_uuid_is_nil(&event_id)
+            && !sentry__run_write_crash_marker(options->run, &event_id)) {
+            SENTRY_SIGNAL_SAFE_LOG("WARN writing run crash marker failed");
+        }
         // and restore the old transport
     }
-    SENTRY_INFO("crash has been captured");
+    SENTRY_SIGNAL_SAFE_LOG("INFO crash has been captured");
 
+    sentry__exit_crash_handler();
 #ifndef SENTRY_PLATFORM_WINDOWS
     sentry__leave_signal_handler();
 #endif
@@ -218,6 +345,20 @@ IsDebuggerActive()
 }
 #endif
 
+// called before the minidump is written
+#ifdef SENTRY_PLATFORM_WINDOWS
+static bool
+breakpad_backend_filter(void *UNUSED(context),
+    EXCEPTION_POINTERS *UNUSED(exinfo), MDRawAssertionInfo *UNUSED(assertion))
+#else
+static bool
+breakpad_backend_filter(void *UNUSED(context))
+#endif
+{
+    sentry__crash_reserve_release();
+    return true;
+}
+
 static int
 breakpad_backend_startup(
     sentry_backend_t *backend, const sentry_options_t *options)
@@ -225,24 +366,32 @@ breakpad_backend_startup(
     sentry_path_t *current_run_folder = options->run->run_path;
 
 #ifdef SENTRY_PLATFORM_WINDOWS
-    sentry__reserve_thread_stack();
-    backend->data = new google_breakpad::ExceptionHandler(
-        current_run_folder->path, NULL, breakpad_backend_callback, NULL,
-        google_breakpad::ExceptionHandler::HANDLER_EXCEPTION);
+#    if !defined(SENTRY_BUILD_SHARED)                                          \
+        && defined(SENTRY_THREAD_STACK_GUARANTEE_AUTO_INIT)
+    sentry__set_default_thread_stack_guarantee();
+#    endif
+    backend->data = new (std::nothrow)
+        google_breakpad::ExceptionHandler(current_run_folder->path_w,
+            breakpad_backend_filter, breakpad_backend_callback, nullptr,
+            google_breakpad::ExceptionHandler::HANDLER_EXCEPTION);
+    if (backend->data) {
+        sentry__win32_install_sigabrt_handler(handle_sigabrt);
+    }
 #elif defined(SENTRY_PLATFORM_MACOS)
     // If process is being debugged and there are breakpoints set it will cause
     // task_set_exception_ports to crash the whole process and debugger
-    backend->data = new google_breakpad::ExceptionHandler(
-        current_run_folder->path, nullptr, breakpad_backend_callback, nullptr,
-        !IsDebuggerActive(), nullptr);
+    backend->data = new (std::nothrow) google_breakpad::ExceptionHandler(
+        current_run_folder->path, breakpad_backend_filter,
+        breakpad_backend_callback, nullptr, !IsDebuggerActive(), nullptr);
 #elif defined(SENTRY_PLATFORM_IOS)
-    backend->data
-        = new google_breakpad::ExceptionHandler(current_run_folder->path,
-            nullptr, breakpad_backend_callback, nullptr, true, nullptr);
+    backend->data = new (std::nothrow) google_breakpad::ExceptionHandler(
+        current_run_folder->path, breakpad_backend_filter,
+        breakpad_backend_callback, nullptr, true, nullptr);
 #else
     google_breakpad::MinidumpDescriptor descriptor(current_run_folder->path);
-    backend->data = new google_breakpad::ExceptionHandler(
-        descriptor, nullptr, breakpad_backend_callback, nullptr, true, -1);
+    backend->data = new (std::nothrow)
+        google_breakpad::ExceptionHandler(descriptor, breakpad_backend_filter,
+            breakpad_backend_callback, nullptr, true, -1);
 #endif
     return backend->data == nullptr;
 }
@@ -250,6 +399,10 @@ breakpad_backend_startup(
 static void
 breakpad_backend_shutdown(sentry_backend_t *backend)
 {
+#ifdef SENTRY_PLATFORM_WINDOWS
+    sentry__win32_restore_sigabrt_handler();
+#endif
+
     const auto *eh
         = static_cast<google_breakpad::ExceptionHandler *>(backend->data);
     backend->data = nullptr;
@@ -283,6 +436,11 @@ breakpad_backend_except(
 
 extern "C" {
 
+void
+sentry__backend_preload(void)
+{
+}
+
 sentry_backend_t *
 sentry__backend_new(void)
 {
@@ -290,7 +448,6 @@ sentry__backend_new(void)
     if (!backend) {
         return nullptr;
     }
-    memset(backend, 0, sizeof(sentry_backend_t));
 
     backend->startup_func = breakpad_backend_startup;
     backend->shutdown_func = breakpad_backend_shutdown;

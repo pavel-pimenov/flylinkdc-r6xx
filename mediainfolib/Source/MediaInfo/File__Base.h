@@ -116,7 +116,7 @@ public :
     #if MEDIAINFO_TRACE
         void   Details_Add(const char* Parameter);
     #endif //MEDIAINFO_TRACE
-    virtual void Option_Manage() {}
+    virtual void Option_Manage() {};
 
     //File
     Ztring File_Name;
@@ -125,6 +125,7 @@ public :
     int64u File_Offset_FirstSynched;
     int64u File_GoTo; //How many byte to skip?
     bool   IsSub;
+    bool   IsFormatCandidate=false; //Tested with other parsers by File__MultipleParsing on data given by another parser (cover, attachment...), the format is not given by the container
     bool   MustAdaptSubOffsets=false;
 
     //Divers

@@ -43,8 +43,7 @@ File_La::File_La()
 {
     //File__Tags_Helper
     Base=this;
-    seekable = false;
-    high = false;
+    Tags_AtStart_AreParsed=true;
 }
 
 //***************************************************************************

@@ -37,6 +37,8 @@ sequence::sequence()
     MenuPos=(size_t)-1;
     Enabled=true;
     IsMain=false;
+    PathOnly=false;
+    Infos_StreamKind=Stream_Max;
     //MenuPos=(size_t)-1;
 
     //Out
@@ -64,7 +66,9 @@ sequence::sequence()
 //---------------------------------------------------------------------------
 sequence::~sequence()
 {
-        delete MI;
+    for (size_t i=0; i<Resources.size(); i++)
+        delete Resources[i];
+    delete MI;
 }
 
 //***************************************************************************
@@ -72,7 +76,7 @@ sequence::~sequence()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-void sequence::AddFileName(const Ztring& FileName, size_t Pos)
+void sequence::AddFileName(const Ztring& FileName, size_t /*Pos*/)
 {
     FileNames.push_back(FileName);
 }

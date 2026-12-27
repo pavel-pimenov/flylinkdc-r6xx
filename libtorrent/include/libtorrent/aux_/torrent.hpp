@@ -180,6 +180,11 @@ namespace libtorrent::aux {
 		// web seed from resolving to any local network IPs.
 		bool no_local_ips = false;
 
+		// the number of redirects that led to this web seed. 0 for the web
+		// seeds that weren't created by a redirect. There's a limit to how
+		// long a chain of redirects we follow
+		std::uint8_t redirect_depth = 0;
+
 		// This means we want to preserve the web seed in resume data, but not
 		// use it for the remainder of this session. For example:
 		// this web seed maye have responded with a redirect. The redirected
@@ -219,6 +224,7 @@ namespace libtorrent::aux {
 			removed = std::move(rhs.removed);
 			ephemeral = std::move(rhs.ephemeral);
 			no_local_ips = std::move(rhs.no_local_ips);
+			redirect_depth = std::move(rhs.redirect_depth);
 			disabled = std::move(rhs.disabled);
 			restart_request = std::move(rhs.restart_request);
 			restart_piece = std::move(rhs.restart_piece);
@@ -243,6 +249,13 @@ namespace libtorrent::aux {
 		seconds32 get(time_point32 const now) const
 		{
 			return m_live ? m_total + duration_cast<seconds32>(now - m_anchor) : m_total;
+		}
+
+		// the duration of the current live segment only, excluding
+		// previously accumulated time
+		seconds32 live_for(time_point32 const now) const
+		{
+			return m_live ? duration_cast<seconds32>(now - m_anchor) : seconds32(0);
 		}
 
 		void set_live(bool const live, time_point32 const now)
@@ -487,7 +500,7 @@ namespace libtorrent::aux {
 		bool upload_mode() const { return m_upload_mode || m_graceful_pause_mode; }
 		bool is_upload_only() const { return is_finished() || upload_mode(); }
 
-		int seed_rank(aux::session_settings const& s) const;
+		int seed_rank(aux::session_settings const& s, time_point32 now) const;
 
 		void add_piece(piece_index_t piece, char const* data, add_piece_flags_t flags);
 		void add_piece_async(piece_index_t piece, std::vector<char> data, add_piece_flags_t flags);
@@ -691,6 +704,10 @@ namespace libtorrent::aux {
 		void connect_to_url_seed(std::list<web_seed_t>::iterator);
 		bool connect_to_peer(torrent_peer*, bool ignore_limit = false);
 		bool create_peer_connection(torrent_peer* peerinfo, aux::socket_type socket, tcp::endpoint endpoint);
+		// target is the endpoint to connect to, which may differ from the
+		// peer's listen port, e.g. the NAT mapping named by a holepunch
+		// rendezvous
+		bool connect_to_peer(torrent_peer*, tcp::endpoint const& target, bool ignore_limit);
 
 		int priority() const;
 #if TORRENT_ABI_VERSION == 1
@@ -729,6 +746,14 @@ namespace libtorrent::aux {
 			, std::string const& auth = std::string()
 			, web_seed_t::headers_t const& extra_headers = web_seed_entry::headers_t()
 			, web_seed_flag_t flags = {});
+
+		// same as add_web_seed(), for a URL another web seed redirected to.
+		// redirect_depth is the number of redirects that led to it
+		web_seed_t* add_web_seed_redirect(std::string const& url,
+			std::string const& auth,
+			web_seed_t::headers_t const& extra_headers,
+			web_seed_flag_t flags,
+			int redirect_depth);
 
 		void remove_web_seed(std::string const& url);
 
@@ -778,7 +803,8 @@ namespace libtorrent::aux {
 		torrent_peer* add_peer(tcp::endpoint const& adr
 			, peer_source_flags_t source, pex_flags_t flags = {});
 		bool ban_peer(torrent_peer* tp);
-		void update_peer_port(int port, torrent_peer* p, peer_source_flags_t src);
+		// returns false if the port was not accepted
+		bool update_peer_port(int port, torrent_peer* p, peer_source_flags_t src);
 		void set_seed(torrent_peer* p, bool s);
 		void set_upload_only(torrent_peer* p, bool s);
 		void clear_failcount(torrent_peer* p);
@@ -814,6 +840,10 @@ namespace libtorrent::aux {
 			, std::function<void(error_code const&, std::vector<aux::rtc_offer>)> handler) override;
 		void on_rtc_offer(aux::rtc_offer const& offer) override;
 		void on_rtc_answer(aux::rtc_answer const& answer) override;
+
+		// false if the proxy or i2p settings don't permit WebRTC
+		bool rtc_allowed() const;
+
 		void on_rtc_stream(aux::rtc_stream_init stream_init);
 #endif
 		void remove_connection(peer_connection const* p);
@@ -988,6 +1018,7 @@ namespace libtorrent::aux {
 		}
 
 		bool disable_v1_hashes() const { return m_disable_v1_hashes; }
+		bool disable_hash_checks() const { return m_disable_hash_checks; }
 
 		// like torrent_info::piece_size_for_req(), but when disable_v1_hashes
 		// was set at the time the torrent was added, the engine treats the torrent
@@ -1043,8 +1074,9 @@ namespace libtorrent::aux {
 		void completed();
 
 #if TORRENT_USE_I2P
-		void on_i2p_resolve(error_code const& ec, char const* dest, peer_source_flags_t const source);
-		void add_i2p_peer(sha256_hash const& dest, peer_source_flags_t source);
+		void on_i2p_resolve(
+			error_code const& ec, char const* dest, peer_source_flags_t source, pex_flags_t flags);
+		void add_i2p_peer(sha256_hash const& dest, peer_source_flags_t source, pex_flags_t flags);
 		bool is_i2p() const { return m_i2p; }
 
 		// returns true if this tracker is compatible with the torrent's
@@ -1057,6 +1089,12 @@ namespace libtorrent::aux {
 #else
 		bool is_i2p() const { return false; }
 #endif
+
+		// combines i2p-mixing policy (when enabled) with URL-scheme
+		// support. update_tracker_timer() and announce_with_tracker() must
+		// agree on this, or a tracker that's always skipped can still pull
+		// the timer back to "now", spinning the CPU.
+		bool tracker_supported(aux::announce_entry const& ae) const;
 
 		// this is the asio callback that is called when a name
 		// lookup for a PEER is completed.
@@ -1144,6 +1182,12 @@ namespace libtorrent::aux {
 		// this is the handler for write failure piece synchronization
 		void on_piece_fail_sync(piece_index_t piece, piece_block b);
 
+		// restore_piece() drops requests that peers still have outstanding.
+		// Register them with the picker again, otherwise a later
+		// abort_download() from those peers would hit blocks they aren't
+		// registered on. An empty blocks list means all blocks
+		void mark_queued_blocks_downloading(piece_index_t piece, span<int const> blocks);
+
 		void add_redundant_bytes(int b, waste_reason reason);
 		void add_failed_bytes(int b);
 
@@ -1226,9 +1270,9 @@ namespace libtorrent::aux {
 		void post_trackers();
 		std::vector<lt::announce_entry> trackers() const;
 
-		// this sets all the "enabled" states on all trackers, giving them
-		// all one more chance of being tried
-		void enable_all_trackers();
+		// refreshes all trackers' endpoints and re-enables them, giving
+		// disabled ones one more chance of being tried
+		void on_listen_sockets_changed();
 
 		void replace_trackers(std::vector<lt::announce_entry> const& urls);
 
@@ -1784,6 +1828,12 @@ namespace libtorrent::aux {
 		// doesn't cause a mismatch between the storage (which was set up as
 		// v2-only) and the engine's block-sizing logic.
 		bool m_disable_v1_hashes:1;
+
+		// latched when the storage is created. The disk backend latches it at
+		// the same time for the storage, and the two must not diverge.
+		// TODO: in master, add this to storage_params so the backends take it
+		// from there instead of reading the setting in new_torrent()
+		bool m_disable_hash_checks:1;
 		// ----
 
 		// the maximum number of uploads for this torrent

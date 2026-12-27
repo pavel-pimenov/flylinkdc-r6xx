@@ -18,6 +18,11 @@
 
 #include "stdinc.h"
 
+void logMerkleTreeError(int64_t p_fileSize, int64_t p_blockSize, size_t p_dataSize)
+{
+	LogManager::message("MerkleTree create error with p_FileSize=" + Util::toString(p_fileSize) + ", p_BlockSize=" + Util::toString(p_blockSize) + ", p_DataSize=" + Util::toString(p_dataSize));
+}
+
 #ifdef FLYLINKDC_USE_GPU_TTH
 
 #include "MerkleTree.h"

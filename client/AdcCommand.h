@@ -25,6 +25,8 @@
 
 STANDARD_EXCEPTION(ParseException);
 
+extern volatile bool g_isBeforeShutdown;
+
 class AdcCommand
 {
 	public:
@@ -184,7 +186,7 @@ class AdcCommand
 			parameters.push_back(str);
 			return *this;
 		}
-		const string getParam(size_t n) const // Убрал ссылку - опасное место.
+		const string getParam(size_t n) const // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.
 		{
 			dcassert(getParameters().size() > n);
 			return getParameters().size() > n ? getParameters()[n] : BaseUtil::emptyString;
@@ -272,7 +274,7 @@ class CommandHandler
 			try
 			{
 				//dcassert(!ClientManager::isBeforeShutdown());
-				if (ClientManager::isBeforeShutdown())
+				if (g_isBeforeShutdown)
 				{
 					return;
 				}

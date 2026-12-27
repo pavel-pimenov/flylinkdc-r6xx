@@ -259,8 +259,8 @@ class BufferedSocket : public Speaker<BufferedSocketListener>, private Thread
 		Semaphore m_socket_semaphore;
 		std::deque<std::pair<Tasks, std::unique_ptr<TaskData> > > m_tasks;
 		ByteVector m_inbuf;
-		size_t m_myInfoCount; // Счетчик MyInfo
-		bool   m_is_all_my_info_loaded;  // Флаг передачи команды отличной от MyInfo (стартовая загрузка списка закончилась)
+		size_t m_myInfoCount; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ MyInfo
+		bool   m_is_all_my_info_loaded;  // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ MyInfo (пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)
 		bool   m_is_hide_share;
 		void resizeInBuf();
 		ByteVector m_writeBuf;
@@ -296,8 +296,8 @@ class BufferedSocket : public Speaker<BufferedSocketListener>, private Thread
 		void addTask(Tasks task, TaskData* data);
 		void addTaskL(Tasks task, TaskData* data);
 	private:
-		void BufferedSocket::parseMyINfo(StringList& p_all_myInfo);
-		void BufferedSocket::parseSearch(CFlySearchArrayTTH& p_tth_search, CFlySearchArrayFile& p_file_search);
+		void parseMyINfo(StringList& p_all_myInfo);
+		void parseSearch(CFlySearchArrayTTH& p_tth_search, CFlySearchArrayFile& p_file_search);
 		
 };
 

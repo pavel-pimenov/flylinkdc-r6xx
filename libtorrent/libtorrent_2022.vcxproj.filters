@@ -632,6 +632,9 @@
     <ClInclude Include="include\libtorrent\aux_\buffer.hpp">
       <Filter>Header Files\libtorrent\aux_</Filter>
     </ClInclude>
+    <ClInclude Include="include\libtorrent\aux_\ceil_div.hpp">
+      <Filter>Header Files\libtorrent\aux_</Filter>
+    </ClInclude>
     <ClInclude Include="include\libtorrent\aux_\chained_buffer.hpp">
       <Filter>Header Files\libtorrent\aux_</Filter>
     </ClInclude>
@@ -648,6 +651,9 @@
       <Filter>Header Files\libtorrent\aux_</Filter>
     </ClInclude>
     <ClInclude Include="include\libtorrent\aux_\disk_job_pool.hpp">
+      <Filter>Header Files\libtorrent\aux_</Filter>
+    </ClInclude>
+    <ClInclude Include="include\libtorrent\aux_\disk_tick_thread.hpp">
       <Filter>Header Files\libtorrent\aux_</Filter>
     </ClInclude>
     <ClInclude Include="include\libtorrent\aux_\ed25519.hpp">
@@ -992,6 +998,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\disk_job_pool.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\disk_tick_thread.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\entry.cpp">

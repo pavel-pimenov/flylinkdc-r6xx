@@ -19,7 +19,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Audio/File_Pcm.h"
-//[-] FlylinkDC++ Team #include <cstring>
+#include <cstring>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib

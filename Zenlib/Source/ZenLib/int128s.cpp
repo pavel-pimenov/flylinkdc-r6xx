@@ -36,7 +36,6 @@
 */
 
 #include <cmath>
-#include <memory>
 #if defined (__BORLANDC__) || defined (__SUNPRO_CC)
     #define fmodf fmod
 #endif

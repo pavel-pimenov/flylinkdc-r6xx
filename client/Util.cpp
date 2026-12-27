@@ -106,7 +106,7 @@ static void sgenrand(unsigned long seed);
 extern "C" void bz_internal_error(int errcode)
 {
 	dcdebug("bzip2 internal error: %d\n", errcode);
-	// TODO - логирование?
+	// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 }
 
 #if (_MSC_VER >= 1400 )
@@ -248,7 +248,7 @@ void Util::initialize()
 	
 #undef SYS_WIN_PATH_INIT
 	// Global config path is FlylinkDC++ executable path...
-#ifdef _DEBUG2 // Тестируем запрет доступа
+#ifdef _DEBUG2 // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	//g_paths[PATH_EXE] = "C:\\Program Files (x86)\\f\\";
 	//g_paths[PATH_GLOBAL_CONFIG] = g_paths[PATH_EXE];
 #else
@@ -259,7 +259,7 @@ void Util::initialize()
 	        !(locatedInSysPath(PROGRAM_FILES, g_paths[PATH_EXE]) || locatedInSysPath(PROGRAM_FILESX86, g_paths[PATH_EXE]))
 	   )
 	{
-		// Проверим права записи
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 		g_paths[PATH_USER_CONFIG] = g_paths[PATH_GLOBAL_CONFIG] + "Settings" PATH_SEPARATOR_STR;
 		const auto l_marker_file = g_paths[PATH_USER_CONFIG] + ".flylinkdc-test-readonly.tmp";
 		try
@@ -278,7 +278,7 @@ void Util::initialize()
 				//CFlyServerJSON::pushError(11, "Error create/write + " + l_marker_file);
 #endif // FLYLINKDC_USE_MEDIAINFO_SERVER
 				intiProfileConfig();
-				// Если возможно уносим настройки в профиль (если их тамеще нет)
+				// пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ)
 				moveSettings();
 			}
 		}
@@ -1375,7 +1375,7 @@ static string findBindIP(const string& tmp, const string& p_gateway_mask, const 
 			return tmp2;
 		if (tmp2.find(p_gateway_mask) != string::npos)
 		{
-			if (Util::isPrivateIp(tmp2)) // Проблема с Hamachi
+			if (Util::isPrivateIp(tmp2)) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ Hamachi
 			{
 				return tmp2;
 			}
@@ -1384,19 +1384,19 @@ static string findBindIP(const string& tmp, const string& p_gateway_mask, const 
 		{
 			continue;
 		}
-		// Проблема с Hamachi - часть 2
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ Hamachi - пїЅпїЅпїЅпїЅпїЅ 2
 		//else if (isNotPrivateIpAndNot169(tmp2))
 		//{
 		//  tmp = tmp2;
 		//}
 		/*
-		 Выявилась проблема с UPnP, при установленной программе Hamachi.
-		У пользователя win7. Хамачи сделал свой сетевой интферфейс с ip адресом 25.41.14.130
+		 пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ UPnP, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ Hamachi.
+		пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ win7. пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ ip пїЅпїЅпїЅпїЅпїЅпїЅпїЅ 25.41.14.130
 	
-		UPnP пытается сделать перенаправление именно на этот адрес
-		если во флайлинке задать "сетевой интерфейс для всех соединений" 192.168.0.103 (адрес который дает ему роутер), то это не помогает :(
+		UPnP пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
+		пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ "пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ" 192.168.0.103 (пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ), пїЅпїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ :(
 	
-		К письму прикладываю вывод UPnP правил из роутера, для того что-бы ты понял о чем речь.
+		пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ UPnP пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ-пїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ.
 		*/
 	}
 	return tmp;
@@ -1405,7 +1405,7 @@ string Util::getLocalOrBindIp(const bool p_check_bind_address)
 {
 	string tmp;
 	char buf[256];
-	if (!gethostname(buf, 255)) // двойной вызов
+	if (!gethostname(buf, 255)) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 	{
 		boost::logic::tribool l_is_wifi_router;
 		string l_gateway_ip = Socket::getDefaultGateWay(l_is_wifi_router);
@@ -1771,7 +1771,7 @@ string Util::formatParams(const string& msg, const StringMap& params, bool filte
 			break;
 		}
 	}
-	if (l_find_alcohol) // Не пытаемся искать %[ т.к. не нашли %
+	if (l_find_alcohol) // пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ %[ пїЅ.пїЅ. пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ %
 	{
 		result = formatTime(result, t);
 		string::size_type i, j, k;
@@ -1885,7 +1885,7 @@ uint64_t Util::getDirSize(const string &sFullPath, int p_depth)
 				if (fData.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
 					continue;
 				const string newName = sFullPath + PATH_SEPARATOR + name;
-				// TODO TEMP_DOWNLOAD_DIRECTORY может содержать шаблон "[targetdrive]" сравнивать с ним не всегда верно
+				// TODO TEMP_DOWNLOAD_DIRECTORY пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ "[targetdrive]" пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 				if (stricmp(newName + PATH_SEPARATOR, l_tmp_path) != 0)
 				{
 					total += getDirSize(newName, p_depth + 1);
@@ -2082,7 +2082,7 @@ string Util::formatTime(uint64_t rest, const bool withSecond /*= true*/)
    matumoto@math.keio.ac.jp */
 /* Period parameters */
 	
-// TODO убрать магические числа!!!
+// TODO пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ!!!
 #define N 624
 #define M 397
 #define MATRIX_A 0x9908b0df   /* constant vector a */
@@ -2556,9 +2556,9 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetSafe(const string& p_url, std:
 		l_length = getBinaryDataFromInet(l_url, p_data_out, p_time_out, p_reporter);
 		if (l_length > 0)
 		{
-			if (i >= 4) // Если на зеркале скачали - остаемся на нем
+			if (i >= 4) // пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅ
 			{
-				g_last_stable_mirror = i - 1; // Продолжим пытаться качать с зеркала для этой сессии.
+				g_last_stable_mirror = i - 1; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
 			}
 			break;
 		}
@@ -2570,7 +2570,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetSafe(const string& p_url, std:
 			}
 			if (g_last_stable_mirror != 0)
 			{
-				g_last_stable_mirror = 0; // При ошибке на зеркале скидываемся обратно на главный хост
+				g_last_stable_mirror = 0; // пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 				i = 2;
 				const char* l_base_url = ".fly-server.ru/";
 				Text::replace_all(l_url, "2.fly-server.ru/", l_base_url);
@@ -2594,7 +2594,7 @@ static void useDebugProxy(HINTERNET hInternet)
 	if (!g_is_first)
 	{
 		//g_is_first = true;
-		const LPWSTR proxyName = _T("http://localhost:1111");
+		const LPCWSTR proxyName = _T("http://localhost:1111");
 	
 		INTERNET_PER_CONN_OPTION_LIST OptionList;
 		INTERNET_PER_CONN_OPTION Option[3];
@@ -2654,9 +2654,9 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_
 			break;
 		// https://github.com/ak48disk/simulationcraft/blob/392937fde95bdc4f13ccd3681e2fa61813856bb6/engine/interfaces/sc_http.cpp
 		// http://msdn.microsoft.com/en-us/library/ms906346.aspx
-		// Проверить: конфиг файл действительно меняется?
-		// INTERNET_FLAG_NO_CACHE_WRITE - использовать если файл большой
-		// INTERNET_FLAG_RESYNCHRONIZE - использовать для xml  + конфиг
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
+		// INTERNET_FLAG_NO_CACHE_WRITE - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+		// INTERNET_FLAG_RESYNCHRONIZE - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ xml  + пїЅпїЅпїЅпїЅпїЅпїЅ
 		DWORD l_cache_flag = INTERNET_FLAG_NO_UI | INTERNET_FLAG_NO_COOKIES; // | INTERNET_FLAG_CACHE_IF_NET_FAIL;
 #define FLYLINKDC_USE_CACHE_WININET
 #ifdef FLYLINKDC_USE_CACHE_WININET
@@ -2667,7 +2667,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_
 			{
 				const auto l_ext3 = u.m_url.c_str() + u.m_url.size() - 4;
 				const auto l_ext4 = u.m_url.c_str() + u.m_url.size() - 5;
-				if (strcmp(l_ext3, ".xml") == 0 || // TODO - Унести в конфиг
+				if (strcmp(l_ext3, ".xml") == 0 || // TODO - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 				        strcmp(l_ext3, ".bz2") == 0 ||
 				        strcmp(l_ext4, ".sign") == 0)
 				{
@@ -2682,7 +2682,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_
 			//dcassert(0);
 			create_error_message("InternetOpenUrlA", u.m_url);
 			LogManager::message(m_error_message);
-			// TODO - залогировать коды ошибок для статы
+			// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 			return 0;
 		}
 		uint64_t totalBytesRead = 0;
@@ -2695,7 +2695,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_
 				dcassert(0);
 				create_error_message("InternetReadFile", u.m_url);
 				LogManager::message(m_error_message);
-				//// TODO - залогировать коды ошибок для статы
+				//// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 				return 0;
 			}
 			if (l_BytesRead == 0)
@@ -2791,9 +2791,9 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 	}
 	// https://github.com/ak48disk/simulationcraft/blob/392937fde95bdc4f13ccd3681e2fa61813856bb6/engine/interfaces/sc_http.cpp
 	// http://msdn.microsoft.com/en-us/library/ms906346.aspx
-	// Проверить: конфиг файл действительно меняется?
-	// INTERNET_FLAG_NO_CACHE_WRITE - использовать если файл большой
-	// INTERNET_FLAG_RESYNCHRONIZE - использовать для xml  + конфиг
+	// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
+	// INTERNET_FLAG_NO_CACHE_WRITE - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+	// INTERNET_FLAG_RESYNCHRONIZE - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ xml  + пїЅпїЅпїЅпїЅпїЅпїЅ
 	DWORD l_cache_flag = INTERNET_FLAG_NO_UI | INTERNET_FLAG_NO_COOKIES; // | INTERNET_FLAG_CACHE_IF_NET_FAIL;
 #define FLYLINKDC_USE_CACHE_WININET
 #ifdef FLYLINKDC_USE_CACHE_WININET
@@ -2804,7 +2804,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 		{
 			const auto l_ext3 = p_url.c_str() + p_url.size() - 4;
 			const auto l_ext4 = p_url.c_str() + p_url.size() - 5;
-			if (strcmp(l_ext3, ".xml") == 0 || // TODO - Унести в конфиг
+			if (strcmp(l_ext3, ".xml") == 0 || // TODO - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
 			        strcmp(l_ext3, ".bz2") == 0 ||
 			        strcmp(l_ext4, ".sign") == 0)
 			{
@@ -2819,7 +2819,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 		//dcassert(0);
 		create_error_message("InternetOpenUrlA", p_url);
 		LogManager::message(m_error_message);
-		// TODO - залогировать коды ошибок для статы
+		// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 		return 0;
 	}
 	bool isUserCancel = false;
@@ -2833,7 +2833,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 			dcassert(0);
 			create_error_message("InternetReadFile", p_url);
 			LogManager::message(m_error_message);
-			//// TODO - залогировать коды ошибок для статы
+			//// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 			return 0;
 		}
 		if (l_BytesRead == 0)
@@ -3083,11 +3083,11 @@ string Util::ConvertFromHTML(const string &htmlString)
 	strRet = ConvertFromHTMLSymbol(htmlString, "&nbsp;", " ");
 	strRet = ConvertFromHTMLSymbol(strRet, "<br>", " \r\n");
 	strRet = ConvertFromHTMLSymbol(strRet, "&quot;", "\"");
-	strRet = ConvertFromHTMLSymbol(strRet, "&mdash;", "—");
-	strRet = ConvertFromHTMLSymbol(strRet, "&ndash;", "–");
-	strRet = ConvertFromHTMLSymbol(strRet, "&hellip;", "…");
-	strRet = ConvertFromHTMLSymbol(strRet, "&laquo;", "«");
-	strRet = ConvertFromHTMLSymbol(strRet, "&raquo;", "»");
+	strRet = ConvertFromHTMLSymbol(strRet, "&mdash;", "пїЅ");
+	strRet = ConvertFromHTMLSymbol(strRet, "&ndash;", "пїЅ");
+	strRet = ConvertFromHTMLSymbol(strRet, "&hellip;", "пїЅ");
+	strRet = ConvertFromHTMLSymbol(strRet, "&laquo;", "пїЅ");
+	strRet = ConvertFromHTMLSymbol(strRet, "&raquo;", "пїЅ");
 //	strRet = ConvertFromHTMLSymbol(strRet, "&lt;", "<");
 //	strRet = ConvertFromHTMLSymbol(strRet, "&gt;", ">");
 	return strRet;

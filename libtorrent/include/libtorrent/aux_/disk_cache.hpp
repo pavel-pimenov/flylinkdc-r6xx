@@ -25,6 +25,7 @@ see LICENSE file.
 #include "libtorrent/aux_/alloca.hpp"
 #include "libtorrent/aux_/invariant_check.hpp"
 #include "libtorrent/aux_/disk_job.hpp"
+#include "libtorrent/aux_/ceil_div.hpp"
 #include "libtorrent/aux_/disk_io_thread_pool.hpp" // for jobqueue_t
 #include "libtorrent/aux_/unique_ptr.hpp"
 #include "libtorrent/disk_buffer_holder.hpp"
@@ -171,9 +172,9 @@ struct TORRENT_EXTRA_EXPORT cached_piece_entry
 	// the last block, we should post this
 	disk_job* hash_job = nullptr;
 
-	// if the piece has been requested to be cleared, but it was locked
-	// (flushing) at the time. We hang this job here to complete it once the
-	// thread currently flushing is done with it
+	// a clear_piece job that could not complete when it was issued, because a
+	// thread was flushing or hashing the piece, or a v2 drain batch still owed
+	// it hashes
 	disk_job* clear_piece = nullptr;
 	// the exact v2 size of this piece (respecting file boundaries).
 	// Used for bytes_left computation in kick_hasher's v2 path.
@@ -185,10 +186,7 @@ struct TORRENT_EXTRA_EXPORT cached_piece_entry
 	int piece_size;
 
 	// the number of blocks in this piece, derived from piece_size.
-	int blocks_in_piece() const
-	{
-		return (piece_size + default_block_size - 1) / default_block_size;
-	}
+	int blocks_in_piece() const { return ceil_div(piece_size, default_block_size); }
 
 	// the number of blocks that have been hashed so far. Specifically for the
 	// v1 SHA1 hash of the piece, so all blocks are contiguous starting at block
@@ -344,6 +342,11 @@ struct TORRENT_EXTRA_EXPORT disk_cache
 		auto& view = m_pieces.template get<0>();
 		auto i = view.find(loc);
 		if (i == view.end()) return false;
+
+		// in a v2 torrent, the last piece of a file is short. The pad space
+		// following it can still be read, but it's not held by the cache
+		if (block_idx >= i->blocks_in_piece())
+			return false;
 
 		if (i->blocks[block_idx].data())
 		{
@@ -509,10 +512,23 @@ struct TORRENT_EXTRA_EXPORT disk_cache
 					}
 				}
 			}
+			// a clear_piece is a fence job, and the fence waits for this hash
+			// job
+			TORRENT_ASSERT(piece_iter->clear_piece == nullptr);
 			if (piece_iter->flushed_cursor == piece_iter->blocks_in_piece())
 			{
-				free_piece(*piece_iter);
-				view.erase(piece_iter);
+				// insert() only fills blocks at or past flushed_cursor, and a
+				// flush only starts on a piece with write jobs, so no thread is
+				// flushing this piece
+				TORRENT_ASSERT(!(piece_iter->flags & cached_piece_entry::flushing_flag));
+				TORRENT_ASSERT(piece_iter->num_jobs == 0);
+				// defensive, in case the invariants above are broken
+				if (!(piece_iter->flags & cached_piece_entry::flushing_flag)
+					&& piece_iter->num_jobs == 0 && piece_iter->clear_piece == nullptr)
+				{
+					free_piece(*piece_iter);
+					view.erase(piece_iter);
+				}
 			}
 		});
 		f(piece_iter->ph.get(), hasher_cursor, blocks);
@@ -537,8 +553,11 @@ struct TORRENT_EXTRA_EXPORT disk_cache
 		auto i = view.find(loc);
 		if (i == view.end()) return 0;
 
-		char const* buf1 = i->blocks[block_idx].data();
-		char const* buf2 = i->blocks[block_idx + 1].data();
+		// in a v2 torrent, the last piece of a file is short. The pad space
+		// following it can still be read, but it's not held by the cache
+		int const num_blocks = i->blocks_in_piece();
+		char const* buf1 = block_idx < num_blocks ? i->blocks[block_idx].data() : nullptr;
+		char const* buf2 = block_idx + 1 < num_blocks ? i->blocks[block_idx + 1].data() : nullptr;
 
 		if (buf1 == nullptr && buf2 == nullptr)
 			return 0;
@@ -549,9 +568,6 @@ struct TORRENT_EXTRA_EXPORT disk_cache
 	// the piece this block was inserted into needs its piece hasher kicked. This
 	// block unblocked the hasher.
 	static constexpr insert_result_flags need_hasher_kick = 0_bit;
-
-	// the disk cache is full and the peer needs back-pressure applied to it.
-	static constexpr insert_result_flags exceeded_limit = 1_bit;
 
 	// piece metadata required when inserting the first block of a new piece.
 	struct piece_entry_params
@@ -570,15 +586,23 @@ struct TORRENT_EXTRA_EXPORT disk_cache
 		std::shared_ptr<pread_storage> storage;
 	};
 
-	// the return value indicates whether the piece needs its hasher kicked or
-	// whether the cache is full and the peer needs to stop downloading until
-	// we've flushed below the low watermark
-	insert_result_flags insert(piece_location loc
-		, int block_idx
-		, bool force_flush
-		, std::shared_ptr<disk_observer> o
-		, disk_job* write_job
-		, piece_entry_params const& params);
+	// Transfer a buffer already accounted for by account_pending_write() into
+	// the cache. The return value indicates whether the piece needs its hasher
+	// kicked.
+	insert_result_flags insert(piece_location loc,
+		int block_idx,
+		bool force_flush,
+		disk_job* write_job,
+		piece_entry_params const& params);
+
+	// Account for a newly allocated write buffer before it is published to a
+	// storage fence. A later insert() transfers the same buffer into the
+	// cache without changing the combined back-pressure level.
+	bool account_pending_write(disk_job* j, std::shared_ptr<disk_observer> o);
+
+	// Undo the accounting from account_pending_write() for a buffer whose
+	// insert() call failed, so it will never be retried.
+	void cancel_pending_write(disk_job* j);
 
 	void set_max_size(int max_size);
 
@@ -604,8 +628,12 @@ struct TORRENT_EXTRA_EXPORT disk_cache
 	// Returns true if force_flush_flag was set on any piece, meaning a generic
 	// thread should be woken to flush those pieces to disk.
 	// Jobs hung on a piece that stops hashing early are extracted and placed in
-	// retry_jobs so the caller can re-submit them.
-	bool kick_pending_hashers(jobqueue_t& completed_jobs, jobqueue_t& retry_jobs);
+	// retry_jobs so the caller can re-submit them. `clear_piece_fun` is invoked
+	// for clear_piece jobs that were waiting for the hasher (see
+	// try_clear_piece).
+	bool kick_pending_hashers(jobqueue_t& completed_jobs,
+		jobqueue_t& retry_jobs,
+		std::function<void(jobqueue_t, disk_job*)> const& clear_piece_fun);
 
 	// Drains the queue: pops entries in batches, hashes each batch outside
 	// the cache lock, and forwards results via
@@ -674,6 +702,32 @@ private:
 	// this requires the mutex to be locked
 	void clear_piece_impl(cached_piece_entry& cpe, jobqueue_t& aborted);
 
+	// requires the mutex. The blocks may only be cleared once no thread holds
+	// pointers into them, and the clear may only be posted once no drain batch
+	// can still store a precomputed v2 hash for the piece. clear_piece_impl()
+	// is idempotent, so clearing early and posting later is fine.
+	template <typename View, typename Iter>
+	void finish_parked_clear(View& view,
+		Iter piece_iter,
+		std::function<void(jobqueue_t, disk_job*)> const& clear_piece_fun)
+	{
+		if (piece_iter->clear_piece == nullptr)
+			return;
+		if (piece_iter->flags
+			& (cached_piece_entry::flushing_flag | cached_piece_entry::hashing_flag))
+			return;
+
+		jobqueue_t aborted;
+		disk_job* clear_piece = nullptr;
+		view.modify(piece_iter, [&](cached_piece_entry& e) {
+			clear_piece_impl(e, aborted);
+			if (e.v2_pending == 0)
+				clear_piece = std::exchange(e.clear_piece, nullptr);
+		});
+		if (clear_piece != nullptr || !aborted.empty())
+			clear_piece_fun(std::move(aborted), clear_piece);
+	}
+
 	template <typename Iter, typename View>
 	Iter flush_piece_impl(View& view,
 		Iter piece_iter,
@@ -681,6 +735,12 @@ private:
 		std::unique_lock<std::mutex>& l,
 		span<cached_block_entry> const blocks,
 		std::function<void(jobqueue_t, disk_job*)> clear_piece_fun);
+
+	// the number of buffers governed by m_back_pressure. Requires m_mutex.
+	int buffer_level() const
+	{
+		return m_blocks + int(m_v2_hash_queue.size()) + m_pending_write_blocks;
+	}
 
 	mutable std::mutex m_mutex;
 	std::condition_variable m_flushing_cv;
@@ -694,6 +754,11 @@ private:
 	// flushed to disk. The cache may (briefly) hold more buffers than this
 	// while finishing hashing blocks.
 	int m_blocks = 0;
+
+	// write buffers awaiting cache insertion, including buffers parked behind
+	// storage fences. They are not flushable yet, but still count against
+	// max_queued_disk_bytes.
+	int m_pending_write_blocks = 0;
 
 	// number of blocks in the cache belonging to v1 (or hybrid) pieces that
 	// have not yet been passed through the v1 piece hasher, i.e. where
@@ -831,9 +896,7 @@ void disk_cache::drain_v2_hash_queue(Fun store,
 				++m_blocks;
 			}
 			// post any hash_job parked on the cpe by try_hash_piece's
-			// v2-pending defer branch or wait_for_v2_queue, and finish any
-			// clear_piece job try_clear_piece (or flush_piece_impl's deferred-
-			// clear branch) parked on the cpe -- all gated on v2_pending == 0.
+			// v2-pending defer branch or wait_for_v2_queue
 			for (auto piece_iter : piece_iters)
 			{
 				if (piece_iter == view.end()) continue;
@@ -845,23 +908,12 @@ void disk_cache::drain_v2_hash_queue(Fun store,
 						[&](cached_piece_entry& e) { j = std::exchange(e.hash_job, nullptr); });
 					posted.push_back(j);
 				}
-				if (piece_iter->clear_piece != nullptr)
-				{
-					disk_job* clear_piece = nullptr;
-					view.modify(piece_iter, [&](cached_piece_entry& e) {
-						clear_piece = std::exchange(e.clear_piece, nullptr);
-					});
-					// clear_piece_impl already ran when the clear was parked;
-					// any aborted writes were dispatched at that point. We
-					// only need to post the clear job's completion now.
-					clear_piece_fun({}, clear_piece);
-				}
+				finish_parked_clear(view, piece_iter, clear_piece_fun);
 			}
-			m_back_pressure.check_buffer_level(m_blocks + int(m_v2_hash_queue.size()));
+			m_back_pressure.check_buffer_level(buffer_level());
 		}
 	}
 }
 }
 
 #endif
-

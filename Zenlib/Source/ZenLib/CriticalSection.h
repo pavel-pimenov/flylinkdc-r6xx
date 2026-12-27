@@ -23,7 +23,7 @@
 
 namespace ZenLib
 {
-#ifdef FLYLINKDC_USE_ZENLIB_CRITICAL_SECTION
+
 //***************************************************************************
 /// @brief CriticalSection manipulation
 //***************************************************************************
@@ -64,27 +64,7 @@ public:
 private:
     ZenLib::CriticalSection *CritSec;
 };
-#else
-class CriticalSection
-{
-public :
-	__forceinline CriticalSection  () {}
-	__forceinline ~CriticalSection () {}
-	__forceinline void  Enter() {}
-	__forceinline void  Leave() {}
-};
-class CriticalSectionLocker
-{
-public:
-    __forceinline CriticalSectionLocker (const ZenLib::CriticalSection &)
-    {
-    }
-    __forceinline ~CriticalSectionLocker ()
-    {
-    }
-};
 
-#endif
 } //NameSpace
 
 #endif

@@ -51,13 +51,14 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_CRT_SECURE_NO_WARNINGS;SENTRY_BUILD_STATIC;SENTRY_BACKEND_INPROC;SIZEOF_LONG=4;SENTRY_WITH_UNWINDER_DBGHELP;_WIN32_WINNT=0x0601;_UNICODE;UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(SolutionDir)sentry-native\include;$(SolutionDir)sentry-native;$(SolutionDir)sentry-native\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CRT_SECURE_NO_WARNINGS;SENTRY_BUILD_STATIC;SENTRY_BACKEND_INPROC;SIZEOF_LONG=4;SENTRY_WITH_UNWINDER_DBGHELP;SENTRY_WITH_INPROC_BACKEND;SENTRY_SCREENSHOT_NONE;SENTRY_HANDLER_STACK_SIZE=64;SENTRY_CRASH_MEMORY_RESERVE=0;SENTRY_BATCHER_BUFFER_COUNT=3;SENTRY_THREAD_STACK_GUARANTEE_FACTOR=10;SENTRY_THREAD_STACK_GUARANTEE_AUTO_INIT;_WIN32_WINNT=0x0601;_UNICODE;UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir);$(ProjectDir)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <Optimization>Disabled</Optimization>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Lib>
       <OutputFile>$(OutDir)$(ProjectName).lib</OutputFile>
@@ -65,8 +66,8 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_CRT_SECURE_NO_WARNINGS;SENTRY_BUILD_STATIC;SENTRY_BACKEND_INPROC;SIZEOF_LONG=4;SENTRY_WITH_UNWINDER_DBGHELP;_WIN32_WINNT=0x0601;_UNICODE;UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(SolutionDir)sentry-native\include;$(SolutionDir)sentry-native;$(SolutionDir)sentry-native\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CRT_SECURE_NO_WARNINGS;SENTRY_BUILD_STATIC;SENTRY_BACKEND_INPROC;SIZEOF_LONG=4;SENTRY_WITH_UNWINDER_DBGHELP;SENTRY_WITH_INPROC_BACKEND;SENTRY_SCREENSHOT_NONE;SENTRY_HANDLER_STACK_SIZE=64;SENTRY_CRASH_MEMORY_RESERVE=0;SENTRY_BATCHER_BUFFER_COUNT=3;SENTRY_THREAD_STACK_GUARANTEE_FACTOR=10;SENTRY_THREAD_STACK_GUARANTEE_AUTO_INIT;_WIN32_WINNT=0x0601;_UNICODE;UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir);$(ProjectDir)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
@@ -74,6 +75,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <OmitFramePointers>false</OmitFramePointers>
     </ClCompile>
     <Lib>
@@ -81,45 +83,110 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\backends\sentry_backend_inproc.c" />
+    <ClCompile Include="src\modulefinder\sentry_modulefinder_windows.c" />
+    <ClCompile Include="src\path\sentry_path.c" />
+    <ClCompile Include="src\path\sentry_path_windows.c" />
+    <ClCompile Include="src\process\sentry_process_windows.c" />
+    <ClCompile Include="src\screenshot\sentry_screenshot.c" />
+    <ClCompile Include="src\screenshot\sentry_screenshot_none.c" />
     <ClCompile Include="src\sentry_alloc.c" />
+    <ClCompile Include="src\sentry_app_hang_latch.c" />
+    <ClCompile Include="src\sentry_app_hang_monitor.c" />
+    <ClCompile Include="src\sentry_attachment.c" />
     <ClCompile Include="src\sentry_backend.c" />
+    <ClCompile Include="src\sentry_batcher.c" />
+    <ClCompile Include="src\sentry_client_report.c" />
     <ClCompile Include="src\sentry_core.c" />
+    <ClCompile Include="src\sentry_crash_reserve.c" />
     <ClCompile Include="src\sentry_database.c" />
     <ClCompile Include="src\sentry_envelope.c" />
+    <ClCompile Include="src\sentry_hint.c" />
     <ClCompile Include="src\sentry_info.c" />
     <ClCompile Include="src\sentry_json.c" />
     <ClCompile Include="src\sentry_logger.c" />
+    <ClCompile Include="src\sentry_logs.c" />
+    <ClCompile Include="src\sentry_metrics.c" />
+    <ClCompile Include="src\sentry_mpack.c" />
     <ClCompile Include="src\sentry_options.c" />
     <ClCompile Include="src\sentry_os.c" />
     <ClCompile Include="src\sentry_random.c" />
     <ClCompile Include="src\sentry_ratelimiter.c" />
+    <ClCompile Include="src\sentry_retry.c" />
+    <ClCompile Include="src\sentry_ringbuffer.c" />
     <ClCompile Include="src\sentry_scope.c" />
     <ClCompile Include="src\sentry_session.c" />
     <ClCompile Include="src\sentry_slice.c" />
     <ClCompile Include="src\sentry_string.c" />
     <ClCompile Include="src\sentry_sync.c" />
+    <ClCompile Include="src\sentry_telemetry.c" />
+    <ClCompile Include="src\sentry_thread_stackwalk_windows.c" />
     <ClCompile Include="src\sentry_tracing.c" />
     <ClCompile Include="src\sentry_transport.c" />
     <ClCompile Include="src\sentry_utils.c" />
     <ClCompile Include="src\sentry_uuid.c" />
     <ClCompile Include="src\sentry_value.c" />
     <ClCompile Include="src\sentry_windows_dbghelp.c" />
-    <ClCompile Include="src\backends\sentry_backend_inproc.c" />
-    <ClCompile Include="src\modulefinder\sentry_modulefinder_windows.c" />
-    <ClCompile Include="src\path\sentry_path.c" />
-    <ClCompile Include="src\path\sentry_path_windows.c" />
+    <ClCompile Include="src\sentry_writer.c" />
+    <ClCompile Include="src\session_replay\sentry_session_replay.c" />
+    <ClCompile Include="src\session_replay\sentry_session_replay_none.c" />
     <ClCompile Include="src\symbolizer\sentry_symbolizer_windows.c" />
-    <ClCompile Include="src\transports\sentry_disk_transport.c" />
     <ClCompile Include="src\transports\sentry_function_transport.c" />
-    <ClCompile Include="src\transports\sentry_transport_winhttp.c" />
+    <ClCompile Include="src\transports\sentry_http_transport.c" />
+    <ClCompile Include="src\transports\sentry_http_transport_winhttp.c" />
     <ClCompile Include="src\unwinder\sentry_unwinder.c" />
     <ClCompile Include="src\unwinder\sentry_unwinder_dbghelp.c" />
-    <ClCompile Include="vendor\mpack.c" />
-    <ClCompile Include="vendor\stb_sprintf.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\sentry.h" />
+    <ClInclude Include="src\sentry_alloc.h" />
+    <ClInclude Include="src\sentry_app_hang_latch.h" />
+    <ClInclude Include="src\sentry_app_hang_monitor.h" />
+    <ClInclude Include="src\sentry_attachment.h" />
+    <ClInclude Include="src\sentry_backend.h" />
+    <ClInclude Include="src\sentry_batcher.h" />
     <ClInclude Include="src\sentry_boot.h" />
+    <ClInclude Include="src\sentry_client_report.h" />
+    <ClInclude Include="src\sentry_core.h" />
+    <ClInclude Include="src\sentry_cpu_relax.h" />
+    <ClInclude Include="src\sentry_crash_reserve.h" />
+    <ClInclude Include="src\sentry_database.h" />
+    <ClInclude Include="src\sentry_envelope.h" />
+    <ClInclude Include="src\sentry_hint.h" />
+    <ClInclude Include="src\sentry_integration.h" />
+    <ClInclude Include="src\sentry_json.h" />
+    <ClInclude Include="src\sentry_logger.h" />
+    <ClInclude Include="src\sentry_logs.h" />
+    <ClInclude Include="src\sentry_metrics.h" />
+    <ClInclude Include="src\sentry_mpack.h" />
+    <ClInclude Include="src\sentry_options.h" />
+    <ClInclude Include="src\sentry_os.h" />
+    <ClInclude Include="src\sentry_path.h" />
+    <ClInclude Include="src\sentry_process.h" />
+    <ClInclude Include="src\sentry_random.h" />
+    <ClInclude Include="src\sentry_ratelimiter.h" />
+    <ClInclude Include="src\sentry_retry.h" />
+    <ClInclude Include="src\sentry_ringbuffer.h" />
+    <ClInclude Include="src\sentry_sampling_context.h" />
+    <ClInclude Include="src\sentry_scope.h" />
+    <ClInclude Include="src\sentry_screenshot.h" />
+    <ClInclude Include="src\sentry_session.h" />
+    <ClInclude Include="src\sentry_session_replay.h" />
+    <ClInclude Include="src\sentry_slice.h" />
+    <ClInclude Include="src\sentry_string.h" />
+    <ClInclude Include="src\sentry_symbolizer.h" />
+    <ClInclude Include="src\sentry_sync.h" />
+    <ClInclude Include="src\sentry_telemetry.h" />
+    <ClInclude Include="src\sentry_thread_stackwalk.h" />
+    <ClInclude Include="src\sentry_tracing.h" />
+    <ClInclude Include="src\sentry_transport.h" />
+    <ClInclude Include="src\sentry_utils.h" />
+    <ClInclude Include="src\sentry_uuid.h" />
+    <ClInclude Include="src\sentry_value.h" />
+    <ClInclude Include="src\sentry_windows_dbghelp.h" />
+    <ClInclude Include="src\sentry_writer.h" />
+    <ClInclude Include="src\transports\sentry_http_transport.h" />
+    <ClInclude Include="src\unwinder\sentry_unwinder.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

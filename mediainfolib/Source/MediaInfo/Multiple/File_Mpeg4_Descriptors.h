@@ -80,6 +80,7 @@ public :
 
     //Out
     File__Analyze* Parser;
+    stream_t ObjectTypeId_StreamKind; //Kind of stream of the format of the object type, Stream_Max if unknown
     int16u ES_ID;
     struct es_id_info
     {
@@ -105,6 +106,7 @@ public :
         const std::vector<sgpd_prol_struct>* sgpd_prol;
         const std::vector<sbgp_struct>* sbgp;
         const bool*             sbgp_IsPresent;
+        const bool*             sbgp_roll_IsPresent;
         const int16s*           sgpd_prol_roll_distance;
     #endif
 
@@ -158,6 +160,7 @@ private :
     void Descriptor_03();
     void Descriptor_04();
     void Descriptor_05();
+    void Descriptor_05_MpegAudio();
     void Descriptor_06();
     void Descriptor_07() {Skip_XX(Element_Size, "Data");};
     void Descriptor_08() {Skip_XX(Element_Size, "Data");};

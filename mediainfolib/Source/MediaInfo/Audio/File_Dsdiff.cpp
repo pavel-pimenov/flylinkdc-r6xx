@@ -214,7 +214,6 @@ File_Dsdiff::File_Dsdiff()
         StreamIDs_Width[0]=0;
     #endif //MEDIAINFO_EVENTS
     DataMustAlwaysBeComplete=false;
-    pad=false;
 }
 
 //---------------------------------------------------------------------------
@@ -295,7 +294,10 @@ void File_Dsdiff::Header_Parse()
 
     //Top level chunks
     if (Name==Elements::FRM8)
+    {
         Get_C4 (Name,                                           "Real Name");
+        Size-=Size<4?Size:4; //The form type is part of the chunk
+    }
 
     //Padding
     if (Size%2)
@@ -378,6 +380,7 @@ void File_Dsdiff::DSD__COMT()
     //Parsing
     int16u numComments;
     Get_B2 (numComments,                                        "numComments");
+    Loop_CheckValue(numComments, 14, "numComments");
     for (int16u i=0; i<numComments; i++)
     {
         Element_Begin1("comment");
@@ -606,7 +609,7 @@ void File_Dsdiff::DSD__ID3_()
         Open_Buffer_Init(&MI);
         Open_Buffer_Continue(&MI);
         Finish(&MI);
-        Merge(MI, Stream_General, 0, 0);
+        Merge_Tags(MI, Tags_Id3v2);
     #else //defined(MEDIAINFO_ID3V2_YES)
         Skip_XX(Element_Size,                                   "Id3v2 data");
     #endif
@@ -681,6 +684,11 @@ void File_Dsdiff::DSD__PROP_CHNL()
     Get_B2 (numChannels,                                        "numChannels");
     while (Element_Offset<Element_Size)
     {
+        if (Element_Size-Element_Offset<4)
+        {
+            Trusted_IsNot("chID not valid");
+            break;
+        }
         int32u chID;
         Get_C4 (chID,                                           "chID");
         chIDs.push_back(chID);

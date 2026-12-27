@@ -74,6 +74,7 @@ namespace MediaInfoLib
 {
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* Lxf_Format_Video[16]=
 {
     "JPEG",
@@ -102,6 +103,7 @@ static const char* Lxf_PictureType[4]=
     "P",
     "B",
 };
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 extern const float64 Mpegv_frame_rate[16]; //In Video/File_Mpegv.cpp
@@ -154,14 +156,15 @@ File_Lxf::File_Lxf()
     TimeStamp_Rate=720000;
     Duration_Detected=false;
     LastAudio_BufferOffset=(int64u)-1;
-    SampleSize = 0;
-    Version = 0;
-    File_Buffer_Size_Hint_Pointer = 0;
 }
 
 //---------------------------------------------------------------------------
 File_Lxf::~File_Lxf()
 {
+    #if defined(MEDIAINFO_ANCILLARY_YES)
+        if (Videos.size()<2 || Videos[1].Parsers.empty())
+            delete Ancillary; //Created by the video parser, else it is in the parsers of the VBI/VANC data
+    #endif //defined(MEDIAINFO_ANCILLARY_YES)
     for (size_t Pos=0; Pos<Videos.size(); Pos++)
         for (size_t Pos2=0; Pos2<Videos[Pos].Parsers.size(); Pos2++)
             delete Videos[Pos].Parsers[Pos2];
@@ -278,15 +281,16 @@ void File_Lxf::Streams_Fill_PerStream(File__Analyze* Parser, stream_t Container_
 //---------------------------------------------------------------------------
 void File_Lxf::Streams_Finish()
 {
-    if (Videos.size()>1 && Videos[1].Parsers.size()==1) //TODO: better handling of fill/finish for Ancillary data
-    {
-        Finish(Videos[1].Parsers[0]);
-        Streams_Fill_PerStream(Videos[1].Parsers[0], Stream_Video, 1);
-    }
     if (Videos.size()>2 && Videos[2].Parsers.size()==1)
     {
         Finish(Videos[2].Parsers[0]);
         Merge(*Videos[2].Parsers[0], Stream_Video, 0, 0);
+        for (size_t Pos=0; Pos<Videos[2].Parsers[0]->Count_Get(Stream_Text); Pos++) //Only this parser provides text streams before the ancillary data is handled
+        {
+            if (Pos>=Count_Get(Stream_Text))
+                Stream_Prepare(Stream_Text); //Found after the filling
+            Merge(*Videos[2].Parsers[0], Stream_Text, Pos, Pos);
+        }
 
         Ztring LawRating=Videos[2].Parsers[0]->Retrieve(Stream_General, 0, General_LawRating);
         if (!LawRating.empty())
@@ -294,6 +298,11 @@ void File_Lxf::Streams_Finish()
         Ztring Title=Videos[2].Parsers[0]->Retrieve(Stream_General, 0, General_Title);
         if (!Title.empty() && Retrieve(Stream_General, 0, General_Title).empty())
             Fill(Stream_General, 0, General_Title, Title);
+    }
+    if (Videos.size()>1 && Videos[1].Parsers.size()==1) //TODO: better handling of fill/finish for Ancillary data
+    {
+        Finish(Videos[1].Parsers[0]);
+        Streams_Fill_PerStream(Videos[1].Parsers[0], Stream_Video, 1);
     }
 
     if (Audios_Header.TimeStamp_End!=(int64u)-1 && Audios_Header.TimeStamp_Begin!=(int64u)-1 && Audios_Header.Duration_First!=(int64u)-1)
@@ -579,6 +588,14 @@ size_t File_Lxf::Read_Buffer_Seek (size_t Method, int64u Value, int64u)
 
                         if (TimeOffset->second.TimeStamp_Begin>SeekRequest_Maxi) //Testing if too far
                         {
+                            if (TimeOffset==TimeOffsets.begin())
+                            {
+                                //No known frame before, seeking to the first known frame
+                                Open_Buffer_Unsynch();
+                                GoTo(TimeOffset->first);
+                                SeekRequest=(int64u)-1;
+                                return 1;
+                            }
                             time_offsets::iterator Previous=TimeOffset; --Previous;
                             int64u ReferenceOffset;
                             if (File_Offset+Buffer_Offset==TimeOffset->first && TimeOffset->second.TimeStamp_Begin>SeekRequest) //If current frame is already too far
@@ -589,7 +606,8 @@ size_t File_Lxf::Read_Buffer_Seek (size_t Method, int64u Value, int64u)
                             {
                                 SeekRequest=Previous->second.TimeStamp_Begin-(float64_int64s(TimeStamp_Rate/1000)+1); //1ms+1, so we are sure to not synch on the current frame again
                                 ReferenceOffset=Previous->first;
-                                --Previous;
+                                if (Previous!=TimeOffsets.begin())
+                                    --Previous;
                                 SeekRequest_Divider=2;
                             }
                             Open_Buffer_Unsynch();
@@ -646,7 +664,7 @@ void File_Lxf::Header_Parse()
     int64u BlockSize=0, TimeStamp=0, Duration=0;
     int32u HeaderSize, Type;
     int32u Size; //Video and Audio
-    int8u VideoFormat=0, GOP_M=0, PictureType=0; //Video
+    int8u VideoFormat, GOP_M, PictureType; //Video
     int8u Channels_Count=0; //Audio
     Skip_C8(                                                    "Signature");
     Get_L4 (Version,                                            "Version"); //0=start and duration are in field, 1=in 27 MHz values
@@ -659,7 +677,7 @@ void File_Lxf::Header_Parse()
     if (Version>1)
     {
         //Filling
-        Header_Fill_Code(0, "Unknown");
+        Header_Fill_Code((int64u)-1, "Unknown");
         Header_Fill_Size(HeaderSize);
         Synched=false;
         return;
@@ -726,7 +744,7 @@ void File_Lxf::Header_Parse()
                     BS_Begin_LE();
                     Get_T1 ( 6, SampleSize,                     "Sample size");
                     Skip_T1( 6,                                 "Sample precision");
-                    Skip_T1(20,                                 "Reserved");
+                    Skip_T4(20,                                 "Reserved");
                     BS_End_LE();
                     Element_Begin1("Tracks mask");
                         BS_Begin_LE();
@@ -782,7 +800,7 @@ void File_Lxf::Header_Parse()
         Skip_XX(HeaderSize-Element_Offset,                      "Unknown");
 
     //Filling
-    Header_Fill_Code(Type, Ztring::ToZtring(Type));
+    Header_Fill_Code(Type>2?(int64u)-1:Type, Ztring::ToZtring(Type)); //Other codes are for the streams of a packet
     Header_Fill_Size(HeaderSize+BlockSize);
 
     FILLING_BEGIN();
@@ -862,6 +880,7 @@ void File_Lxf::Data_Parse()
         case 0  : Video(); break;
         case 1  : Audio(); break;
         case 2  : Header(); break;
+        case (int64u)-1 : Skip_XX(Element_Size,                 "Unknown"); break;
         default :
                     if (Element_Code&0x000100)
                         Video_Stream(Element_Code&0xFF);
@@ -1424,7 +1443,12 @@ void File_Lxf::Audio_Stream(size_t Pos)
             Audios[Pos].Parsers.push_back(new File_Ac3());
         #endif //MEDIAINFO_AC3_YES
         #ifdef MEDIAINFO_DTS_YES
-            Audios[Pos].Parsers.push_back(new File_Dts());
+        {
+            File_Dts* Parser=new File_Dts;
+            Parser->Frame_Count_Valid=2; //Else the PCM parser accepts the stream first when a packet has few frames
+
+            Audios[Pos].Parsers.push_back(Parser);
+        }
         #endif //MEDIAINFO_DTS_YES
         #ifdef MEDIAINFO_MPEGA_YES
             Audios[Pos].Parsers.push_back(new File_Mpega());
@@ -1539,7 +1563,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
             Element_Code=0x200+Pos;
             Frame_Count_NotParsedIncluded=float64_int64s(((float64)(Audios_Header.TimeStamp_End-Audios_Header.Duration))/TimeStamp_Rate*FrameRate);
             Demux_Level=4; //Intermediate
-            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Audio_Sizes[Pos], ContentType_MainStream);
+            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size, ContentType_MainStream);
         }
     #endif //MEDIAINFO_DEMUX
 
@@ -1549,7 +1573,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
     {
         if (Audios[Pos].Parsers[Pos2]->FrameInfo.DTS==(int64u)-1 || !((FrameInfo.DUR/2>FrameInfo.DTS || Audios[Pos].Parsers[Pos2]->FrameInfo.DTS>=FrameInfo.DTS-FrameInfo.DUR/2) && Audios[Pos].Parsers[Pos2]->FrameInfo.DTS<FrameInfo.DTS+FrameInfo.DUR/2))
             Audios[Pos].Parsers[Pos2]->FrameInfo=FrameInfo;
-        Open_Buffer_Continue(Audios[Pos].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Audio_Sizes[Pos]);
+        Open_Buffer_Continue(Audios[Pos].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size);
 
         if (Audios[Pos].Parsers.size()>1)
         {
@@ -1584,7 +1608,7 @@ void File_Lxf::Audio_Stream(size_t Pos)
                 DemuxParser=Audios[Pos].Parsers[0];
         #endif //MEDIAINFO_DEMUX
     }
-    Element_Offset+=Audio_Sizes[Pos];
+    Element_Offset=Element_Size;
 }
 
 //---------------------------------------------------------------------------
@@ -1618,7 +1642,7 @@ void File_Lxf::Video_Stream(size_t Pos)
             Element_Code=0x100+Pos;
             Frame_Count_NotParsedIncluded=float64_int64s(((float64)(Videos_Header.TimeStamp_End-Videos_Header.Duration))/TimeStamp_Rate*FrameRate);
             Demux_Level=2; //Container
-            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Video_Sizes[Pos], ContentType_MainStream);
+            Demux(Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size, ContentType_MainStream);
         }
     #endif //MEDIAINFO_DEMUX
 
@@ -1636,9 +1660,9 @@ void File_Lxf::Video_Stream(size_t Pos)
 //---------------------------------------------------------------------------
 void File_Lxf::Video_Stream_1()
 {
-    if (Video_Sizes[1]<2)
+    if (Video_Sizes[1]<2 || Element_Size<Video_Sizes[1]) //Too small or truncated
     {
-        Skip_XX(Video_Sizes[1],                         "Unknown");
+        Skip_XX(Element_Size,                           "Unknown");
         return;
     }
 
@@ -1676,11 +1700,12 @@ void File_Lxf::Video_Stream_1()
 
     for (int8u Pos=0; Pos<Lines_Used; Pos++)
     {
-        #if defined(MEDIAINFO_CDP_YES)
+        #if defined(MEDIAINFO_ANCILLARY_YES) && defined(MEDIAINFO_CDP_YES)
             Element_Begin1("VANC line");
             if (Videos[1].Parsers.empty())
             {
-                Ancillary=new File_Ancillary;
+                if (!Ancillary) //Else it is already created by the video parser
+                    Ancillary=new File_Ancillary;
                 Ancillary->InDecodingOrder=true;
                 Ancillary->WithChecksum=true;
                 Ancillary->MustSynchronize=true;
@@ -1840,7 +1865,7 @@ void File_Lxf::Video_Stream_2()
     for (size_t Pos2=0; Pos2<Videos[2].Parsers.size(); Pos2++)
     {
         Videos[2].Parsers[Pos2]->FrameInfo=FrameInfo;
-        Open_Buffer_Continue(Videos[2].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Video_Sizes[2]);
+        Open_Buffer_Continue(Videos[2].Parsers[Pos2], Buffer+Buffer_Offset+(size_t)Element_Offset, (size_t)Element_Size);
         Element_Show();
 
         if (Videos[2].Parsers.size()>1)
@@ -1871,7 +1896,7 @@ void File_Lxf::Video_Stream_2()
             Videos[2].IsFilled=true;
         }
     }
-    Element_Offset+=Video_Sizes[2];
+    Element_Offset=Element_Size;
 }
 
 } //NameSpace

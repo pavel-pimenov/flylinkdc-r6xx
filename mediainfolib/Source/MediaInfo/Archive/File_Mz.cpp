@@ -22,6 +22,7 @@
 
 //---------------------------------------------------------------------------
 #include "MediaInfo/Archive/File_Mz.h"
+#include "MediaInfo/MediaInfo_Config_MediaInfo.h"
 #include <zlib.h>
 using namespace ZenLib;
 //---------------------------------------------------------------------------
@@ -187,6 +188,15 @@ bool File_Mz::FileHeader_Begin()
 //---------------------------------------------------------------------------
 void File_Mz::Read_Buffer_Continue()
 {
+    if (parsing_state != State::Main && parsing_state != State::ReadonlyData) {
+        const auto& Info = to_parse[parsing_state];
+        auto Size = std::min(Info.size, Info.raw_size); // In the file, a section is not bigger than its raw data
+        if (Size <= Buffer_MaximumSize && Size > Element_Size && File_Offset + Buffer_Size < File_Size) {
+            Element_WaitForMoreData(); // Offsets in the section are read in any order
+            return;
+        }
+    }
+
     switch (parsing_state) {
     case State::Main:
         break;
@@ -197,6 +207,11 @@ void File_Mz::Read_Buffer_Continue()
         return;
     case State::ImageDebug:
         Parse_ImageDebugDirectory();
+        to_parse.erase(to_parse.find(parsing_state));
+        Goto_Next();
+        return;
+    case State::ExtendedDllCharacteristics:
+        Parse_ExtendedDllCharacteristics();
         to_parse.erase(to_parse.find(parsing_state));
         Goto_Next();
         return;
@@ -330,10 +345,10 @@ void File_Mz::Read_Buffer_Continue()
                 }
                 Skip_L4(                                        "LoaderFlags");
                 Get_L4 (NumberOfRvaAndSizes,                    "NumberOfRvaAndSizes");
+                Loop_CheckValue(NumberOfRvaAndSizes, 8, "NumberOfRvaAndSizes");
                 for (int32u i = 0; i < NumberOfRvaAndSizes; ++i) {
                     Element_Begin1("Data Directory");
-                    if (i < sizeof(Mz_Directories) / sizeof(Mz_Directories[0]))
-                        Element_Info1(Mz_Directories[i]);
+                    Element_Info1C(i < sizeof(Mz_Directories) / sizeof(Mz_Directories[0]), Mz_Directories[i]);
                     int32u VirtualAddress, Size;
                     Get_L4(VirtualAddress,                      "VirtualAddress");
                     Get_L4(Size,                                "Size");
@@ -341,6 +356,7 @@ void File_Mz::Read_Buffer_Continue()
                     if (i == 6) { // IMAGE_DEBUG_DIRECTORY
                         PESectionInfo info{};
                         info.size = Size;
+                        info.raw_size = Size;
                         info.virtual_address = VirtualAddress;
                         to_parse.insert({ State::ImageDebug, info });
                     }
@@ -351,14 +367,15 @@ void File_Mz::Read_Buffer_Continue()
             Element_End0();
         }
         if (SizeOfOptionalHeader > 24) {
-            for (int8u i = 0; i < NumberOfSections; ++i) {
+            Loop_CheckValue(NumberOfSections, 40, "NumberOfSections");
+            for (int16u i = 0; i < NumberOfSections; ++i) {
                 Element_Begin1("Section Header");
                 int64u Name;
-                int32u VirtualSize, VirtualAddress, PointerToRawData;
+                int32u VirtualSize, VirtualAddress, SizeOfRawData, PointerToRawData;
                 Get_C8 (Name,                                   "Name"); Element_Info1(Ztring::ToZtring_From_CC4(Name >> 32) + Ztring::ToZtring_From_CC4(Name & 0xFFFFFFFF));
                 Get_L4 (VirtualSize,                            "VirtualSize");
                 Get_L4 (VirtualAddress,                         "VirtualAddress");
-                Skip_L4(                                        "SizeOfRawData");
+                Get_L4 (SizeOfRawData,                          "SizeOfRawData");
                 Get_L4 (PointerToRawData,                       "PointerToRawData");
                 Skip_L4(                                        "PointerToRelocations");
                 Skip_L4(                                        "PointerToLinenumbers");
@@ -369,6 +386,7 @@ void File_Mz::Read_Buffer_Continue()
                 if (Name == 0x2E72646174610000) { // .rdata
                     PESectionInfo info{};
                     info.size = VirtualSize;
+                    info.raw_size = SizeOfRawData;
                     info.virtual_address = VirtualAddress;
                     info.offset = PointerToRawData;
                     to_parse.insert({ State::ReadonlyData, info });
@@ -376,6 +394,7 @@ void File_Mz::Read_Buffer_Continue()
                 if (Name == 0x2E72737263000000) { // .rsrc
                     PESectionInfo info{};
                     info.size = VirtualSize;
+                    info.raw_size = SizeOfRawData;
                     info.virtual_address = VirtualAddress;
                     info.offset = PointerToRawData;
                     to_parse.insert({ State::Resources, info });
@@ -383,6 +402,7 @@ void File_Mz::Read_Buffer_Continue()
                 if (Name == 0x2E73626174000000) { // .sbat
                     PESectionInfo info{};
                     info.size = VirtualSize;
+                    info.raw_size = SizeOfRawData;
                     info.virtual_address = VirtualAddress;
                     info.offset = PointerToRawData;
                     to_parse.insert({ State::SBAT, info });
@@ -390,6 +410,7 @@ void File_Mz::Read_Buffer_Continue()
                 if (Name == 0x2E6465702D763000) { // .dep-v0
                     PESectionInfo info{};
                     info.size = VirtualSize;
+                    info.raw_size = SizeOfRawData;
                     info.virtual_address = VirtualAddress;
                     info.offset = PointerToRawData;
                     to_parse.insert({ State::CargoAuditable, info });
@@ -447,7 +468,7 @@ void File_Mz::Goto_Next() {
     }
     else {
         //No more need data
-        Finish("MZ");
+        ForceFinish("MZ"); // Also with the full parsing, else the parsing restarts on the next data
     }
 }
 
@@ -469,6 +490,8 @@ void File_Mz::Parse_ReadonlyData() {
 void File_Mz::Parse_ImageDebugDirectory() {
     auto img_debug_dir_size = to_parse[State::ImageDebug].size;
     auto Element_Offset_End = Element_Offset + img_debug_dir_size;
+    if (Element_Offset_End > Element_Size)
+        Element_Offset_End = Element_Size; // Reads beyond the data do not move the offset
 
     int32u ExtendedDllCharacteristics_Offset{};
     while (Element_Offset + 28 <= Element_Offset_End) {
@@ -486,13 +509,35 @@ void File_Mz::Parse_ImageDebugDirectory() {
         if (Type == 20) // IMAGE_DEBUG_TYPE_EX_DLLCHARACTERISTICS
             ExtendedDllCharacteristics_Offset = PointerToRawData;
     }
+    if (!ExtendedDllCharacteristics_Offset)
+        return;
 
-    int16u Ex_DLLCharacteristics_bits{};
-    if (ExtendedDllCharacteristics_Offset) {
-        Element_Offset = ExtendedDllCharacteristics_Offset - Buffer_Offset - File_Offset;
-        if (Element_Offset > Element_Size) Element_Offset = Element_Size;
-        Get_L2(Ex_DLLCharacteristics_bits,                      "ExtendedDllCharacteristics");
+    const auto Buffer_Begin = File_Offset + Buffer_Offset;
+    if (ExtendedDllCharacteristics_Offset >= Buffer_Begin && (int64u)ExtendedDllCharacteristics_Offset + 2 <= Buffer_Begin + Element_Size) {
+        Element_Offset = ExtendedDllCharacteristics_Offset - Buffer_Begin;
+        Parse_ExtendedDllCharacteristics();
+        return;
     }
+    if ((int64u)ExtendedDllCharacteristics_Offset + 2 > File_Size)
+        return; // A jump there would end the parsing
+    const auto CanGoBack = Config->File_IsSeekable_Get(); // Not with stdin
+    if (!CanGoBack && ExtendedDllCharacteristics_Offset < Buffer_Begin)
+        return;
+    if (!CanGoBack || File_Size == (int64u)-1) // Without the size, the offset may be beyond the end
+        for (const auto& Item : to_parse)
+            if (Item.first != State::ImageDebug && Item.second.offset && Item.second.offset < ExtendedDllCharacteristics_Offset)
+                return; // A section still to parse would be lost
+    PESectionInfo info{};
+    info.size = 2;
+    info.raw_size = 2;
+    info.offset = ExtendedDllCharacteristics_Offset;
+    to_parse.insert({ State::ExtendedDllCharacteristics, info });
+}
+
+//---------------------------------------------------------------------------
+void File_Mz::Parse_ExtendedDllCharacteristics() {
+    int16u Ex_DLLCharacteristics_bits;
+    Get_L2(Ex_DLLCharacteristics_bits,                          "ExtendedDllCharacteristics");
 
     FILLING_BEGIN();
     if (Ex_DLLCharacteristics_bits) {
@@ -513,7 +558,7 @@ void File_Mz::Parse_ImageDebugDirectory() {
 }
 
 //---------------------------------------------------------------------------
-void File_Mz::Parse_Resources() {
+void File_Mz::Parse_Resources(size_t Depth) {
     int16u num_name, num_ID;
     vector<int32u> OffsetToDirectories;
     vector<int32u> OffsetsToData;
@@ -575,13 +620,15 @@ void File_Mz::Parse_Resources() {
         Element_End0();
         
     }
-    for (const int& directory_offset : OffsetToDirectories) {
+    for (const auto directory_offset : OffsetToDirectories) {
+        if (Depth >= 8 || !Resource_Directories_Parsed.insert(directory_offset).second)
+            continue; // Too deep or already parsed (loop)
         Element_Offset = directory_offset;
         if (Element_Offset > Element_Size) Element_Offset = Element_Size;
-        Parse_Resources();
+        Parse_Resources(Depth + 1);
     }
     auto rsrc = to_parse[State::Resources];
-    for (const int& data_offset : OffsetsToData) {
+    for (const auto data_offset : OffsetsToData) {
         Element_Offset = data_offset;
         if (Element_Offset > Element_Size) Element_Offset = Element_Size;
         auto resource_name_ = Named_Resource.find((int32u)Element_Offset);
@@ -653,7 +700,7 @@ bool File_Mz::Parse_StringFileInfo(int8u level) {
             auto Buffer_Current = Buffer_Begin;
             auto Remaining = (size_t)(Element_Size - Element_Offset);
             auto Buffer_End = Buffer_Begin + (128 > Remaining ? Remaining : 128);
-            while (Buffer_Current < Buffer_End && (Buffer_Current[0] || Buffer_Current[1]))
+            while (Buffer_End - Buffer_Current >= 2 && (Buffer_Current[0] || Buffer_Current[1]))
                 Buffer_Current += 2;
             return Buffer_Current - Buffer_Begin;
         };
@@ -661,6 +708,8 @@ bool File_Mz::Parse_StringFileInfo(int8u level) {
     Ztring szKey, Value;
     Get_L2 (wLength,                                            "wLength");
     auto Offset_End = Element_Offset + wLength - 2;
+    if (Offset_End > Element_Size)
+        Offset_End = Element_Size; // Reads beyond the data do not move the offset
     Get_L2 (wValueLength,                                       "wValueLength");
     Skip_L2(                                                    "wType");
     Get_UTF16L(SizeUpTo0_16(), szKey,                           "szKey");
@@ -743,7 +792,7 @@ void File_Mz::Parse_CargoAuditable() {
                 break;
 
             //Check if we need to stop
-            if (strm.avail_out || inflate_Result)
+            if (strm.avail_out || inflate_Result || strm.total_out >= 0x4000000) //Arbitrary limit of 64 MiB
                 break;
 
             //Need to increase buffer
@@ -762,6 +811,7 @@ void File_Mz::Parse_CargoAuditable() {
         // Only show raw JSON string in MediaTrace for now as we do not have JSON parsing
         Ztring JSON;
         JSON.From_UTF8(Buffer, Buffer_Size);
+        delete[] Buffer;
         Param("Cargo Auditable JSON Data", JSON);
     }
 #endif

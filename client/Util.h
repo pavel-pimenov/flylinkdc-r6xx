@@ -281,8 +281,13 @@ class Util : public BaseUtil
 		template<typename string_t>
 		static bool isSameFileExt(const string_t& fileName, const string_t& ext)
 		{
-			return fileName.length() > ext.length() &&
-			       !strnicmp(fileName.c_str() + fileName.length() - ext.length(), ext.c_str(), ext.length());
+			if (fileName.length() <= ext.length())
+				return false;
+			const auto l_file_ext = fileName.c_str() + fileName.length() - ext.length();
+			if constexpr (sizeof(typename string_t::value_type) == 1)
+				return _strnicmp(l_file_ext, ext.c_str(), ext.length()) == 0;
+			else
+				return _wcsnicmp(l_file_ext, ext.c_str(), ext.length()) == 0;
 		}
 		template<typename string_t>
 		static bool isSameFileExt(const string_t& fileName, const string_t& ext, const bool lower)
@@ -502,7 +507,7 @@ class Util : public BaseUtil
 		template<typename string_t>
 		static void replace(const string_t& search, const string_t& replacement, string_t& str)
 		{
-			string_t::size_type i = 0;
+			typename string_t::size_type i = 0;
 			while ((i = str.find(search, i)) != string_t::npos)
 			{
 				str.replace(i, search.size(), replacement);

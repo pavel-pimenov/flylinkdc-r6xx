@@ -28,7 +28,7 @@
 #if defined(MEDIAINFO_REFERENCES_YES)
 #include "ZenLib/File.h"
 #endif //defined(MEDIAINFO_REFERENCES_YES)
-#include "tinyxml2.h"
+#include "ThirdParty/tfsxml/tfsxml_tinyxml2.h"
 using namespace ZenLib;
 using namespace tinyxml2;
 //---------------------------------------------------------------------------
@@ -40,6 +40,7 @@ namespace MediaInfoLib
 // Info
 //***************************************************************************
 
+#if MEDIAINFO_TRACE
 static const char* AAf_tagSTGTY (int8u tagSTGTY)
 {
     switch (tagSTGTY)
@@ -63,6 +64,7 @@ static const char* AAf_tagDECOLOR (int8u tagDECOLOR)
         default: return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //***************************************************************************
 // Constructor/Destructor
@@ -141,6 +143,9 @@ bool File_Aaf::FileHeader_Begin()
 
     Step=Step_None;
     ReferenceFiles_Accept(this, Config);
+    #if defined(MEDIAINFO_REFERENCES_YES)
+        ReferenceFiles->NamesAreUris=true; //Network locators
+    #endif //MEDIAINFO_REFERENCES_YES
 
     //All should be OK...
     return true;
@@ -201,10 +206,10 @@ void File_Aaf::Read_Buffer_Continue()
         sectsFat_Pos=0;
         if (sectsFat.empty())
         {
-            Finish();
+            ForceFinish();
         }
         else
-            GoTo((1+sectsFat[0])*(1<<SectorShift));
+            GoTo((((int64u)1)+sectsFat[0])<<SectorShift);
     FILLING_END();
 }
 
@@ -227,7 +232,7 @@ void File_Aaf::Header_Parse()
                                   Header_Fill_Size(((int64u)1) << SectorShift);
                                   break;
         case Step_Stream        : Header_Fill_Code(0, "Stream");
-                                  Header_Fill_Size(((int64u)1) << (Streams[0]->Size<MiniSectorCutoff ? MiniSectorShift : SectorShift));
+                                  Header_Fill_Size(((int64u)1) << (Streams_Pos<Streams.size() && Streams[Streams_Pos]->Size<MiniSectorCutoff ? MiniSectorShift : SectorShift));
                                   break;
         default                 : ;
     }
@@ -249,19 +254,26 @@ void File_Aaf::Data_Parse()
     size_t Pointers_Pos=(size_t)((File_Offset+Buffer_Offset)>>SectorShift)-1;
     if (Pointers_Pos<Pointers.size())
     {
-        if (Pointers[Pointers_Pos]<0xFFFFFFF0)
-            GoTo((1+Pointers[Pointers_Pos])*(1<<SectorShift));
+        bool IsChainEnd=Pointers[Pointers_Pos]>=0xFFFFFFF0;
+        if (!IsChainEnd && ++Chain_Count>Pointers.size())
+        {
+            Trusted_IsNot("FAT chain not valid"); //Loop in the chain
+            IsChainEnd=true;
+        }
+        if (!IsChainEnd)
+            GoTo((((int64u)1)+Pointers[Pointers_Pos])<<SectorShift);
         else if (Step==Step_MiniFat)
         {
             Step=Step_Directory;
             Directory_Pos=0;
-            GoTo((1+sectDirStart)*(1<<SectorShift));
+            Chain_Count=0;
+            GoTo((((int64u)1)+sectDirStart)<<SectorShift);
         }
         else if (Step==Step_Directory)
         {
             Step=Step_Stream;
             if (Streams.empty() || Streams[0]->StreamOffsets.empty())
-                Finish();
+                ForceFinish();
             else
             {
                 Streams_Pos=0;
@@ -270,10 +282,10 @@ void File_Aaf::Data_Parse()
             }
         }
         else
-            Finish();
+            ForceFinish();
     }
     else
-        Finish();
+        ForceFinish();
 }
 
 //---------------------------------------------------------------------------
@@ -292,11 +304,12 @@ void File_Aaf::Fat()
     //Next FAT sector or next step
     sectsFat_Pos++;
     if (sectsFat_Pos<sectsFat.size())
-        GoTo((1+sectsFat[sectsFat_Pos])*(1<<SectorShift));
+        GoTo((((int64u)1)+sectsFat[sectsFat_Pos])<<SectorShift);
     else
     {
         Step=Step_MiniFat;
-        GoTo((1+sectMiniFatStart)*(1<<SectorShift));
+        Chain_Count=0;
+        GoTo((((int64u)1)+sectMiniFatStart)<<SectorShift);
     }
 }
 
@@ -363,6 +376,11 @@ void File_Aaf::Directory_Entry()
         int32u Pointers_Pos=SectStart;
         while (Pointers_Pos<Pointers.size() && Pointers_Pos<0xFFFFFFF0)
         {
+            if (sectsMiniStream.size()>=Pointers.size())
+            {
+                Trusted_IsNot("MiniFAT root chain not valid"); //Loop in the chain
+                break;
+            }
             Param_Info1(Ztring::ToZtring(Pointers_Pos<<SectorShift));
             sectsMiniStream.push_back(Pointers_Pos);
             Pointers_Pos=Pointers[Pointers_Pos];
@@ -390,11 +408,11 @@ void File_Aaf::Directory_Entry()
                 if (SectPos >= sectsMiniStream.size())
                     break;
                 int32u MiniSectPos=Pointers_Pos&((((size_t)1)<<(SectorShift-MiniSectorShift))-1);
-                StreamOffset=((1+sectsMiniStream[SectPos])<<SectorShift)+(MiniSectPos<<MiniSectorShift);
+                StreamOffset=((((int64u)1)+sectsMiniStream[SectPos])<<SectorShift)+(((int64u)MiniSectPos)<<MiniSectorShift);
             }
             else //FAT
             {
-                StreamOffset=(1+Pointers_Pos)<<SectorShift;
+                StreamOffset=(((int64u)1)+Pointers_Pos)<<SectorShift;
             }
             Stream->StreamOffsets.push_back(StreamOffset);
             Param_Info1(StreamOffset);
@@ -443,11 +461,13 @@ void File_Aaf::StreamElement()
         StreamElement_Parse();
         Streams_Pos++;
         Streams_Pos2=0;
+        while (Streams_Pos<Streams.size() && Streams[Streams_Pos]->StreamOffsets.empty()) //No content
+            Streams_Pos++;
     }
     if (Streams_Pos<Streams.size())
         GoTo(Streams[Streams_Pos]->StreamOffsets[Streams_Pos2]);
     else
-        Finish();
+        ForceFinish();
 }
 
 //---------------------------------------------------------------------------
@@ -457,6 +477,7 @@ void File_Aaf::StreamElement_Parse()
     const int8u* Save_Buffer=Buffer;
     int64u Save_File_Offset=File_Offset;
     size_t Save_Buffer_Offset=Buffer_Offset;
+    size_t Save_Buffer_Size=Buffer_Size;
     int64u Save_Element_Size=Element_Size;
 
     if (Streams[Streams_Pos]->Buffer)
@@ -466,6 +487,7 @@ void File_Aaf::StreamElement_Parse()
         File_Offset=Streams[Streams_Pos]->StreamOffsets[0];
         Buffer_Offset=0;
         Buffer=Streams[Streams_Pos]->Buffer;
+        Buffer_Size=(size_t)Element_Size; //The bytes after the end of the copy are not readable
     }
 
     //Parsing
@@ -523,7 +545,9 @@ void File_Aaf::StreamElement_Parse()
         Element_Size=Save_Element_Size;
         File_Offset=Save_File_Offset;
         Buffer_Offset=Save_Buffer_Offset;
-        delete[] Buffer; Buffer=Save_Buffer;
+        Buffer_Size=Save_Buffer_Size;
+        Buffer=Save_Buffer;
+        delete[] Streams[Streams_Pos]->Buffer; Streams[Streams_Pos]->Buffer=NULL;
         Element_Offset=Element_Size;
     }
 }

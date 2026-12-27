@@ -25,13 +25,16 @@
 #include <cstdlib> // std::atexit
 
 #ifdef BOOST_FILESYSTEM_WINDOWS_API
-#include "windows_file_codecvt.hpp"
 #include "windows_tools.hpp"
-#include <windows.h>
-#elif defined(macintosh) || defined(__APPLE__) || defined(__APPLE_CC__) || \
-    defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__NETBSD__) || defined(__NetBSD__) || \
-    defined(sun) || defined(__sun) || \
-    defined(__HAIKU__)
+#endif
+
+#if !defined(BOOST_FILESYSTEM_USE_UTF8_CODECVT_FACET) && \
+    (\
+        defined(macintosh) || defined(__APPLE__) || defined(__APPLE_CC__) || \
+        defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__NETBSD__) || defined(__NetBSD__) || \
+        defined(sun) || defined(__sun) || \
+        defined(__HAIKU__) \
+    )
 // "All BSD system functions expect their string parameters to be in UTF-8 encoding
 // and nothing else." See
 // http://developer.apple.com/mac/library/documentation/MacOSX/Conceptual/BPInternational/Articles/FileEncodings.html
@@ -59,8 +62,13 @@
 //
 // On Solaris 11.4, std::locale("") fails even if LANG is set correctly in the environment.
 // Recent versions of Solaris seem to have transitioned to UTF-8 for filename encoding.
+#define BOOST_FILESYSTEM_USE_UTF8_CODECVT_FACET
+#endif
+
+#if defined(BOOST_FILESYSTEM_USE_UTF8_CODECVT_FACET)
 #include <boost/filesystem/detail/utf8_codecvt_facet.hpp>
-#define BOOST_FILESYSTEM_DETAIL_USE_UTF8_CODECVT_FACET
+#elif defined(BOOST_FILESYSTEM_WINDOWS_API)
+#include "windows_file_codecvt.hpp"
 #endif
 
 #ifdef BOOST_FILESYSTEM_DEBUG
@@ -596,8 +604,8 @@ BOOST_FILESYSTEM_DECL void path_algorithms::append_v4(path& p, const value_type*
 
 BOOST_FILESYSTEM_DECL int path_algorithms::lex_compare_v3
 (
-    path_detail::path_iterator first1, path_detail::path_iterator const& last1,
-    path_detail::path_iterator first2, path_detail::path_iterator const& last2
+    path_impl::path_iterator first1, path_impl::path_iterator const& last1,
+    path_impl::path_iterator first2, path_impl::path_iterator const& last2
 )
 {
     for (; first1 != last1 && first2 != last2;)
@@ -617,8 +625,8 @@ BOOST_FILESYSTEM_DECL int path_algorithms::lex_compare_v3
 
 BOOST_FILESYSTEM_DECL int path_algorithms::lex_compare_v4
 (
-    path_detail::path_iterator first1, path_detail::path_iterator const& last1,
-    path_detail::path_iterator first2, path_detail::path_iterator const& last2
+    path_impl::path_iterator first1, path_impl::path_iterator const& last1,
+    path_impl::path_iterator first2, path_impl::path_iterator const& last2
 )
 {
     for (; first1 != last1 && first2 != last2;)
@@ -1021,6 +1029,58 @@ inline size_type find_filename_size(string_type const& str, size_type root_name_
 // Returns: starting position of root directory or size if not found
 size_type find_root_directory_start(const value_type* path, size_type size, size_type& root_name_size)
 {
+#ifdef BOOST_FILESYSTEM_WINDOWS_API
+    struct local
+    {
+        // Parses "\??\" or "\Global??\" prefix
+        static bool parse_nt_path_prefix(const value_type* path, size_type size, size_type& pos)
+        {
+            size_type i = 1u;
+            if (size >= 10u &&
+                (path[i] == L'G' || path[i] == L'g') &&
+                (path[i + 1u] == L'l' || path[i + 1u] == L'L') &&
+                (path[i + 2u] == L'o' || path[i + 2u] == L'O') &&
+                (path[i + 3u] == L'b' || path[i + 3u] == L'B') &&
+                (path[i + 4u] == L'a' || path[i + 4u] == L'A') &&
+                (path[i + 5u] == L'l' || path[i + 5u] == L'L'))
+            {
+                i += 6u;
+            }
+
+            if (size >= 4u && path[i] == questionmark && path[i + 1u] == questionmark && fs::detail::is_directory_separator(path[i + 2u]))
+            {
+                pos = i + 3u;
+                return true;
+            }
+
+            return false;
+        }
+
+        // Parses the "UNC" NT device name, followed by hostname and share, in the prefixed paths
+        // (e.g. "\\?\UNC\hostname\share"). If parsed, sets pos to the beginning of share.
+        static bool parse_unc_device_prefix(const value_type* path, size_type size, size_type& pos)
+        {
+            size_type i = pos;
+            if ((size - i) >= 4u &&
+                (path[i] == L'U' || path[i] == L'u') &&
+                (path[i + 1u] == L'N' || path[i + 1u] == L'n') &&
+                (path[i + 2u] == L'C' || path[i + 2u] == L'c') &&
+                fs::detail::is_directory_separator(path[i + 3u]))
+            {
+                i += 4u;
+                i += find_separator(path + i, size - i); // skip hostname
+                if (i < size)
+                {
+                    pos = i + 1u; // skip the separator
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    };
+#endif
+
     root_name_size = 0;
     if (size == 0)
         return 0;
@@ -1046,6 +1106,10 @@ size_type find_root_directory_start(const value_type* path, size_type size, size
             {
                 parsing_root_name = true;
                 pos += 4;
+
+                // For prefixed UNC paths, include UNC device name, hostname and share into the root-name. See below for rationale.
+                if (local::parse_unc_device_prefix(path, size, pos))
+                    goto find_next_separator; // will skip share
             }
 #endif
             else if (fs::detail::is_directory_separator(path[2]))
@@ -1055,19 +1119,29 @@ size_type find_root_directory_start(const value_type* path, size_type size, size
             }
             else
             {
-                // case "//net {/}"
+                // UNC path case, e.g. "//hostname/share". We include the share in the root-name for two reasons:
+                // 1. The "//hostname" alone is not enough to open a file (e.g. to list directory contents or shares on a host).
+                // 2. Operating systems (specifically, Windows) do not support relative paths between different shares of a host.
+                //    This means we should prevent path::lexically_relative() from forming relative paths across shares.
+                //
+                // So, for all intents and purposes, both the hostname and the share identify root of a filesystem.
                 parsing_root_name = true;
                 pos += 2;
-                goto find_next_separator;
+                pos += find_separator(path + pos, size - pos); // skip hostname
+                pos += pos < size; // skip the separator
+                goto find_next_separator; // will skip share
             }
         }
 #ifdef BOOST_FILESYSTEM_WINDOWS_API
         // https://stackoverflow.com/questions/23041983/path-prefixes-and
-        // case "\??\" (NT path prefix)
-        else if (size >= 4 && path[1] == questionmark && path[2] == questionmark && fs::detail::is_directory_separator(path[3]))
+        // case "\??\" or "\Global??\" (NT object manager path prefix)
+        else if (local::parse_nt_path_prefix(path, size, pos))
         {
             parsing_root_name = true;
-            pos += 4;
+
+            // Include UNC device name, hostname and share into the root-name. See the comment above for rationale.
+            if (local::parse_unc_device_prefix(path, size, pos))
+                goto find_next_separator; // will skip share
         }
 #endif
         else
@@ -1161,7 +1235,7 @@ namespace boost {
 namespace filesystem {
 namespace detail {
 
-BOOST_FILESYSTEM_DECL void path_algorithms::increment_v3(path_detail::path_iterator& it)
+BOOST_FILESYSTEM_DECL void path_algorithms::increment_v3(path_impl::path_iterator& it)
 {
     const size_type size = it.m_path_ptr->m_pathname.size();
     BOOST_ASSERT_MSG(it.m_pos < size, "path::iterator increment past end()");
@@ -1215,7 +1289,7 @@ BOOST_FILESYSTEM_DECL void path_algorithms::increment_v3(path_detail::path_itera
     it.m_element.m_pathname.assign(p + it.m_pos, p + end_pos);
 }
 
-BOOST_FILESYSTEM_DECL void path_algorithms::increment_v4(path_detail::path_iterator& it)
+BOOST_FILESYSTEM_DECL void path_algorithms::increment_v4(path_impl::path_iterator& it)
 {
     const size_type size = it.m_path_ptr->m_pathname.size();
     BOOST_ASSERT_MSG(it.m_pos <= size, "path::iterator increment past end()");
@@ -1276,7 +1350,7 @@ BOOST_FILESYSTEM_DECL void path_algorithms::increment_v4(path_detail::path_itera
     it.m_element.m_pathname.assign(p + it.m_pos, p + end_pos);
 }
 
-BOOST_FILESYSTEM_DECL void path_algorithms::decrement_v3(path_detail::path_iterator& it)
+BOOST_FILESYSTEM_DECL void path_algorithms::decrement_v3(path_impl::path_iterator& it)
 {
     const size_type size = it.m_path_ptr->m_pathname.size();
     BOOST_ASSERT_MSG(it.m_pos > 0, "path::iterator decrement past begin()");
@@ -1285,9 +1359,9 @@ BOOST_FILESYSTEM_DECL void path_algorithms::decrement_v3(path_detail::path_itera
     size_type root_name_size = 0;
     size_type root_dir_pos = find_root_directory_start(it.m_path_ptr->m_pathname.c_str(), size, root_name_size);
 
-    if (root_dir_pos < size && it.m_pos == root_dir_pos)
+    if (it.m_pos == root_name_size || (root_dir_pos < size && it.m_pos == root_dir_pos))
     {
-        // Was pointing at root directory, decrement to root name
+        // Was pointing at root directory or just past root name (if there is no root directory), decrement to root name
     set_to_root_name:
         it.m_pos = 0u;
         const path::value_type* p = it.m_path_ptr->m_pathname.c_str();
@@ -1336,7 +1410,7 @@ BOOST_FILESYSTEM_DECL void path_algorithms::decrement_v3(path_detail::path_itera
     it.m_element.m_pathname.assign(p + it.m_pos, p + end_pos);
 }
 
-BOOST_FILESYSTEM_DECL void path_algorithms::decrement_v4(path_detail::path_iterator& it)
+BOOST_FILESYSTEM_DECL void path_algorithms::decrement_v4(path_impl::path_iterator& it)
 {
     const size_type size = it.m_path_ptr->m_pathname.size();
     BOOST_ASSERT_MSG(it.m_pos > 0, "path::iterator decrement past begin()");
@@ -1345,9 +1419,9 @@ BOOST_FILESYSTEM_DECL void path_algorithms::decrement_v4(path_detail::path_itera
     size_type root_name_size = 0;
     size_type root_dir_pos = find_root_directory_start(it.m_path_ptr->m_pathname.c_str(), size, root_name_size);
 
-    if (root_dir_pos < size && it.m_pos == root_dir_pos)
+    if (it.m_pos == root_name_size || (root_dir_pos < size && it.m_pos == root_dir_pos))
     {
-        // Was pointing at root directory, decrement to root name
+        // Was pointing at root directory or just past root name (if there is no root directory), decrement to root name
     set_to_root_name:
         it.m_pos = 0u;
         const path::value_type* p = it.m_path_ptr->m_pathname.c_str();
@@ -1455,12 +1529,12 @@ namespace {
 
 std::locale default_locale()
 {
-#if defined(BOOST_FILESYSTEM_WINDOWS_API)
-    std::locale global_loc = std::locale();
-    return std::locale(global_loc, new boost::filesystem::detail::windows_file_codecvt());
-#elif defined(BOOST_FILESYSTEM_DETAIL_USE_UTF8_CODECVT_FACET)
+#if defined(BOOST_FILESYSTEM_USE_UTF8_CODECVT_FACET)
     std::locale global_loc = std::locale();
     return std::locale(global_loc, new boost::filesystem::detail::utf8_codecvt_facet());
+#elif defined(BOOST_FILESYSTEM_WINDOWS_API)
+    std::locale global_loc = std::locale();
+    return std::locale(global_loc, new boost::filesystem::detail::windows_file_codecvt());
 #else // Other POSIX
     // ISO C calls std::locale("") "the locale-specific native environment", and this
     // locale is the default for many POSIX-based operating systems such as Linux.

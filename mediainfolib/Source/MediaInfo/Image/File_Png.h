@@ -85,6 +85,7 @@ private :
     void gAMA();
     void gdAT();
     void gmAP();
+    void haTM();
     void hIST() { Data_Common(); }
     void iCCP();
     void iTXt() { Textual(bitset8().set(IsCompressed).set(IsUTF8)); }
@@ -113,8 +114,11 @@ private :
     //Temp
     int64u Data_Size{};
     int32u Signature{};
-    std::shared_ptr<void> GainMap_metadata_ISO;
+    std::unique_ptr<File__Analyze> GainMap_Parser;
     bool IDATseen{};
+    bool sRGB_IsPresent{};
+    bool cICP_IsPresent{};
+    int8u cICP_Values[4]{};
     bool isAPNG{};
     int32u framecount{};
     float64 duration{};

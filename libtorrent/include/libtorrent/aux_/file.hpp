@@ -74,6 +74,9 @@ namespace libtorrent::aux {
 		, std::int64_t file_offset
 		, error_code& ec);
 
+	int preadv_all(
+		handle_type handle, span<span<char> const> bufs, std::int64_t file_offset, error_code& ec);
+
 	void advise_dont_need(handle_type handle, std::int64_t offset, std::int64_t len);
 	void sync_file(handle_type handle, std::int64_t offset, std::int64_t len);
 
@@ -90,6 +93,10 @@ namespace libtorrent::aux {
 		~file_handle();
 
 		std::int64_t get_size() const;
+
+#ifndef TORRENT_WINDOWS
+		void set_size(std::int64_t size);
+#endif
 
 		bool has_memory_map() const { return false; }
 

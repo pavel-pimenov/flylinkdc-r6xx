@@ -26,6 +26,8 @@
 #include "HashValue.h"
 #include "GPGPUManager.h"
 
+void logMerkleTreeError(int64_t p_fileSize, int64_t p_blockSize, size_t p_dataSize);
+
 /**
  * A class that represents a Merkle Tree hash. Storing
  * only the leaves of the tree, it is rather memory efficient,
@@ -67,7 +69,7 @@ class MerkleTree
 			if (p_DataSize != l_n * Hasher::BYTES)
 			{
 				dcassert(0); // TODO: please refactoring MerkleTree to calculate three for this data.
-				LogManager::message("MerkleTree create error with p_FileSize=" + Util::toString(p_FileSize) + ", p_BlockSize=" + Util::toString(p_BlockSize) + ", p_DataSize=" + Util::toString(p_DataSize));
+				logMerkleTreeError(p_FileSize, p_BlockSize, p_DataSize);
 				return; // http://www.fly-server.ru/2012/05/strongdc-sqlite-r9957.html
 			}
 			leaves.reserve(l_n);

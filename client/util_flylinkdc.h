@@ -26,6 +26,7 @@
 
 #ifdef _DEBUG
 
+#include <iostream>
 #include <sstream>
 
 template <class T> class CFlyTestStatistic
@@ -52,7 +53,7 @@ template <class T> class CFlyTestStatistic
 			     << "\t| alloc/dealloc array = " << m_count_alloc_array << "/" << m_count_dealloc_array
 			     << "\t| max_count * sizeof(T) kb = " << (m_max_count * sizeof(T)) / 1024 << std::endl;
 #ifdef _CONSOLE
-			std::cout << l_ss;
+			std::cout << l_ss.str();
 #else
 			std::FILE* l_F = std::fopen("CFlyTestStatistic-trace.txt", "a+t");
 			if (l_F)

@@ -23,6 +23,7 @@
 #endif //defined(MEDIAINFO_ANCILLARY_YES)
 #include "MediaInfo/MediaInfo_Internal.h"
 #include "MediaInfo/TimeCode.h"
+#include <deque>
 #include <vector>
 #include <set>
 #include <bitset>
@@ -44,6 +45,12 @@ public :
     //Constructor/Destructor
     File_Mxf();
     ~File_Mxf();
+
+    //Conformance of a File Descriptor in RegXML (e.g. EssenceDescriptor of an IMF Composition Playlist)
+    #if MEDIAINFO_CONFORMANCE
+    bool CompliantWith_RegXml (const tinyxml2::XMLElement* Descriptor, int Application, conformance_errors& Errors, conformance_errors& Warnings); //Rules of the File Descriptor of an Image Track File of IMF Application #2E or #5 (Application is 2 or 5), returns false if it is not a CDCI or RGBA Picture Essence Descriptor
+    static int Mca_Vocabulary_Check (const std::string* Content, const std::string* UseClass); //Controlled vocabulary of SMPTE ST 377-41:2023 (nullptr if absent), returns flags: 1 MCA Content not in the vocabulary, 2 MCA Use Class not in the vocabulary, 4 combination not valid
+    #endif //MEDIAINFO_CONFORMANCE
 
     //int256u
     class int256u
@@ -84,23 +91,56 @@ protected :
     void Streams_Finish_Preface_ForTimeCode (const int128u PrefaceUID);
     void Streams_Finish_ContentStorage (const int128u ContentStorageUID);
     void Streams_Finish_ContentStorage_ForTimeCode (const int128u ContentStorageUID);
+    void TimeCodeForDelay_Select (bool SetDTS);
     void Streams_Finish_ContentStorage_ForAS11 (const int128u ContentStorageUID);
     void Streams_Finish_Arri ();
     void Streams_Finish_Package (const int128u PackageUID);
     void Streams_Finish_Package_ForTimeCode (const int128u PackageUID);
     void Streams_Finish_Package_ForAS11 (const int128u PackageUID);
+    #if MEDIAINFO_CONFORMANCE
+    void Streams_Finish_ContentStorage_Conformance (const int128u ContentStorageUID);
+    void Streams_Finish_Conformance_FileFormat (); //SMPTE ST 377-1, edition depending on the version in the file
+    void Streams_Finish_Conformance_HeaderMetadata (); //SMPTE ST 377-1, KLV coding, Primer Pack and Header Metadata, version 1.3 only
+    void Streams_Finish_Conformance_IndexTables (); //SMPTE ST 377-1, Index Table Segments of an Index Stream, version 1.3 only
+    void Streams_Finish_Conformance_OperationalPattern (); //SMPTE ST 378 (OP1a), and for version 1.3 SMPTE ST 377-1 (generalized patterns) and SMPTE ST 390 (OP-Atom)
+    void Streams_Finish_Conformance_MCA (); //SMPTE ST 377-4 and SMPTE ST 377-41, MCA Label Sub-Descriptors
+    void Streams_Finish_Conformance_RiffChunks (); //SMPTE ST 2131
+    void Streams_Finish_Conformance_References ();
+    void Fill_Conformance_AtOffset (int64u Offset, conformance::id Id, conformance::args Args={}) { Fill_Conformance(Id, std::move(Args), {}, Stream_Max, 0, Offset); } //Message about the item at this offset, no offset if (int64u)-1, no frame or time
+    #endif //MEDIAINFO_CONFORMANCE
     void Streams_Finish_Track (const int128u TrackUID);
-    void Streams_Finish_Track_ForTimeCode (const int128u TrackUID, bool IsSourcePackage);
+    void Streams_Finish_Track_ForTimeCode (const int128u TrackUID, const int128u PackageUID);
     void Streams_Finish_Track_ForAS11 (const int128u TrackUID);
-    void Streams_Finish_Essence (int32u EssenceUID, int128u TrackUID);
-    void Streams_Finish_Essence_FillID (int32u EssenceUID, int128u TrackUID);
+    void Streams_Finish_Playlists (const int128u ContentStorageUID);
+    void Streams_Finish_Essence (int64u EssenceUID, int128u TrackUID);
+    void Streams_Finish_Essence_FillID (int64u EssenceUID, int128u TrackUID);
     void Streams_Finish_Descriptor (const int128u DescriptorUID, const int128u PackageUID);
     void Streams_Finish_Locator (const int128u DescriptorUID, const int128u LocatorUID);
-    void Streams_Finish_Component (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin);
-    void Streams_Finish_Component_ForTimeCode (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, bool IsSourcePackage, const Ztring& TrackName);
+    void Fill_PreChargeRollOut(stream_t StreamKind, size_t StreamPos, int64u PreCharge, int64u RollOut);
+    void Streams_Finish_Component (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const size_t* StreamCount_BeforeEssence);
+    void Streams_Finish_Component_ForTimeCode (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin, const int128u PackageUID, const Ztring& TrackName);
     void Streams_Finish_Component_ForAS11 (const int128u ComponentUID, float64 EditRate, int32u TrackID, int64s Origin);
     void Streams_Finish_Identification (const int128u IdentificationUID);
     void Streams_Finish_CommercialNames ();
+    void Streams_Finish_CompliantWith ();
+    conformance_errors CompliantWith_ArdZdf (size_t Profile_Pos, bool IsCandidateTest=false, bool StopAtFirst=false); //Profile_Pos is the position in the list of ARD/ZDF profiles, candidate test is done before parsing all partitions, without tests needing all partitions or the essence, only the first error is returned if StopAtFirst or IsCandidateTest
+    bool CompliantWith_ArdZdf_IsCandidate (bool AllProfiles=false); //Candidate for an ARD/ZDF profile with Body Partitions, or for any ARD/ZDF profile
+    size_t CompliantWith_ArdZdf_FromContent (std::string& Content); //Position of the ARD/ZDF profile matching the kind of content, (size_t)-1 if none, Content is filled with a description of the content
+    #if MEDIAINFO_CONFORMANCE
+    bool CompliantWith_St2067204_IsCandidate (); //Candidate for an ADM Audio Track File, from the kinds of sub-descriptors
+    conformance_errors CompliantWith_St2067204 (conformance_errors& Warnings); //ADM Audio Track File, to be done before filling the ADM content, Warnings are filled with the recommendations not followed
+    struct st20675_results
+    {
+        bool IsComputed=false;
+        conformance_errors TrackFile_Errors, TrackFile_Warnings; //IMF Essence Component with the overall constraints of IMF Track Files, warnings are the recommendations not followed
+        conformance_errors EssenceComponent_Errors, EssenceComponent_Warnings; //IMF Essence Component alone
+    };
+    const st20675_results& CompliantWith_St20675 (); //Computed once, for SMPTE ST 2067-204, SMPTE ST 2067-2 and SMPTE ST 2067-5
+    conformance_errors CompliantWith_St20672 (conformance_errors& Warnings); //IMF Track File, Warnings are filled with the recommendations not followed
+    bool CompliantWith_St20672_IsDeclared (); //SMPTE ST 2067-2 declared by the file (Channel Assignment label)
+    bool CompliantWith_St20672_IsCandidate (); //Candidate for an IMF Track File (Audio or Timed Text)
+    #endif //MEDIAINFO_CONFORMANCE
+    bool CompliantWith_St20672_IsTested (bool WithApplications=false); //IMF Track File or IMF Essence Component requested or candidate for an IMF Track File, also ADM Audio Track File requested or Image Track File requested or candidate if WithApplications
 
     //Buffer - Global
     void Read_Buffer_Init ();
@@ -112,6 +152,7 @@ protected :
     #endif //defined(MEDIAINFO_FILE_YES)
     void Read_Buffer_AfterParsing ();
     void Read_Buffer_Unsynched();
+    void Position_Update(int64u FutureFileOffset, bool UnsynchParsers);
     #if MEDIAINFO_SEEK
     size_t Read_Buffer_Seek (size_t Method, int64u Value, int64u ID);
     #endif //MEDIAINFO_SEEK
@@ -149,6 +190,8 @@ protected :
     void MCAEpisode();
     void MCAAudioContentKind();
     void MCAAudioElementKind();
+    void MCAContent();
+    void MCAUseClass();
     void TextDataDescription();
     void ResourceID();
     void NamespaceURI();
@@ -158,6 +201,8 @@ protected :
     void FillerData() {Filler();}
     void TerminatingFillerData();
     void XMLDocumentText_Indirect();
+    void UTF8TextData();
+    void NonRealTimeMeta(const char* Xml, size_t Xml_Size);
     void SubDescriptors();
     void LensUnitAcquisitionMetadata();
     void CameraUnitAcquisitionMetadata();
@@ -196,9 +241,13 @@ protected :
     void ApplicationPlugInObject();
     void ApplicationReferencedObject();
     void MCALabelSubDescriptor();
+    void MCALabelSubDescriptor_Items();
     void DCTimedTextDescriptor();
     void DCTimedTextResourceSubDescriptor();
     void ContainerConstraintsSubDescriptor();
+    void ACESPictureSubDescriptor();
+    void TargetFrameSubDescriptor();
+    void IABChannelSubDescriptor();
     void MPEG4VisualSubDescriptor();
     void AudioChannelLabelSubDescriptor();
     void SoundfieldGroupLabelSubDescriptor();
@@ -232,6 +281,9 @@ protected :
     void ProductionFramework();
     void TextBasedFramework();
     void GenericStreamTextBasedSet();
+    void AS_07_GSP_DMS_Object();
+    void UTF8TextBasedSet();
+    void TextBasedObjectGroup();
     void MXFGenericStreamDataElementKey_09_01();
     void GenericStreamID();
     void DM_AS_11_Core_Framework();
@@ -277,6 +329,7 @@ protected :
     void InterchangeObject();
     void PictureDescriptor();
     void PartitionMetadata();
+    void BodyPartition();
     void GenericTrack();
     void GenericPackage();
     void FileDescriptor();
@@ -576,8 +629,10 @@ protected :
     void CameraUnitAcquisitionMetadata_GammaForCDL();                      //8116
     void CameraUnitAcquisitionMetadata_ASC_CDL_V12();                      //8117
     void CameraUnitAcquisitionMetadata_ColorMatrix();                      //8118
+    void CameraUnitAcquisitionMetadata_TintCorrection();                   //811F
     void UserDefinedAcquisitionMetadata_UdamSetIdentifier();    //E000
     void UserDefinedAcquisitionMetadata_Sony_8007();
+    void UserDefinedAcquisitionMetadata_Sony_8414();
     void UserDefinedAcquisitionMetadata_Sony_E101();
     void UserDefinedAcquisitionMetadata_Sony_E102();
     void UserDefinedAcquisitionMetadata_Sony_E103();
@@ -585,8 +640,20 @@ protected :
     void UserDefinedAcquisitionMetadata_Sony_E105();
     void UserDefinedAcquisitionMetadata_Sony_E106();
     void UserDefinedAcquisitionMetadata_Sony_E107();
+    void UserDefinedAcquisitionMetadata_Sony_E108();
     void UserDefinedAcquisitionMetadata_Sony_E109();
+    void UserDefinedAcquisitionMetadata_Sony_E10A();
     void UserDefinedAcquisitionMetadata_Sony_E10B();
+    void UserDefinedAcquisitionMetadata_Sony_E10D();
+    void UserDefinedAcquisitionMetadata_Sony_E10E();
+    void UserDefinedAcquisitionMetadata_Sony_E10F();
+    void UserDefinedAcquisitionMetadata_Sony_E110();
+    void UserDefinedAcquisitionMetadata_Sony_E111();
+    void UserDefinedAcquisitionMetadata_Sony_E112();
+    void UserDefinedAcquisitionMetadata_Sony_E113();
+    void UserDefinedAcquisitionMetadata_Sony_E114();
+    void UserDefinedAcquisitionMetadata_Sony_E115();
+    void UserDefinedAcquisitionMetadata_Sony_E116();
     void UserDefinedAcquisitionMetadata_Sony_E201();
     void UserDefinedAcquisitionMetadata_Sony_E202();
     void UserDefinedAcquisitionMetadata_Sony_E203();
@@ -676,8 +743,8 @@ protected :
         bool    DropFrame;
 
         mxftimecode(int16u RoundedTimecodeBase_ = 0, int64u StartTimecode_ = (int64u)-1, bool DropFrame_ = false)
-            : RoundedTimecodeBase(RoundedTimecodeBase_)
-            , StartTimecode(StartTimecode_)
+            : StartTimecode(StartTimecode_)
+            , RoundedTimecodeBase(RoundedTimecodeBase_)
             , DropFrame(DropFrame_)
         {
         }
@@ -703,9 +770,13 @@ protected :
         int64u ByteOffset;
         int32u BodySID;
     };
-    std::vector<randomindexpack>     RandomIndexPacks;
+    std::deque<randomindexpack>      RandomIndexPacks; //Front is removed when the partition is parsed
     bool                             RandomIndexPacks_AlreadyParsed;
+    bool                             Partitions_AreFiltered; //Not all partitions are parsed, compliance with specifications is then checked on at least one Body Partition and one Index Table Segment if it may be claimed
+    bool                             CompliantWith_BodyPartition_IsSearched;
+    bool                             CompliantWith_IndexTableSegment_IsSearched;
     std::set<int64u>                 PartitionPack_AlreadyParsed;
+    std::set<int64u>                 Partitions_GoTo; //Offsets of the partitions the parsing jumped to, even if there is no partition pack there
     size_t Streams_Count;
     int128u Code;
     int128u OperationalPattern;
@@ -715,17 +786,26 @@ protected :
     bool   Buffer_End_Unlimited;
     int64u Buffer_Header_Size;
     int16u Code2;
-    int16u Length2;
+    int64u Length2;
     int64u File_Size_Total; //Used only in Finish()
+    int64u IsParsingMiddle_MinOffset; //End of the essences parsed contiguously from the start of the file, (int64u)-1 after a seek
     int64u IsParsingMiddle_MaxOffset;
+    bool   ProbeCaption_IsChecked;
+    bool   ProbeCaption_IsInContentPackage; //After the jump of the caption probe or at a partition with an unknown frame, the frame is computed at the next content package
+    bool   ProbeCaption_IsParsingPartitions; //Before the jump of the caption probe
     bool   Track_Number_IsAvailable;
     bool   IsParsingEnd;
+    bool   FirstPass_IsEnded; //The first pass ended before the end of the file, IsParsingEnd may be reset after it
     bool   IsCheckingRandomAccessTable;
     bool   IsCheckingFooterPartitionAddress;
     bool   IsSearchingFooterPartitionAddress;
     bool   FooterPartitionAddress_Jumped;
     bool   PartitionPack_Parsed;
     bool   HeaderPartition_IsOpen;
+    bool   Data_IsSkipped; //Content of the current element is not needed, it may be not read
+    int64u Data_Skipped_End; //End of the element with content not read
+    size_t Data_Skipped_Hint;
+    bool   Data_Skipped_DataMustAlwaysBeComplete;
     bool   Is1001;
     size_t IdIsAlwaysSame_Offset;
 
@@ -815,6 +895,37 @@ protected :
     };
     typedef std::map<int128u, track> tracks; //Key is InstanceUID of the track
     tracks Tracks;
+    int32u TrackID_FromTrackNumber(int32u TrackNumber, int32u BodySID);
+
+    //Essence container data, the same Track ID and Track Number may be used in the packages of several bodies
+    struct essencedata
+    {
+        int256u PackageUID;
+        int32u  BodySID;
+        int32u  IndexSID;
+
+        essencedata()
+        {
+            BodySID=0;
+            IndexSID=0;
+        }
+    };
+    typedef std::map<int128u, essencedata> essencedatas; //Key is InstanceUID of the essence container data
+    essencedatas EssenceDatas;
+    struct trackid_unique
+    {
+        int32u  TrackID; //In the file
+        int32u  TrackID_Unique; //Unique in all the packages with essence in the file
+    };
+    std::map<int128u, trackid_unique> TrackIDs_Unique; //Key is InstanceUID of the track
+    bool   EssenceDatas_HasSeveralBodies() const; //Bodies of different packages
+    bool   EssenceDatas_IsLinked(int32u BodySID, const package& Package) const;
+    bool   EssenceDatas_HasTrackNumber(int32u BodySID, int32u TrackNumber); //In a package having this body
+    int32u BodySID_Get() const; //Of the element being parsed, 0 if unknown
+    int64u Essence_Key(int32u TrackNumber, int32u BodySID); //Key in Essences of an element
+    int64u Essence_Key(const int128u& TrackUID); //Key in Essences of the essence of a track
+    void   TrackIDs_SetUnique(); //If Track IDs are reused in several packages with essence in the file
+    void   TrackIDs_Restore();
 
     //Essence
     typedef std::vector<File__Analyze*> parsers;
@@ -826,7 +937,16 @@ protected :
         parsers Parsers;
         std::map<std::string, Ztring> Infos;
         int64u Stream_Size;
+        int64u Element_Size_Constant; //Size of parsed elements if it is always the same, 0 if no element is parsed, (int64u)-1 if not constant
+        int64u Element_Size_Max; //Size of the largest parsed element
+        int64u Mga_Frames_Last; //MGA Frames parsed before the last complete element
+        bool   Mga_SeveralFramesPerElement; //A complete element has several MGA Frames
+        bool   IsMga;
+        int64u Element_Count; //Count of parsed complete elements
+        int64u Element_Key; //Low part of the key of the last parsed element
+        std::set<int64u> Element_Starts; //Distinct offsets of the value of parsed elements, limited to the first ones
         int32u TrackID;
+        int32u BodySID;
         bool   TrackID_WasLookedFor;
         bool   Stream_Finish_Done;
         bool   Track_Number_IsMappedToTrack; //if !Track_Number_IsAvailable, is true when it was euristicly mapped
@@ -847,7 +967,15 @@ protected :
             StreamPos=(size_t)-1;
             StreamPos_Initial=(size_t)-1;
             Stream_Size=(int64u)-1;
+            Element_Size_Constant=0;
+            Element_Size_Max=0;
+            Mga_Frames_Last=0;
+            Mga_SeveralFramesPerElement=false;
+            IsMga=false;
+            Element_Count=0;
+            Element_Key=0;
             TrackID=(int32u)-1;
+            BodySID=0;
             TrackID_WasLookedFor=false;
             Stream_Finish_Done=false;
             Track_Number_IsMappedToTrack=false;
@@ -871,14 +999,25 @@ protected :
                 delete Parsers[Pos];
         }
     };
-    typedef std::map<int32u, essence> essences; //Key is TrackNumber
+    typedef std::map<int64u, essence> essences; //Key is TrackNumber, with BodySID in the high part if the TrackNumber is already the one of an essence of another package in another body
     essences Essences;
+    struct streamsize_fromelements
+    {
+        size_t  StreamPos;
+        Ztring  ID;
+        int64u  StreamSize;
+        float64 BitRate;
+    };
+    std::vector<streamsize_fromelements> StreamSizes_FromElements; //Video stream sizes and bit rates from the size of frame wrapped elements, used only if the file is complete
+    size_t IndexTable_SegmentCount; //Count of parsed index table segments
+    size_t IndexTable_SegmentCount_Cbe; //Count of parsed index table segments with a non-zero Edit Unit Byte Count
     std::bitset<Stream_Max+1> StreamPos_StartAtZero; //information about the base of StreamPos (0 or 1, 1 is found in 1 file) TODO: per Essence code (last 4 bytes of the Essence header 0xTTXXTTXX)
 
     //Descriptor
     struct descriptor
     {
-        std::vector<int128u> SubDescriptors;
+        std::vector<int128u> SubDescriptors; //File Descriptors for a Multiple Descriptor
+        std::vector<int128u> SubDescriptors_Multiple; //Sub-descriptors of a Multiple Descriptor
         std::vector<int128u> Locators;
 
         Ztring  ScanType;
@@ -891,6 +1030,12 @@ protected :
         int128u EssenceContainer;
         int128u EssenceCompression;
         int32u LinkedTrackID;
+        #if MEDIAINFO_CONFORMANCE
+            int64u LinkedTrackID_Offset; //Only if from FileDescriptor
+            int32u SourceTrackID; //PHDR or HDR Vivid metadata track
+            int64u SourceTrackID_Offset;
+            const char* SourceTrackID_Name;
+        #endif //MEDIAINFO_CONFORMANCE
         int32u Width;
         int32u Width_Display;
         int32u Width_Display_Offset;
@@ -927,6 +1072,12 @@ protected :
             Type_AudioChannelLabelSubDescriptor,
             Type_SoundfieldGroupLabelSubDescriptor,
             Type_GroupOfSoundfieldGroupsLabelSubDescriptor,
+            Type_ADMSoundfieldGroupLabelSubDescriptor,
+            Type_RIFFChunkDefinitionSubDescriptor,
+            Type_RIFFChunkReferencesSubDescriptor,
+            Type_ADMAudioMetadataSubDescriptor,
+            Type_ADM_CHNASubDescriptor,
+            Type_ADMChannelMapping,
         };
         type Type;
         bool HasBFrames;
@@ -954,7 +1105,13 @@ protected :
         //AudioChannelLabelSubDescriptor specific
         int128u     SoundfieldGroupLinkID;
 
-        //DescriptiveMarker
+        //RIFFChunkDefinitionSubDescriptor specific
+        int32u      RIFFChunkID;
+
+        //ADM_CHNASubDescriptor specific
+        std::vector<int128u> ADMChannelMappings; //Entries of ADMChannelMappingsArray
+
+        //DescriptiveMarker, GenericStreamTextBasedSet, RIFFChunkDefinitionSubDescriptor
         int32u      SID;
 
         descriptor()
@@ -971,6 +1128,12 @@ protected :
             EssenceCompression.hi=(int64u)-1;
             EssenceCompression.lo=(int64u)-1;
             LinkedTrackID=(int32u)-1;
+            #if MEDIAINFO_CONFORMANCE
+                LinkedTrackID_Offset=(int64u)-1;
+                SourceTrackID=(int32u)-1;
+                SourceTrackID_Offset=(int64u)-1;
+                SourceTrackID_Name=nullptr;
+            #endif //MEDIAINFO_CONFORMANCE
             Width=(int32u)-1;
             Width_Display=(int32u)-1;
             Width_Display_Offset=(int32u)-1;
@@ -1011,7 +1174,10 @@ protected :
             SoundfieldGroupLinkID.hi=(int64u)-1;
             SoundfieldGroupLinkID.lo=(int64u)-1;
 
-            //DescriptiveMarker
+            //RIFFChunkDefinitionSubDescriptor specific
+            RIFFChunkID=0;
+
+            //DescriptiveMarker, GenericStreamTextBasedSet, RIFFChunkDefinitionSubDescriptor
             SID=0;
         }
         descriptor(const descriptor&) = delete;
@@ -1020,6 +1186,7 @@ protected :
             *this = b;
             b.Parser = nullptr;
         }
+        descriptor& operator=(const descriptor&) = default;
 
         ~descriptor()
         {
@@ -1033,6 +1200,14 @@ protected :
     typedef std::map<int128u, descriptor> descriptors; //Key is InstanceUID of Descriptor
     descriptors Descriptors;
     void Descriptor_Fill(const char* Name, const Ztring& Value);
+    void Descriptor_Type_Set(descriptor::type Type); //After the parsing of each item, the type is not set for a File Descriptor or a set of another type with the same Instance UID
+    descriptor::type Descriptor_Type_Pending; //Type set by Descriptor_Type_Set() before the Instance UID item of the set
+    bool SubDescriptor_IsDangling(const descriptors::iterator& Descriptor);
+    descriptors::iterator Descriptor_Single(bool IncludeLinkedToTrack=false);
+    descriptors::iterator Descriptor_FromTrackID(int32u TrackID);
+    #if MEDIAINFO_DEMUX || MEDIAINFO_SEEK
+    bool Descriptors_ConfigureForDemux();
+    #endif //MEDIAINFO_DEMUX || MEDIAINFO_SEEK
 
     //Locator
     struct locator
@@ -1065,25 +1240,46 @@ protected :
     struct component
     {
         int64u Duration;
+        int64u StartPosition; //In edit units of the track of the Source Clip
         int256u SourcePackageID; //Sequence from SourcePackage only
         int32u  SourceTrackID;
+        #if MEDIAINFO_CONFORMANCE
+            int64u SourceTrackID_Offset;
+        #endif //MEDIAINFO_CONFORMANCE
         std::vector<int128u> StructuralComponents; //Sequence from MaterialPackage only
         mxftimecode MxfTimeCode;
+        #if MEDIAINFO_ADVANCED
+            bool IsTruncated; //Duration is the count of elements in the file, not the declared one
+        #endif //MEDIAINFO_ADVANCED
 
         component()
         {
             Duration=(int64u)-1;
+            StartPosition=(int64u)-1;
             SourceTrackID=(int32u)-1;
+            #if MEDIAINFO_ADVANCED
+                IsTruncated=false;
+            #endif //MEDIAINFO_ADVANCED
+            #if MEDIAINFO_CONFORMANCE
+                SourceTrackID_Offset=(int64u)-1;
+            #endif //MEDIAINFO_CONFORMANCE
         }
 
         void Update (struct component &New)
         {
             if (New.Duration!=(int64u)-1)
                 Duration=New.Duration;
+            if (New.StartPosition!=(int64u)-1)
+                StartPosition=New.StartPosition;
             if (New.SourcePackageID.hi || New.SourcePackageID.lo)
                 SourcePackageID=New.SourcePackageID;
             if (New.SourceTrackID!=(int32u)-1)
+            {
                 SourceTrackID=New.SourceTrackID;
+                #if MEDIAINFO_CONFORMANCE
+                    SourceTrackID_Offset=New.SourceTrackID_Offset;
+                #endif //MEDIAINFO_CONFORMANCE
+            }
             if (!New.StructuralComponents.empty())
                 StructuralComponents=New.StructuralComponents;
             if (New.MxfTimeCode.StartTimecode!=(int64u)-1)
@@ -1097,6 +1293,18 @@ protected :
     };
     typedef std::map<int128u, component> components; //Key is InstanceUID of the component
     components Components;
+
+    //Time code track of a lower-level Source Package (e.g. a tape), at the position of the essence of the file in the timeline of the package
+    struct timecode_reference
+    {
+        size_t Pos=(size_t)-1; //Of the time code component in the sequence, (size_t)-1 if the package is not referenced by a Source Clip of another Source Package
+        int64u Position=0; //In the time code component
+        int64u Duration=(int64u)-1; //Of the essence in the time code component
+        int64u Duration_Next=0; //Of the essence in the next time code components
+        int64s Origin=0; //Of the track of the essence (precharge)
+    };
+    int64u TimeCode_ComponentDuration(const int128u& ComponentUID) const; //Time code component or filler in the sequence of a time code track, (int64u)-1 if unknown
+    timecode_reference TimeCode_Reference(const package& Package, const component& Sequence, float64 EditRate, int64s Origin) const;
 
     //Timecode comparison
     struct timecodecache
@@ -1113,9 +1321,23 @@ protected :
         };
         std::vector<value> Values;
         size_t StreamPos = (size_t)-1;
+        int64u PreCharge = 0; //Origin of the track, the first time code of the content is after it
+        int64u Position = 0; //Of the essence of the file in the time code component, see TimeCode_Reference()
     };
     typedef std::map<int128u, timecodecache> timecodecaches; //Key is InstanceUID of the timecode
     timecodecaches TimecodeCaches;
+
+    //Track ID references conformance, filled once streams are known
+    #if MEDIAINFO_CONFORMANCE
+    struct conformance_reference
+    {
+        int64u              Offset;
+        conformance::id     Id;
+        conformance::args   Args;
+        int32u              TrackID;
+    };
+    std::vector<conformance_reference> Conformance_References;
+    #endif //MEDIAINFO_CONFORMANCE
 
     //Descriptive Metadata - DescriptiveMarkers
     struct dmsegment
@@ -1297,6 +1519,10 @@ protected :
     Ztring      Name;
 
     //Parsers
+    #if MEDIAINFO_CONFORMANCE
+    static void    Aces_Header_Check(const File__Analyze& Parser, conformance_errors& Errors);
+    static void    TargetFrame_Check(const int8u* Data, size_t Size, std::string& MediaType, conformance_errors& Errors);
+    #endif //MEDIAINFO_CONFORMANCE
     void           ChooseParser__FromCodingScheme(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssenceContainer(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser__FromEssence(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
@@ -1324,6 +1550,7 @@ protected :
     void           ChooseParser_ProRes(const essences::iterator &Essence, const descriptors::iterator &Descriptor);
     void           ChooseParser_ArriRaw(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Ffv1(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
+    void           ChooseParser_Exr(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Isxd(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Phdr(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_HdrVivid(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
@@ -1332,6 +1559,7 @@ protected :
     void           ChooseParser_Mga(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Mxf(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Vc1(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
+    void           ChooseParser_Vc2(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Vbi(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_Ancillary(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
     void           ChooseParser_xAnc(const essences::iterator& Essence, const descriptors::iterator& Descriptor);
@@ -1351,17 +1579,31 @@ protected :
         inline void Locators_Test() {}
     #endif //defined(MEDIAINFO_REFERENCES_YES)
     void NextRandomIndexPack();
+    void NextRandomIndexPack_GoTo(bool IsInHeader=false);
+    void GoTo_Partition(int64u ByteOffset);
+    bool Essence_IsNotNeeded();
+    bool Essence_HeadIsEnough(); //Only the content of the current essence element already in the buffer is needed by the parser
+    int64u Element_Size_AsIfRead();
     bool BookMark_Needed();
+    bool ProbeCaption_IsPossible();
+    bool Partitions_IsAllNeeded(); //Partitions to parse are not filtered (full parsing, Index Tables needed)
+    bool Partitions_AreAllParsed(); //For tests needing all partitions
+    bool CompliantWith_IsPossible(); //Compliance with a specification may be claimed
+    bool CompliantWith_Partitions_Search(); //Parsing of one partition if a Body Partition or an Index Table Segment is needed, returns true if it is parsed
 
     //Temp
     int128u EssenceContainer_FromPartitionMetadata;
     int64u PartitionMetadata_PreviousPartition;
     int64u PartitionMetadata_FooterPartition;
+    int32u PartitionMetadata_BodySID;
     int64u RandomIndexPacks_MaxOffset;
     mxftimecode MxfTimeCodeForDelay;
+    int64u MxfTimeCodeForDelay_PreCharge; //The delay is the one of the content, after the precharge
+    bool MxfTimeCodeForDelay_IsSelected; //Selected from the packages, time code components parsed later (e.g. in the Footer Partition) do not replace it
     mxftimecode MxfTimeCodeMaterial;
     float64 DTS_Delay; //In seconds
     TimeCode            SDTI_TimeCode_StartTimecode;
+    bool                SDTI_TimeCode_StartTimecode_FrameRate_IsUnknown; //Undefined or reserved Package Rate
     size_t              SDTI_TimeCode_RepetitionCount;
     TimeCode            SDTI_TimeCode_Previous;
     int64u SDTI_SizePerFrame;
@@ -1376,9 +1618,14 @@ protected :
     bool   MayHaveCaptionsInStream;
     bool   StereoscopicPictureSubDescriptor_IsPresent;
     bool   UserDefinedAcquisitionMetadata_UdamSetIdentifier_IsSony;
-    int32u Essences_UsedForFrameCount;
+    int64u Essences_UsedForFrameCount;
+    int64u FirstPass_ContentPackage_First; //Offset of the first element of the first content package
+    int64u FirstPass_ContentPackage_End; //Offset of the end of the first element of the last content package
+    int64u FirstPass_ContentPackage_Count;
+    int64u ContentPackage_Last; //Offset of the first element of the last content package
     int32u IndexTable_NSL;
     int32u IndexTable_NPE;
+    bool   IndexTable_IsAlreadyParsed;
     struct systemscheme1
     {
         vector<TimeCode> TimeCodeArray_StartTimecodes;
@@ -1386,8 +1633,10 @@ protected :
     };
     typedef std::map<int16u, systemscheme1> systemscheme1s;
     systemscheme1s SystemScheme1s;
+    int32u SystemScheme1_FrameCount_Value{}; //Frame count of the current System Scheme 1 element, 0 if absent
     #if MEDIAINFO_ADVANCED
         int64u Footer_Position;
+        float64 Truncated_Duration;
     #endif //MEDIAINFO_ADVANCED
     #if defined(MEDIAINFO_ANCILLARY_YES)
         File_Ancillary* Ancillary;
@@ -1402,21 +1651,39 @@ protected :
     {
         int64u StreamOffset; //From file, not MXF one
         int64u PartitionPackByteCount; //Fill included
+        int64u ThisPartition;
+        int64u PreviousPartition;
         int64u FooterPartition;
         int64u HeaderByteCount;
         int64u IndexByteCount;
         int64u BodyOffset;
         int32u BodySID;
+        int32u IndexSID;
+        int32u KAGSize;
+        int128u OperationalPattern;
+        int16u MajorVersion;
+        int16u MinorVersion;
+        int8u  Kind; //Byte 14 of the key: 0x02=Header, 0x03=Body or Generic Stream, 0x04=Footer
+        int8u  Status; //Byte 15 of the key: 0x01=Open Incomplete, 0x02=Closed Incomplete, 0x03=Open Complete, 0x04=Closed Complete, 0x11=Generic Stream
 
         partition()
         {
             StreamOffset=0;
             PartitionPackByteCount=(int64u)-1;
+            ThisPartition=0;
+            PreviousPartition=0;
             FooterPartition=0;
             HeaderByteCount=0;
             IndexByteCount=0;
             BodyOffset=0;
             BodySID=0;
+            IndexSID=0;
+            KAGSize=0;
+            OperationalPattern=0;
+            MajorVersion=0;
+            MinorVersion=0;
+            Kind=0;
+            Status=0;
         }
 
         bool operator < (const partition& lhs) const
@@ -1426,10 +1693,228 @@ protected :
     };
     typedef std::vector<partition>  partitions;
     partitions                      Partitions;
+
+    //Raw values of local set properties, for checking compliance with specifications
+    typedef std::map<int64u, std::string> properties; //Key is static local tag or low part of the dynamic property UL, value is the raw content (truncated if long)
+    std::map<int128u, properties>   SetProperties; //Key is InstanceUID of the set
+    std::set<std::pair<int64u, int64u> > SetProperties_FooterDifferences; //Low part of the set key and property key, for properties having another value in the Footer Partition
+    std::set<std::pair<int64u, int64u> > SetProperties_FooterPresenceDifferences; //Low part of the set key and property key, for properties present in only one of the Header Metadata repetitions
+    std::map<int128u, properties>   SetProperties_BeforeFooter; //Copy read before the Footer Partition of the sets with a Duration or Structural Components, key is InstanceUID of the set
+    #if MEDIAINFO_CONFORMANCE
+        struct instanceuid_set
+        {
+            int64u                  Partition; //Offset of the partition of the Header Metadata
+            int64u                  StreamOffset; //Offset of the set
+            int64u                  Key; //Low part of the set key
+            int64u                  StreamOffset_Kept; //Offset of the first parsed set with this Instance UID, the one in SetKeys and SetProperties, (int64u)-1 if only dark sets
+            int64u                  Key_Kept; //Low part of its set key
+            int64u                  Key_FileDescriptor; //Low part of the set key of the first parsed File Descriptor with this Instance UID, 0 if none
+        };
+        std::map<int128u, instanceuid_set> InstanceUID_Sets; //Key is InstanceUID, value is the first set with this Instance UID in the last Header Metadata parsed containing it
+        struct instanceuid_duplicate
+        {
+            int128u                 InstanceUID;
+            int64u                  Key; //Low part of the key of the first set with this Instance UID
+            int64u                  Key_Duplicate; //Low part of the key of the set reusing it
+        };
+        std::map<int64u, instanceuid_duplicate> InstanceUID_Duplicates; //Key is the offset of a set reusing the Instance UID of another set of the same Header Metadata
+        std::map<std::pair<int128u, int64u>, properties> SetProperties_Duplicates; //Key is InstanceUID and low part of the set key, for the first parsed set of each kind with an Instance UID reused in its Header Metadata (SetProperties and SetKeys have the first parsed set)
+    #endif //MEDIAINFO_CONFORMANCE
+
+    //Helpers for checking compliance with specifications, on raw values of local set properties
+    struct property_expected
+    {
+        int64u          Key; //Static local tag or low part of the dynamic property UL
+        const char*     Name;
+        std::vector<std::string> Values; //Empty if any value is accepted
+        bool            AbsentIsAccepted; //Default value is the expected one
+    };
+    struct track_info
+    {
+        tracks::iterator    Track;
+        char                Kind; //T=Timecode, V=Picture, A=Sound, D=Data, M=Descriptive Metadata
+        int32u              TrackNumber;
+        const properties*   Properties;
+    };
+    static std::string          Raw_UInt(int64u Value, size_t Size); //Big endian
+    static std::string          Raw_Rational(int32u Numerator, int32u Denominator);
+    static std::string          Raw_UL(int64u Hi, int64u Lo);
+    static std::string          Raw_Batch(const std::vector<int32u>& Values); //Batch of 4-byte values
+    static bool                 Raw_IsSame(const std::string& Value, const std::string& Expected); //Version byte of UL is ignored
+    static std::string          Raw_Hex(const std::string& Value); //Bytes in hexadecimal with a dot every 4 bytes, e.g. "060E2B34.0401010D.04010202.01316001"
+    static std::string          Raw_Text(const std::string& Value, bool IsRational=false); //Value for messages, e.g. "10", "50/1", "060E2B34.0401010D.04010202.01316001" or "{21, 584}"
+    static bool                 Raw_UInt_Get(const std::string* Value, size_t Size, int64u& Result); //Big endian, returns false if absent or with another size
+    static std::string          Raw_UTF16_Get(const std::string* Value); //UTF-16 big endian, characters out of ISO 7 replaced by '?', null characters at the end ignored, empty if absent
+    const properties&           SetProperties_Get(const int128u& InstanceUID) const; //Empty if the set is not parsed
+    const properties&           SetProperties_Get(const int128u& InstanceUID, int64u Key) const; //Set of this kind (low part of the set key), also if another set of the same Header Metadata reuses its Instance UID
+    static const std::string*   Property_Get(const properties& Properties, int64u Key);
+    static const std::string*   Property_Get(const properties& Properties, int16u Tag, int64u UL_Lo); //Static tag or dynamic tag
+    static bool                 Properties_Test(const properties& Properties, const std::vector<property_expected>& List, conformance_errors& Errors); //Returns true if the test must stop
+    static bool                 Properties_TestRange(const properties& Properties, int64u Key, const char* Name, int32u Min, int32u Max, conformance_errors& Errors); //4-byte value, returns true if the test must stop
+    static bool                 IsOP1a(int64u Hi, int64u Lo); //OP1a with internal essence
+    bool                        Package_Tracks(const package& Package, std::vector<track_info>& List, std::string& Kinds, conformance_errors& Errors); //Kinds has a character per track except Descriptive Metadata, returns true if the test must stop
+    static std::string          Tracks_Kinds_Description(const std::string& Kinds); //e.g. "1 Timecode, 1 Video, 16 Audio"
+    typedef std::vector<std::pair<int64u, size_t> > randomindexpack_sorted; //Byte offset and position of each entry of the Random Index Pack, sorted
+    randomindexpack_sorted      RandomIndexPack_Sorted() const;
+    const randomindexpack*      RandomIndexPack_Find(const randomindexpack_sorted& Sorted, int64u ByteOffset) const; //First entry of the Random Index Pack with this byte offset, nullptr if not listed
+    std::vector<std::string>    HeaderMetadata_FooterDifferences(bool WithPresence=false) const; //Properties of the Header Metadata having another value in the Footer Partition (or present in only one of them if WithPresence), e.g. "Duration of Sequence"
+    struct indextablesegment
+    {
+        int64u      StreamOffset;
+        properties  Properties;
+        std::string Flags; //Flags of each index entry
+    };
+    std::vector<indextablesegment>  IndexTableSegments;
+    std::set<int64u>                IndexTableSegments_StreamOffsets; //Stream offset of each Index Table Segment, for not storing a segment parsed again
+    std::string                     IndexTableSegment_Flags; //Flags of each index entry of the index table segment being parsed
+    std::vector<int32u>             ContentPackage_Elements; //Track Number of essence elements, in order of first appearance
+    std::set<int64u>                ContentPackage_Elements_Keys; //Low part of the keys of essence elements, limited to the first ones
+    bool                            ContentPackage_SystemItemIsFirst;
+    bool                            SDTI_PackageMetadataSet_IsPresent;
+    bool                            PrivateMetadata_IsPresent;
+    std::vector<randomindexpack>    RandomIndexPack_Entries; //All partitions listed in the Random Index Pack
+    int64u                          RandomIndexPack_Offset; //Offset of the Random Index Pack, (int64u)-1 if not parsed
+    int64u                          RandomIndexPack_Size; //Size of the Random Index Pack
+    int32u                          RandomIndexPack_Length; //Value of the Length item of the Random Index Pack
+    std::set<int64u>                RandomIndexPack_NotKLV; //Byte offsets (run-in included) of entries of the Random Index Pack where there is no KLV, e.g. bytes inserted or removed in the file
+    bool                            FooterPartition_IsNotAtRandomIndexPack() const; //The Random Index Pack ends the file and there is no KLV at its last entry, so the Footer Partition is not found at its offset but the file is not truncated
+    struct systemitem_checks
+    {
+        int16u  ContentPackageRate=(int16u)-1;  //Package Rate and 1.001 Flag, (int16u)-1 if not yet parsed, (int16u)-2 if not constant
+        bool    TimeCode_IsMissing=false;       //A System Item has no timecode
+        bool    TimeCode_IsNotContinuous=false;
+        int64u  TimeCode_Count=0;               //Count of timecodes since the last jump
+        int32u  TimeCode_First_Seconds=0;       //First timecode since the last jump
+        int8u   TimeCode_First_Frames=0;
+        int8u   TimeCode_Modes=0;               //Bit 0: frame count at full rate, bits 1+: frame count at full rate divided by pair count, with first frame being the frame of the pair with this index
+        int64u  ContentPackage_Offset=(int64u)-1; //Offset of the previous System Item since the last jump
+        int64u  ContentPackage_Size=(int64u)-1; //Distance between System Items, (int64u)-1 if not yet parsed, (int64u)-2 if not constant
+        std::vector<int32u> ContentPackage_Elements; //Track Number of essence elements since the previous System Item
+        std::vector<int32u> ContentPackage_Elements_First; //Track Number of essence elements of the first content package between contiguous System Items
+        bool    ContentPackage_Elements_IsNotConstant=false; //Essence elements are not in the same order in all content packages between contiguous System Items
+    };
+    systemitem_checks               SystemItem_Checks;
+    void SystemItem_Checks_TimeCode(int32u Seconds, int8u Frames, int8u FrameRate, int8u PairCount);
+    int32u                          ArdZdf_IsRequested; //Bit per ARD/ZDF profile requested by the user, conformance errors are reported
+    bool                            ArdZdf_FromContent_IsRequested; //ARD/ZDF profile matching the kind of content requested by the user ("ARD_ZDF"), conformance errors are reported
+    #if MEDIAINFO_CONFORMANCE
+        bool                        St2067204_IsRequested; //SMPTE ST 2067-204 requested by the user, conformance errors are reported
+        bool                        St2067204_IsTested; //Candidate (RIFF Chunks or ADM sets) or requested
+        conformance_errors          St2067204_Errors;
+        conformance_errors          St2067204_Warnings;
+        st20675_results             St20675_Results;
+        bool                        St20672_IsRequested; //SMPTE ST 2067-2 requested by the user, conformance errors are reported
+        int128u                     St20672_Labels_Descriptor; //File Descriptor whose audio labeling is checked with the profile SMPTE ST 2067-2, 0 if none
+        bool                        St20675_IsRequested; //SMPTE ST 2067-5 requested by the user, conformance errors are reported
+        bool                        St206721_IsRequested; //SMPTE ST 2067-21 requested by the user, conformance errors are reported
+        bool                        St206750_IsRequested; //SMPTE ST 2067-50 requested by the user, conformance errors are reported
+        bool                        St2067201_IsRequested; //SMPTE ST 2067-201 requested by the user, conformance errors are reported
+        bool                        St2067202_IsRequested; //SMPTE ST 2067-202 requested by the user, conformance errors are reported
+        bool                        St2067203_IsRequested; //SMPTE ST 2067-203 requested by the user, conformance errors are reported
+        bool                        FileFormat_HasErrors=false; //Errors about the MXF format itself (SMPTE ST 377-1, SMPTE ST 378...)
+        bool                        St20672_Is2013=false; //SMPTE ST 2067-2:2013 declared by a playlist referencing the file, for its rules relaxed in the later editions
+        std::string                 TrackFileId_Expected; //TrackFileId of a Composition Playlist referencing the file (SMPTE ST 2067-2 6.5)
+        std::string                 MxfProfiles_Declared; //Profiles declared by a playlist referencing the file (e.g. an IMF Composition Playlist): conformance errors are reported, not listed in CompliantWith unless requested
+        struct imf_image
+        {
+            const std::string*      Duration=nullptr; //Of the Essence Track
+            const std::string*      EditRate=nullptr; //Of the Essence Track
+            const properties*       Properties=nullptr; //Of the File Descriptor
+            bool                    IsInMultipleDescriptor=false;
+            int64u                  DescriptorKey=0;
+            int128u                 EssenceContainer;
+            std::vector<int128u>    SubDescriptors;
+            int32u                  TrackID=(int32u)-1;
+            int32u                  TrackNumber=0;
+            char                    TrackKind='\0';
+        };
+        bool ImfImage_Get (imf_image& Image, char Kind='V'); //File Descriptor and Essence Track of this kind (any kind if 0) of the Top-Level File Package, returns false if there is no File Descriptor
+        bool ImfEssences_Get (std::vector<imf_image>& Images, char Kind='V'); //Essence of the Top-Level File Package, else all the File Descriptors in use and returns false
+        size_t ConformsToSpecifications_Count (const std::string& Label);
+        bool ImfImage_Track (imf_image& Image, const package& Package, char Kind, int32u LinkedTrackID, bool TrackID_IsRequired); //Items of the Essence Track, returns false if there is not exactly one track with this TrackID in case it is required
+        void ImfPlugin_Elements (const imf_image& Image, conformance::id Id, int64u Key_Expected, conformance_errors& Errors);
+        void ImfPlugin_EditRate (const imf_image& Image, conformance_errors& Errors);
+        void ImfPlugin_Sound (const imf_image& Image, const char* Name, int64u TrackNumber_Expected, conformance_errors& Errors, conformance_errors& Warnings);
+        void CompliantWith_St2067201_Essence (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
+        conformance_errors CompliantWith_St2067201 (bool WithTrackFile, conformance_errors& Warnings); //IAB Track File, with the overall constraints of IMF Track Files if WithTrackFile, Warnings are filled with the recommendations not followed
+        void CompliantWith_St2067202_Essence (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
+        conformance_errors CompliantWith_St2067202 (bool WithTrackFile, conformance_errors& Warnings); //ISXD Track File, with the overall constraints of IMF Track Files if WithTrackFile
+        void CompliantWith_St2127 (const imf_image& Image, conformance_errors& Errors); //MGA signals with S-ADM metadata
+        void CompliantWith_St2067203_Essence (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
+        conformance_errors CompliantWith_St2067203 (conformance_errors& Warnings); //MGA S-ADM Track File, with Operational Mode A, Warnings are filled with the recommendations not followed
+        bool CompliantWith_ImfPlugins_IsTested (); //All partitions are needed for a Track File of a plug-in
+        void Streams_Finish_CompliantWith_ImfPlugins ();
+        void ImfImage_Generic (const imf_image& Image, conformance_errors& Errors);
+        void ImfImage_ActiveArea (const imf_image& Image, conformance_errors& Errors);
+        void ImfImage_MasteringDisplay (const properties& Properties, const int64u* Keys, const char* Prefix, conformance_errors& Errors, conformance_errors& Warnings); //4 keys
+        void Jp2k_Restrictions (const std::map<int16u, std::string>& MainHeader, conformance_errors& Errors, conformance_errors& Warnings, bool OtherMarkers_AreKnown=true, const std::vector<std::string>* COCs=nullptr, const std::vector<std::string>* QCCs=nullptr, const std::set<int16u>* TilePartHeader_Markers=nullptr, size_t TileParts_Count=0); //Codestream restrictions of the JPEG 2000 profiles, OtherMarkers_AreKnown is false if only SIZ, CAP, COD and QCD are known (e.g. from a JPEG 2000 Picture Sub-Descriptor), COC and QCC marker segments, markers of the tile-part headers and count of tile-parts if known
+        void CompliantWith_St206721_Descriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
+        struct regxml_set
+        {
+            int64u                  Key=0;
+            int128u                 InstanceUID;
+            properties              Properties;
+        };
+        void RegXml_Set (const tinyxml2::XMLElement* Set, regxml_set& Result, std::vector<regxml_set>& SubDescriptors, conformance_errors& Errors); //Properties of a set in RegXML
+        void CompliantWith_St206721_Codestream (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings);
+        conformance_errors CompliantWith_St206721 (conformance_errors& Warnings); //Image Track File of IMF Application #2E, Warnings are filled with the recommendations not followed
+        bool CompliantWith_St206721_IsCandidate (); //Candidate for an Image Track File of IMF Application #2E (all descriptor items as expected)
+        void CompliantWith_St20655 (const imf_image& Image, conformance_errors& Errors); //ACES images
+        bool CompliantWith_St206750_SubDescriptors (const imf_image& Image, conformance_errors& Errors, conformance_errors& Warnings); //Returns true if there are sub-descriptors of SMPTE ST 2067-50
+        conformance_errors CompliantWith_St206750 (conformance_errors& Warnings); //Image Track File of IMF Application #5, Warnings are filled with the recommendations not followed
+        bool CompliantWith_St206750_IsCandidate (); //Candidate for an Image Track File of IMF Application #5 (frame-wrapped ACES images)
+        void Streams_Finish_CompliantWith_ImfImage ();
+        size_t                      RiffChunks_ErrorCount; //Count of SMPTE ST 2131 errors
+        size_t                      McaLabels_ErrorCount; //Count of SMPTE ST 377-4 errors on Audio Channel, Soundfield Group and Group of Soundfield Groups labels
+        void                        CompliantWith_St20672_Audio(const descriptor& Sound, const properties& Sound_Properties, conformance_errors& Errors, conformance_errors& Warnings); //Audio Track File constraints, except the Channel Assignment and the audio labeling
+        void                        CompliantWith_St20672_Labels(const properties& Sound_Properties, const std::vector<int128u>& SubDescriptors, conformance_errors& Errors); //Audio labeling of a Sound Track
+        std::vector<int128u>        SubDescriptors_Get(const int128u& DescriptorUID); //Sub-descriptors of a File Descriptor, also if the SubDescriptors item is not parsed
+        std::set<int128u>           Descriptors_InUse(); //Descriptors and sub-descriptors of the Header Metadata in use, empty if all descriptors are in use
+        void                        ContentStorage_Packages_Get(std::vector<int128u>& MaterialPackages, std::vector<int128u>& TopLevelPackages, std::vector<int128u>& EssenceContainerDatas); //Content Storage of the current Preface, once per Package UID
+    #endif //MEDIAINFO_CONFORMANCE
+    int64u                          Anc_ElementSize; //Size of the ANC Data Elements, (int64u)-1 if not yet parsed, (int64u)-2 if not constant
+    void Property_Store(properties& Properties, int64u Size);
+    void Properties_Store(properties& Properties);
+    void PrivateMetadata_Test(const int128u& UL);
     size_t                          Partitions_Pos;
+    std::vector<int64u>             Partitions_ByteCounts; //Sum of the byte counts not in the essence (partition pack with its fill, header metadata, index table segments) of the partitions before each partition, up to date for the first Partitions_ByteCounts_Valid items
+    size_t                          Partitions_ByteCounts_Valid;
+    void                            Partitions_Changed(size_t Pos); //Partition inserted, erased or with a new byte count at this position
+    int64u                          Partitions_ByteCount(size_t Count); //Sum of the byte counts of the first partitions
     bool                            Partitions_IsCalculatingHeaderByteCount;
     bool                            Partitions_IsCalculatingSdtiByteCount;
     bool                            Partitions_IsFooter;
+    #if MEDIAINFO_CONFORMANCE
+        int64u                      GenericStreamPartition_PackEnd; //Offset after the Generic Stream Partition Pack just parsed, (int64u)-1 if the last Partition Pack is not a Generic Stream one
+
+        //KLV coding and Header Metadata (SMPTE ST 377-1), checked while parsing and reported once streams are known
+        struct headermetadata_error
+        {
+            int64u                  Offset;
+            conformance::id         Id;
+            conformance::args       Args;
+        };
+        std::vector<headermetadata_error> HeaderMetadata_Errors; //Errors found while parsing
+        std::map<int128u, int64u>   SetKeys; //Key is InstanceUID of a Header Metadata Set (including dark sets), value is the low part of the set key
+        bool                        SetKey_Is(const int128u& InstanceUID, int64u Key) const; //A set with this Instance UID is of this kind (low part of the set key), also if another set of the same Header Metadata reuses its Instance UID
+        int64u                      SetKey_FileDescriptor_Get(const int128u& InstanceUID) const; //Low part of the key of the File Descriptor with this Instance UID, also if another set of the same Header Metadata reuses its Instance UID, else of the set with this Instance UID, 0 if not present
+        bool                        InstanceUID_IsReused(const int128u& InstanceUID) const; //Another set of a Header Metadata (also a dark set) reuses this Instance UID
+        bool                        Set_IsFileDescriptor; //The set being parsed is a File Descriptor
+        std::map<int128u, int64u>   SetPartitions; //Key is InstanceUID of a Header Metadata Set, value is the offset of the partition of its last occurrence
+        std::map<int16u, int64u>    HeaderMetadata_TagsNotInPrimer; //Local Tags used in Header Metadata Sets but not in the Primer Pack of their partition, value is the offset of the first set using it
+        std::map<int64u, std::set<int128u> > HeaderMetadata_Prefaces; //Key is the offset of the partition, value is the Instance UIDs of its Preface sets
+        std::map<int64u, std::set<int128u> > HeaderMetadata_ContentStorages; //Key is the offset of the partition, value is the Instance UIDs of its Content Storage sets
+        std::set<int16u>            PrimerPack_Tags; //Local Tags of the Primer Pack of the current partition
+        bool                        PrimerPack_IsParsed; //The Primer Pack of the current partition is parsed
+        int64u                      HeaderMetadata_Partition; //Offset of the partition of the Header Metadata being parsed
+        int64u                      HeaderMetadata_End; //Offset after the Header Metadata being parsed, (int64u)-1 if none
+        int8u                       HeaderMetadata_Step; //KLV packet sequence: 0 not tested, 1 after the Partition Pack (Primer Pack expected), 2 after the Primer Pack (Preface expected as first set)
+        bool                        HeaderMetadata_FillIsParsed; //A KLV Fill item is between the Partition Pack and the Primer Pack
+        int64u                      Klv_Ber80_Offset; //Offset of the first BER length using the 80h token, (int64u)-1 if none
+        int64u                      Klv_BerTooLong_Offset; //Offset of the first BER length longer than 9 bytes, (int64u)-1 if none
+        int8u                       Klv_BerTooLong_Size;
+        void HeaderMetadata_Sequence_Test();
+    #endif //MEDIAINFO_CONFORMANCE
 
     //Config
     bool                            TimeCodeFromMaterialPackage;
@@ -1492,6 +1977,18 @@ protected :
     {
         File__Analyze* Parser = {};
         int32u SID = {};
+        bool IsDetected = {}; //Content found by the detection of all formats (e.g. image, timed text), its streams are kept with their kind
+        int64u Size = {}; //Size of the content
+        #if MEDIAINFO_CONFORMANCE
+            int64u Key_Lo = {}; //Low part of the key of the Generic Stream Data Element
+            bool IsAfterPartitionPack = {}; //Directly after a Generic Stream Partition Pack
+            std::string Format; //Format of the content, empty if unknown
+            std::string SHA1; //SHA-1 digest of the content, empty if not computed
+            std::string Image_MediaType; //Media type of a PNG or TIFF content, for Target Frames
+            conformance_errors Image_Errors; //Errors of a PNG or TIFF content against the constraints of the Target Frames, without the Stream ID
+            std::string Image_ResourceID; //Version 5 UUID of a PNG or TIFF content with the content as name (SMPTE ST 2067-50 Ancillary Resource ID as written by the reference implementation), empty if not computed
+            std::string Image_ResourceID_FromHash; //Version 5 UUID of a PNG or TIFF content with the SHA-1 hash of the content as name (literal reading of SMPTE ST 2067-50:2018 8.2.5.4), empty if not computed
+        #endif //MEDIAINFO_CONFORMANCE
 
         generic_stream_data_element_key() = default;
         generic_stream_data_element_key(const generic_stream_data_element_key& Value) = delete;
@@ -1503,22 +2000,30 @@ protected :
     };
     std::map<int64u, generic_stream_data_element_key> MXFGenericStreamDataElementKey; // Key is file offset
     std::vector<File__Analyze*> ToMergeLater;
+    Ztring ToMergeLater_ID; //ID of the stream of the first one
     int64u ExtraMetadata_Offset;
     std::set<int32u> ExtraMetadata_SID;
     File__Analyze* DolbyAudioMetadata;
+    size_t Adm_StreamPos=0; //First audio stream having at least one track of the ADM content, where DolbyAudioMetadata and ADM content are
     #if defined(MEDIAINFO_ADM_YES)
     File__Analyze* Adm;
-    int32u ADMChannelMapping_LocalChannelID;
-    string ADMChannelMapping_ADMAudioTrackUID;
-    std::bitset<2> ADMChannelMapping_Presence;
     std::map<int128u, set<int128u> > ADMProfileLevelULBatch_List;
-    void CompareAdmProfiles();
+    size_t CompareAdmProfiles(); //Returns the count of differences
+    void Streams_Finish_ADM_CHNA();
     #endif
     #if defined(MEDIAINFO_IAB_YES)
     File__Analyze* Adm_ForLaterMerge;
     #endif
     bool IsArriExperimental = false;
         
+    //Rollout, end of the essence according to the index tables
+    int64u IndexStartPositionIndexDuration_Max;
+    int32u IndexSID_Track; //Index stream of the essence of the track being finished, 0 if unknown
+    int32u IndexSID_FromTrack(const int128u& TrackUID);
+    int64u IndexStartPosition_Current;
+    int64u IndexDuration_Current;
+    float64 IndexEditRate;
+
     //Demux
     #if MEDIAINFO_DEMUX
         bool Demux_HeaderParsed;
@@ -1558,9 +2063,20 @@ protected :
                 return IndexStartPosition<lhs.IndexStartPosition;
             }
         };
-        typedef std::vector<indextable> indextables;
+        typedef std::deque<indextable>  indextables; //Not a vector, an index table may be removed at the beginning for each segment
         indextables                     IndexTables;
         size_t                          IndexTables_Pos;
+        std::multiset<int64u>           IndexTables_StreamOffsets; //StreamOffset of each index table, for finding the segments already parsed
+        #if MEDIAINFO_SEEK
+            struct indextables_startposition
+            {
+                int64u                  IndexDuration; //Of the first index table with this IndexStartPosition
+                size_t                  Count;
+            };
+            std::map<int64u, indextables_startposition> IndexTables_StartPositions; //Index tables with each IndexStartPosition, the index table being parsed (the last one) excluded
+            void                        IndexTables_StartPositions_Add(const indextable& IndexTable); //Index table no longer the one being parsed
+        #endif //MEDIAINFO_SEEK
+        void                            IndexTables_Lookup_Rebuild(); //After a change of IndexTables other than the parsing of a segment
 
         //Other
         int64u  Clip_Header_Size;
@@ -1581,6 +2097,8 @@ protected :
     #endif //MEDIAINFO_DEMUX || MEDIAINFO_SEEK
 
     void Streams_Finish_Descriptor (descriptors::iterator Descriptor);
+    void Streams_Finish_SoundfieldGroupLabel (const descriptor& Label, size_t StreamPos);
+    std::map<size_t, std::vector<Ztring> > ADMSoundfieldGroupLabel_Languages; //Spoken languages of the ADM soundfield groups, per audio stream
 };
 
 } //NameSpace

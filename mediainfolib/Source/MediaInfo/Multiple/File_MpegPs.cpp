@@ -32,6 +32,9 @@
 #if defined(MEDIAINFO_HEVC_YES)
     #include "MediaInfo/Video/File_Hevc.h"
 #endif
+#if defined(MEDIAINFO_VVC_YES)
+    #include "MediaInfo/Video/File_Vvc.h"
+#endif
 #if defined(MEDIAINFO_MPEG4V_YES)
     #include "MediaInfo/Video/File_Mpeg4v.h"
 #endif
@@ -117,6 +120,7 @@ namespace MediaInfoLib
 //***************************************************************************
 
 //---------------------------------------------------------------------------
+#if MEDIAINFO_TRACE
 static const char* MpegPs_System_Fixed[]=
 {
     "CBR",
@@ -175,6 +179,7 @@ static const char* MpegPs_stream_id_extension(int8u stream_id_extension)
             else                                return "";
     }
 }
+#endif //MEDIAINFO_TRACE
 
 //---------------------------------------------------------------------------
 extern const char* Mpeg_Psi_stream_type_Format(int8u stream_type, int32u format_identifier);
@@ -217,6 +222,7 @@ File_MpegPs::File_MpegPs()
     #ifdef MEDIAINFO_MPEG4_YES
         ParserFromTs=NULL;
         SLConfig=NULL;
+        SL_accessUnitEndFlag_Last=true; //The stream is expected to start with an access unit
     #endif
     #if MEDIAINFO_DEMUX
         SubStream_Demux=NULL;
@@ -328,10 +334,19 @@ void File_MpegPs::Streams_Fill()
                 if (!(FrameRate_Original>=FrameRate_Container*0.9 && FrameRate_Original<=FrameRate_Container*1.1)
                  && !(FrameRate_Container>=FrameRate_Original*0.9 && FrameRate_Container<=FrameRate_Original*1.1))
                 {
+                    const Ztring FrameRate_Num_Original=Retrieve_Const(Stream_Video, 0, Video_FrameRate_Num);
+                    const Ztring FrameRate_Den_Original=Retrieve_Const(Stream_Video, 0, Video_FrameRate_Den);
                     Clear(Stream_Video, 0, Video_FrameRate); //Or automatic filling thinks current FrameRate is the container FrameRate (usaly Conatainer FrameRate is filled first, not here)
                     Fill(Stream_Video, 0, Video_FrameRate, FrameRate_Container, 3, true);
                     if (FrameRate_Original)
+                    {
                         Fill(Stream_Video, 0, Video_FrameRate_Original, FrameRate_Original);
+                        if (!FrameRate_Num_Original.empty() && !FrameRate_Den_Original.empty())
+                        {
+                            Fill(Stream_Video, 0, Video_FrameRate_Original_Num, FrameRate_Num_Original, true);
+                            Fill(Stream_Video, 0, Video_FrameRate_Original_Den, FrameRate_Den_Original, true);
+                        }
+                    }
                 }
             }
         }
@@ -344,7 +359,7 @@ void File_MpegPs::Streams_Fill()
 //---------------------------------------------------------------------------
 void File_MpegPs::Streams_Fill_PerStream(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream)
 {
-    size_t Counts[Stream_Max+1]; // TODO https://github.com/MediaArea/MediaInfoLib/issues/467
+    size_t Counts[Stream_Max];
     for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
         Counts[StreamKind]=Count_Get((stream_t)StreamKind);
 
@@ -433,63 +448,24 @@ void File_MpegPs::Streams_Fill_PerStream(size_t StreamID, ps_stream &Temp, kindo
 }
 
 //---------------------------------------------------------------------------
-void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream, size_t Count)
+void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream, size_t Count, size_t StreamPos_Begin)
 {
+    const bool IsAppended=StreamPos_Begin==(size_t)-1; //Else inserted after the streams of this stream
+    if (IsAppended)
+        StreamPos_Begin=Count_Get(StreamKind_Last)-Count;
 
     //More info
-    for (size_t StreamPos=Count_Get(StreamKind_Last)-Count; StreamPos<Count_Get(StreamKind_Last); StreamPos++)
+    for (size_t StreamPos=StreamPos_Begin; StreamPos<StreamPos_Begin+Count; StreamPos++)
     {
         ///Saving StreamKind and Stream_Pos
-        Temp.StreamKind=StreamKind_Last;
-        Temp.StreamPos=Count_Get(StreamKind_Last)-Count;
+        if (IsAppended)
+        {
+            Temp.StreamKind=StreamKind_Last;
+            Temp.StreamPos=StreamPos_Begin;
+        }
 
         //Common
-        if (KindOfStream==KindOfStream_Main)
-        {
-            Ztring ID; ID.From_Number(StreamID);
-            Ztring ID_String = Get_Hex_ID(StreamID);
-            if (!Retrieve(StreamKind_Last, StreamPos, General_ID).empty())
-            {
-                Fill(StreamKind_Last, StreamPos, General_ID, StreamID);
-                Ztring ID_String = Get_Hex_ID(StreamID);
-                Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
-            }
-            Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
-            Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
-        }
-        else if (KindOfStream==KindOfStream_Private)
-        {
-            Ztring ID=__T("189");
-            if (StreamID)
-                ID+=__T("-")+Ztring::ToZtring(StreamID);
-            if (!Temp.Parsers[0]->Retrieve(StreamKind_Last, StreamPos, General_ID).empty())
-                ID+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, StreamPos, General_ID);
-            Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
-            Ztring ID_String=__T("189 (0xBD)");
-            if (StreamID)
-                ID_String+=__T("-")+ Get_Hex_ID(StreamID);
-            if (!Temp.Parsers[0]->Retrieve(StreamKind_Last, StreamPos, General_ID_String).empty())
-                ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, StreamPos, General_ID_String);
-            else if (!Temp.Parsers[0]->Retrieve(StreamKind_Last, StreamPos, General_ID).empty())
-                ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, StreamPos, General_ID);
-            Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
-            if (StreamID)
-                Fill(StreamKind_Last, StreamPos, "MuxingMode", "DVD-Video", Unlimited, true, true);
-        }
-        else if (KindOfStream==KindOfStream_Extension)
-        {
-            if (!IsSub) //Not providing the StreamID if it is e.g. MPEG-TS, useless
-            {
-            Ztring ID=__T("253");
-            if (StreamID)
-                ID+=__T("-")+Ztring::ToZtring(StreamID);
-            Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
-            Ztring ID_String=__T("253 (0xFD)");
-            if (StreamID)
-                ID_String+=__T("-")+ Get_Hex_ID(StreamID);
-            Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
-            }
-        }
+        Streams_Fill_PerStream_ID(StreamID, Temp, KindOfStream, StreamPos, StreamPos-Temp.StreamPos);
 
         if (Retrieve(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Format)).empty() && Temp.stream_type!=0)
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Format), Mpeg_Psi_stream_type_Format(Temp.stream_type, 0x0000));
@@ -505,11 +481,65 @@ void File_MpegPs::Streams_Fill_PerStream_PerKind(size_t StreamID, ps_stream &Tem
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Original_Settings), Retrieve(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Settings)), true);
             Clear(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Settings));
 
-            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay), ((float64)Temp.TimeStamp_Start.PTS.TimeStamp)/90, 6, true);
+            int64u Delay=Temp.TimeStamp_Start.PTS.TimeStamp;
+            if (Config->File_MpegPs_PTS_Begin_IsBelowZero && Delay<0x100000000LL)
+                Delay+=0x200000000LL; //A stream starts below 0, its delay is its time stamp, which includes a loop of the 33-bit time stamps: the others include it too, for the offsets between streams
+            Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay), ((float64)Delay)/90, 6, true);
             Fill(StreamKind_Last, StreamPos, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container");
         }
 
         Bitrate_Calc();
+    }
+}
+
+//---------------------------------------------------------------------------
+void File_MpegPs::Streams_Fill_PerStream_ID(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream, size_t StreamPos, size_t Parser_StreamPos)
+{
+    if (KindOfStream==KindOfStream_Main)
+    {
+        Ztring ID; ID.From_Number(StreamID);
+        Ztring ID_String = Get_Hex_ID(StreamID);
+        if (!Retrieve(StreamKind_Last, StreamPos, General_ID).empty())
+        {
+            Fill(StreamKind_Last, StreamPos, General_ID, StreamID);
+            Ztring ID_String = Get_Hex_ID(StreamID);
+            Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
+        }
+        Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
+        Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
+    }
+    else if (KindOfStream==KindOfStream_Private)
+    {
+        Ztring ID=__T("189");
+        if (StreamID)
+            ID+=__T("-")+Ztring::ToZtring(StreamID);
+        if (!Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID).empty())
+            ID+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
+        Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
+        Ztring ID_String=__T("189 (0xBD)");
+        if (StreamID)
+            ID_String+=__T("-")+ Get_Hex_ID(StreamID);
+        if (!Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID_String).empty())
+            ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID_String);
+        else if (!Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID).empty())
+            ID_String+=__T("-")+Temp.Parsers[0]->Retrieve(StreamKind_Last, Parser_StreamPos, General_ID);
+        Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
+        if (StreamID)
+            Fill(StreamKind_Last, StreamPos, "MuxingMode", "DVD-Video", Unlimited, true, true);
+    }
+    else if (KindOfStream==KindOfStream_Extension)
+    {
+        if (!IsSub) //Not providing the StreamID if it is e.g. MPEG-TS, useless
+        {
+        Ztring ID=__T("253");
+        if (StreamID)
+            ID+=__T("-")+Ztring::ToZtring(StreamID);
+        Fill(StreamKind_Last, StreamPos, General_ID, ID, true);
+        Ztring ID_String=__T("253 (0xFD)");
+        if (StreamID)
+            ID_String+=__T("-")+ Get_Hex_ID(StreamID);
+        Fill(StreamKind_Last, StreamPos, General_ID_String, ID_String, true); //TODO: merge with Decimal_Hexa in file_MpegTs
+        }
     }
 }
 
@@ -598,9 +628,34 @@ void File_MpegPs::Streams_Finish()
 //---------------------------------------------------------------------------
 void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kindofstream KindOfStream)
 {
+    //End of the data, the parser may wait for it for its last element (e.g. a picture whose size is known only at the start of the next one)
+    bool EndOfData_IsGiven=false;
+    const auto EndOfData_Give=[&]()
+    {
+        Temp.Parsers[0]->ShouldContinueParsing=false;
+        int64u File_Size_Temp=File_Size;
+        File_Size=File_Offset+Buffer_Offset+Element_Offset;
+        #if MEDIAINFO_EVENTS
+            Temp.Parsers[0]->PES_FirstByte_IsAvailable=false;
+        #endif //MEDIAINFO_EVENTS
+        Open_Buffer_Continue(Temp.Parsers[0], Buffer, 0, false);
+        File_Size=File_Size_Temp;
+        EndOfData_IsGiven=true;
+    };
+
     //By the parser
     if (Temp.StreamKind==Stream_Max && !Temp.Parsers.empty() && Temp.Parsers[0])
+    {
+        if (!Temp.Parsers[0]->Status[IsFinished])
+        {
+            EndOfData_Give();
+            #if MEDIAINFO_DEMUX
+                if (Config->Demux_EventWasSent)
+                    return;
+            #endif //MEDIAINFO_DEMUX
+        }
         Streams_Fill_PerStream(StreamID, Temp, KindOfStream);
+    }
 
     //Init
     if (Temp.StreamKind==Stream_Max && (FromTS?FromTS_format_identifier:Streams[stream_id].format_identifier)!=0x56414E43)
@@ -613,14 +668,8 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
     {
         if (!Temp.Parsers[0]->Status[IsFinished])
         {
-            Temp.Parsers[0]->ShouldContinueParsing=false;
-            int64u File_Size_Temp=File_Size;
-            File_Size=File_Offset+Buffer_Offset+Element_Offset;
-            #if MEDIAINFO_EVENTS
-                Temp.Parsers[0]->PES_FirstByte_IsAvailable=false;
-            #endif //MEDIAINFO_EVENTS
-            Open_Buffer_Continue(Temp.Parsers[0], Buffer, 0, false);
-            File_Size=File_Size_Temp;
+            if (!EndOfData_IsGiven)
+                EndOfData_Give();
             Finish(Temp.Parsers[0]);
             #if MEDIAINFO_DEMUX
                 if (Config->Demux_EventWasSent)
@@ -655,6 +704,32 @@ void File_MpegPs::Streams_Finish_PerStream(size_t StreamID, ps_stream &Temp, kin
             Merge(*Temp.Parsers[0], StreamKind_Last, Pos, Temp.StreamPos+Pos);
             Fill(StreamKind_Last, Temp.StreamPos+Pos, General_ID, ID, true);
             Fill(StreamKind_Last, Temp.StreamPos+Pos, General_ID_String, ID_String, true);
+        }
+
+        //Streams added by the parser after the first merge (e.g. a program found at the end), inserted after the other ones of this stream
+        const size_t Count_Parser=Temp.Parsers[0]->Count_Get(StreamKind_Last);
+        if (Count_Parser>Temp.Count)
+        {
+            const size_t StreamPos_Begin=Temp.StreamPos+Temp.Count;
+            for (size_t Pos=Temp.Count; Pos<Count_Parser; Pos++)
+            {
+                const size_t StreamPos=Temp.StreamPos+Pos;
+                Stream_Prepare(Temp.StreamKind, StreamPos);
+                for (size_t i=0; i<3; i++)
+                {
+                    std::vector<ps_stream>& List=i==0?Streams:(i==1?Streams_Private1:Streams_Extension);
+                    for (size_t j=0; j<List.size(); j++)
+                        if (&List[j]!=&Temp && List[j].StreamKind==Temp.StreamKind && List[j].StreamPos!=(size_t)-1 && List[j].StreamPos>=StreamPos)
+                            List[j].StreamPos++;
+                }
+                Merge(*Temp.Parsers[0], Temp.StreamKind, Pos, StreamPos);
+            }
+            StreamKind_Last=Temp.StreamKind;
+            for (size_t Pos=0; Pos<Temp.Count; Pos++)
+                Streams_Fill_PerStream_ID(StreamID, Temp, KindOfStream, Temp.StreamPos+Pos, Pos); //The identifier from the parser may change with more streams
+            Streams_Fill_PerStream_PerKind(StreamID, Temp, KindOfStream, Count_Parser-Temp.Count, StreamPos_Begin);
+            Temp.Count=Count_Parser;
+            StreamPos_Last=Temp.StreamPos;
         }
         }
         if (!IsSub)
@@ -824,6 +899,8 @@ bool File_MpegPs::Synchronize()
     {
         if (!Synchronize_0x000001())
             return false;
+        if (Buffer_Offset + 4 > Buffer_Size)
+            return false; //Sync is OK, but stream_id is not available
         if (Buffer[Buffer_Offset + 3] >= 0xB9)
         {
             //Synched is OK
@@ -989,12 +1066,19 @@ void File_MpegPs::Read_Buffer_Unsynched()
     video_stream_Unlimited=false;
     Buffer_DataSizeToParse=0;
     PES_FirstByte_IsAvailable=false;
+    #ifdef MEDIAINFO_MPEG4_YES
+        SL_accessUnitEndFlag_Last=true;
+    #endif //MEDIAINFO_MPEG4_YES
 }
 
 //---------------------------------------------------------------------------
 #if MEDIAINFO_SEEK
 size_t File_MpegPs::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
 {
+    #if !MEDIAINFO_IBIUSAGE
+        (void)ID;
+    #endif //MEDIAINFO_IBIUSAGE
+
     //Reset
     Seek_Value=(int64u)-1;
     Seek_ID=(int64u)-1;
@@ -1208,11 +1292,8 @@ void File_MpegPs::Read_Buffer_Continue()
             }
         #endif //MEDIAINFO_EVENTS
 
-        if (Buffer_Size<=Buffer_DataSizeToParse)
-        {
-            Element_Size=Buffer_Size; //All the buffer is used
-            Buffer_DataSizeToParse-=(int16u)Buffer_Size;
-        }
+        if (Element_Size<=Buffer_DataSizeToParse)
+            Buffer_DataSizeToParse-=(int16u)Element_Size; //All the buffer is used
         else
         {
             Element_Size=Buffer_DataSizeToParse;
@@ -1232,7 +1313,7 @@ void File_MpegPs::Read_Buffer_Continue()
         PES_FirstByte_Value=false;
 
         //Look for next Sync word
-        size_t Buffer_Offset_Temp=0;
+        size_t Buffer_Offset_Temp=Buffer_Offset;
         while (Buffer_Offset_Temp+4<=Buffer_Size
             && (Buffer[Buffer_Offset_Temp  ]!=0x00
              || Buffer[Buffer_Offset_Temp+1]!=0x00
@@ -1263,11 +1344,11 @@ void File_MpegPs::Read_Buffer_Continue()
 
         if (Buffer_Offset_Temp==Buffer_Size)
         {
-            Element_Size=Buffer_Size; //All the buffer is used
+            Element_Size=Buffer_Size-Buffer_Offset; //All the buffer is used
         }
         else
         {
-            Element_Size=Buffer_Offset_Temp;
+            Element_Size=Buffer_Offset_Temp-Buffer_Offset;
             if (Buffer_Offset_Temp+4<=Buffer_Size)
                 video_stream_Unlimited=false;
             else
@@ -1511,6 +1592,17 @@ bool File_MpegPs::Header_Parse_PES_packet(int8u stream_id)
 }
 
 //---------------------------------------------------------------------------
+void File_MpegPs::TimeStamp_BeginNearZero_Test(int64u TimeStamp, bool IsPTS)
+{
+    if (Frame_Count<16 && (TimeStamp<90000 || TimeStamp>0x200000000LL-90000)) // 1 second before and after
+    {
+        Config->File_MpegPs_PTS_Begin_IsNearZero=true;
+        if (IsPTS && TimeStamp>0x200000000LL-90000)
+            Config->File_MpegPs_PTS_Begin_IsBelowZero=true;
+    }
+}
+
+//---------------------------------------------------------------------------
 // Packet header data - MPEG-1
 void File_MpegPs::Header_Parse_PES_packet_MPEG1(int8u stream_id)
 {
@@ -1559,13 +1651,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG1(int8u stream_id)
                 FrameInfo.PTS=(((int64u)PTS_32)<<30)
                             | (((int64u)PTS_29)<<15)
                             | (((int64u)PTS_14));
-                if (!Config->File_MpegPs_PTS_Begin_IsNearZero && Frame_Count<16)
-                {
-                    if (FrameInfo.PTS<90000 || FrameInfo.PTS>0x200000000LL-90000) // 1 second before and after 
-                        Config->File_MpegPs_PTS_Begin_IsNearZero=true;
-                }
-                if (Config->File_MpegPs_PTS_Begin_IsNearZero && FrameInfo.PTS>0x100000000LL)
-                    FrameInfo.PTS=0; //TODO: find a better method for synchronizing streams, Hack in case DTS is negative (currently not supported by MI). TODO: negative DTS.
+                TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
             }
 
         if (Streams[stream_id].Searching_TimeStamp_End && stream_id!=0xBD && stream_id!=0xFD) //0xBD and 0xFD can contain multiple streams, TimeStamp management is in Streams management
@@ -1620,13 +1706,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG1(int8u stream_id)
                 FrameInfo.PTS=(((int64u)PTS_32)<<30)
                             | (((int64u)PTS_29)<<15)
                             | (((int64u)PTS_14));
-                if (!Config->File_MpegPs_PTS_Begin_IsNearZero && Frame_Count<16)
-                {
-                    if (FrameInfo.PTS<90000 || FrameInfo.PTS>0x200000000LL-90000) // 1 second before and after 
-                        Config->File_MpegPs_PTS_Begin_IsNearZero=true;
-                }
-                if (Config->File_MpegPs_PTS_Begin_IsNearZero && FrameInfo.PTS>0x100000000LL)
-                    FrameInfo.PTS=0; //TODO: find a better method for synchronizing streams, Hack in case DTS is negative (currently not supported by MI). TODO: negative DTS.
+                TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
             }
 
         if (Streams[stream_id].Searching_TimeStamp_End)
@@ -1671,13 +1751,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG1(int8u stream_id)
         FrameInfo.DTS=(((int64u)DTS_32)<<30)
                     | (((int64u)DTS_29)<<15)
                     | (((int64u)DTS_14));
-        if (!Config->File_MpegPs_PTS_Begin_IsNearZero && Frame_Count<16)
-        {
-            if (FrameInfo.DTS<90000 || FrameInfo.DTS>0x200000000LL-90000) // 1 second before and after 
-                Config->File_MpegPs_PTS_Begin_IsNearZero=true;
-        }
-        if (Config->File_MpegPs_PTS_Begin_IsNearZero && FrameInfo.DTS>0x100000000LL)
-            FrameInfo.DTS=0; //TODO: find a better method for synchronizing streams, Hack in case DTS is negative (currently not supported by MI). TODO: negative DTS.
+        TimeStamp_BeginNearZero_Test(FrameInfo.DTS, false);
 
         if (Streams[stream_id].Searching_TimeStamp_End)
         {
@@ -1809,9 +1883,12 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
             #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
                 if (!FromAribStdB24B37)
             #endif //defined(MEDIAINFO_ARIBSTDB24B37_YES)
+                {
                     FrameInfo.PTS=(((int64u)PTS_32)<<30)
                                 | (((int64u)PTS_29)<<15)
                                 | (((int64u)PTS_14));
+                    TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
+                }
             Element_Info_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/90));
             Element_End0();
             Element_End0();
@@ -1839,13 +1916,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
                     FrameInfo.PTS=                                  ((((int64u)Buffer[Buffer_Pos  ]&0x0E))<<29)
                       | ( ((int64u)Buffer[Buffer_Pos+1]      )<<22)|((((int64u)Buffer[Buffer_Pos+2]&0xFE))<<14)
                       | ( ((int64u)Buffer[Buffer_Pos+3]      )<< 7)|((((int64u)Buffer[Buffer_Pos+4]&0xFE))>> 1);
-                    if (!Config->File_MpegPs_PTS_Begin_IsNearZero && Frame_Count<16)
-                    {
-                        if (FrameInfo.PTS<90000 || FrameInfo.PTS>0x200000000LL-90000) // 1 second before and after 
-                            Config->File_MpegPs_PTS_Begin_IsNearZero=true;
-                    }
-                    if (Config->File_MpegPs_PTS_Begin_IsNearZero && FrameInfo.PTS>0x100000000LL)
-                        FrameInfo.PTS=0; //TODO: find a better method for synchronizing streams, Hack in case DTS is negative (currently not supported by MI). TODO: negative DTS.
+                    TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
                 }
             Element_Offset+=5;
         #if MEDIAINFO_TRACE
@@ -1902,9 +1973,12 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
             #if defined(MEDIAINFO_ARIBSTDB24B37_YES)
                 if (!FromAribStdB24B37)
             #endif //defined(MEDIAINFO_ARIBSTDB24B37_YES)
+                {
                     FrameInfo.PTS=(((int64u)PTS_32)<<30)
                                 | (((int64u)PTS_29)<<15)
                                 | (((int64u)PTS_14));
+                    TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
+                }
             Element_Info_From_Milliseconds(float64_int64s(((float64)FrameInfo.PTS)/90));
             Element_End0();
         }
@@ -1931,13 +2005,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
                     FrameInfo.PTS=                                  ((((int64u)Buffer[Buffer_Pos  ]&0x0E))<<29)
                       | ( ((int64u)Buffer[Buffer_Pos+1]      )<<22)|((((int64u)Buffer[Buffer_Pos+2]&0xFE))<<14)
                       | ( ((int64u)Buffer[Buffer_Pos+3]      )<< 7)|((((int64u)Buffer[Buffer_Pos+4]&0xFE))>> 1);
-                    if (!Config->File_MpegPs_PTS_Begin_IsNearZero && Frame_Count<16)
-                    {
-                        if (FrameInfo.PTS<90000 || FrameInfo.PTS>0x200000000LL-90000) // 1 second before and after 
-                            Config->File_MpegPs_PTS_Begin_IsNearZero=true;
-                    }
-                    if (Config->File_MpegPs_PTS_Begin_IsNearZero && FrameInfo.PTS>0x100000000LL)
-                        FrameInfo.PTS=0; //TODO: find a better method for synchronizing streams, Hack in case DTS is negative (currently not supported by MI). TODO: negative DTS.
+                    TimeStamp_BeginNearZero_Test(FrameInfo.PTS, true);
                 }
             Element_Offset+=5;
         #if MEDIAINFO_TRACE
@@ -1987,13 +2055,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
             FrameInfo.DTS=(((int64u)DTS_32)<<30)
                         | (((int64u)DTS_29)<<15)
                         | (((int64u)DTS_14));
-            if (!Config->File_MpegPs_PTS_Begin_IsNearZero && Frame_Count<16)
-            {
-                if (FrameInfo.DTS<90000 || FrameInfo.DTS>0x200000000LL-90000) // 1 second before and after 
-                    Config->File_MpegPs_PTS_Begin_IsNearZero=true;
-            }
-            if (Config->File_MpegPs_PTS_Begin_IsNearZero && FrameInfo.PTS>0x100000000LL)
-                FrameInfo.DTS=0; //TODO: find a better method for synchronizing streams, Hack in case DTS is negative (currently not supported by MI). TODO: negative DTS.
+            TimeStamp_BeginNearZero_Test(FrameInfo.DTS, false);
             Element_Info_From_Milliseconds(float64_int64s(((float64)FrameInfo.DTS)/90));
             Element_End0();
             Element_End0();
@@ -2017,13 +2079,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
             FrameInfo.DTS=                                  ((((int64u)Buffer[Buffer_Pos  ]&0x0E))<<29)
               | ( ((int64u)Buffer[Buffer_Pos+1]      )<<22)|((((int64u)Buffer[Buffer_Pos+2]&0xFE))<<14)
               | ( ((int64u)Buffer[Buffer_Pos+3]      )<< 7)|((((int64u)Buffer[Buffer_Pos+4]&0xFE))>> 1);
-            if (!Config->File_MpegPs_PTS_Begin_IsNearZero && Frame_Count<16)
-            {
-                if (FrameInfo.DTS<90000 || FrameInfo.DTS>0x200000000LL-90000) // 1 second before and after 
-                    Config->File_MpegPs_PTS_Begin_IsNearZero=true;
-            }
-            if (Config->File_MpegPs_PTS_Begin_IsNearZero && FrameInfo.DTS>0x100000000LL)
-                FrameInfo.DTS=0; //TODO: find a better method for synchronizing streams, Hack in case DTS is negative (currently not supported by MI). TODO: negative DTS.
+            TimeStamp_BeginNearZero_Test(FrameInfo.DTS, false);
             Element_Offset+=5;
         #if MEDIAINFO_TRACE
         }
@@ -2068,7 +2124,7 @@ void File_MpegPs::Header_Parse_PES_packet_MPEG2(int8u stream_id)
         Mark_1();
         Get_S2 (15, ESCR_14,                                    "PTS_14");
         Mark_1();
-        Get_S2 (15, ESCR_extension,                             "ESCR_extension");
+        Get_S2 ( 9, ESCR_extension,                             "ESCR_extension");
         Mark_1();
         BS_End();
         Element_End0();
@@ -2401,10 +2457,7 @@ void File_MpegPs::pack_start()
     {
     #endif //MEDIAINFO_TRACE
         //Parsing
-        if(Buffer_Pos< Buffer_Size) // https://github.com/MediaArea/MediaInfoLib/issues/471
-          Version=Buffer[Buffer_Pos]>>6;
-        else
-          Version=0;  
+        Version=Element_Size?(Buffer[Buffer_Pos]>>6):0;
     #if MEDIAINFO_TRACE
     }
     #endif //MEDIAINFO_TRACE
@@ -2451,6 +2504,12 @@ void File_MpegPs::pack_start()
         {
         #endif //MEDIAINFO_TRACE
             //Parsing
+            if (Element_Size<10)
+            {
+                Trusted_IsNot("Truncated pack header");
+                Skip_XX(Element_Size,                               "Data");
+                return;
+            }
             Streams[0xBA].TimeStamp_End.PTS.TimeStamp=(((int64u)(Buffer[Buffer_Pos    ] & 0x38)) << 30)
                                                     | (((int64u)(Buffer[Buffer_Pos    ] & 0x03)) << 28)
                                                     | (((int64u)(Buffer[Buffer_Pos + 1]       )) << 20)
@@ -2864,8 +2923,9 @@ bool File_MpegPs::private_stream_1_Choose_DVD_ID()
         return false;
 
     //Testing false-positives
-    if (CC2(Buffer+Buffer_Offset+(size_t)Element_Offset)==0x0B77)
-        return true;
+    if (CC2(Buffer+Buffer_Offset+(size_t)Element_Offset)==0x0B77
+     || CC4(Buffer+Buffer_Offset+(size_t)Element_Offset)==0x7FFE8001)
+        return true; //AC-3 or DTS without DVD-Video header
 
     //Parsing
     int8u  CodecID;
@@ -2897,7 +2957,9 @@ bool File_MpegPs::private_stream_1_Choose_DVD_ID()
         private_stream_1_Offset=4;
     }
     //PCM
-    else if (CodecID>=0xA0 && CodecID<=0xAF && Element_Size>=7 && Buffer[Buffer_Offset+6]==0x80)
+    else if (CodecID>=0xA0 && CodecID<=0xAF && Element_Size>=7 && 3+(int64u)CC2(Buffer+Buffer_Offset+2)<=Element_Size //First access unit pointer in the packet
+          && (Buffer[Buffer_Offset+5]&0xC0)!=0xC0 && (Buffer[Buffer_Offset+5]&0x28)==0x00 //Quantization not reserved, 48 or 96 kHz, reserved bit 0
+          && !(CodecID==0xA1 && CC2(Buffer+Buffer_Offset+2)==0x0006)) //Not DVD-Audio MLP, which has a private header of 6 bytes
     {
         private_stream_1_IsDvdVideo=true;
         private_stream_1_Offset=1;
@@ -3182,7 +3244,7 @@ void File_MpegPs::private_stream_1_Element_Info1()
         else if (private_stream_1_ID>=0xB0 && private_stream_1_ID<=0xBF)
             Element_Info1("MLP");
         //AC3+
-        else if (private_stream_1_ID>=0xC0 && private_stream_1_ID<=0xCF) //[!]PVS-Studio V517 The use of 'if (A) {...} else if (A) {...}' pattern was detected. There is a probability of logical error presence.	MediaInfoLib	file_mpegps.cpp	2480	False	
+        else if (private_stream_1_ID>=0xC0 && private_stream_1_ID<=0xCF)
             Element_Info1("AC3+");
     }
 }
@@ -3464,6 +3526,8 @@ void File_MpegPs::video_stream()
                         Streams[stream_id].Parsers.push_back(ChooseParser_Avc()   ); break;
             case 0x24 :
             case 0x27 : Streams[stream_id].Parsers.push_back(ChooseParser_Hevc()  ); break;
+            case 0x33 :
+            case 0x34 : Streams[stream_id].Parsers.push_back(ChooseParser_Vvc()   ); break;
             default   :
                         #if defined(MEDIAINFO_MPEGV_YES)
                             Streams[stream_id].Parsers.push_back(ChooseParser_Mpegv());
@@ -3474,6 +3538,9 @@ void File_MpegPs::video_stream()
                         #if defined(MEDIAINFO_HEVC_YES)
                             Streams[stream_id].Parsers.push_back(ChooseParser_Hevc());
                         #endif
+                        #if defined(MEDIAINFO_VVC_YES)
+                            Streams[stream_id].Parsers.push_back(ChooseParser_Vvc());
+                        #endif
                         #if defined(MEDIAINFO_MPEG4V_YES)
                             Streams[stream_id].Parsers.push_back(ChooseParser_Mpeg4v());
                         #endif
@@ -3483,12 +3550,13 @@ void File_MpegPs::video_stream()
                             Streams[stream_id].Parsers.push_back(Parser);
                         }
                         #endif
-                        #if defined(MEDIAINFO_AVSV_YES)
+                        #if defined(MEDIAINFO_AVS3V_YES)
                         {
                             File_Avs3V* Parser = new File_Avs3V;
                             Streams[stream_id].Parsers.push_back(Parser);
                         }
                         #endif
+                        break;
         }
         for (size_t Pos=0; Pos<Streams[stream_id].Parsers.size(); Pos++)
         {
@@ -3618,11 +3686,13 @@ void File_MpegPs::SL_packetized_stream()
         {
             BS_Begin();
             int8u paddingBits=0;
-            bool paddingFlag=false, idleFlag=false, OCRflag=false, accessUnitStartFlag=false;
+            bool paddingFlag=false, idleFlag=false, OCRflag=false, accessUnitStartFlag=true;
             if (SLConfig->useAccessUnitStartFlag)
                 Get_SB (accessUnitStartFlag,                        "accessUnitStartFlag");
+            else if (SLConfig->useAccessUnitEndFlag)
+                accessUnitStartFlag=SL_accessUnitEndFlag_Last; //From the previous SL packet, else each SL packet is an access unit (ISO/IEC 14496-1:2001 10.2.4.2)
             if (SLConfig->useAccessUnitEndFlag)
-                Skip_SB(                                            "accessUnitEndFlag");
+                Get_SB (SL_accessUnitEndFlag_Last,                  "accessUnitEndFlag");
             if (SLConfig->OCRLength>0)
                 Get_SB (OCRflag,                                    "OCRflag");
             if (SLConfig->useIdleFlag)
@@ -3635,20 +3705,20 @@ void File_MpegPs::SL_packetized_stream()
             {
                 bool DegPrioflag=false;
                 if (SLConfig->packetSeqNumLength>0)
-                    Skip_S2(SLConfig->packetSeqNumLength,           "packetSequenceNumber");
+                    Skip_BS(SLConfig->packetSeqNumLength,           "packetSequenceNumber");
                 if (SLConfig->degradationPriorityLength>0)
                     Get_SB (DegPrioflag,                            "DegPrioflag");
                 if (DegPrioflag)
                     Skip_S2(SLConfig->degradationPriorityLength,    "degradationPriority");
                 if (OCRflag)
-                    Skip_S8(SLConfig->OCRLength,                    "objectClockReference");
+                    Skip_BS(SLConfig->OCRLength,                    "objectClockReference");
                 if (accessUnitStartFlag)
                 {
                     bool decodingTimeStampFlag=false, compositionTimeStampFlag=false, instantBitrateFlag=false;
                     if (SLConfig->useRandomAccessPointFlag)
                         Skip_SB(                                    "randomAccessPointFlag");
                     if (SLConfig->AU_seqNumLength >0)
-                        Skip_S2(SLConfig->AU_seqNumLength,          "AU_sequenceNumber");
+                        Skip_BS(SLConfig->AU_seqNumLength,          "AU_sequenceNumber");
                     if (SLConfig->useTimeStampsFlag)
                     {
                         Get_SB (decodingTimeStampFlag,              "decodingTimeStampFlag");
@@ -3657,13 +3727,13 @@ void File_MpegPs::SL_packetized_stream()
                     if (SLConfig->instantBitrateLength>0)
                         Get_SB (instantBitrateFlag,                 "instantBitrateFlag");
                     if (decodingTimeStampFlag)
-                        Skip_S2(SLConfig->timeStampLength,          "decodingTimeStamp");
+                        Skip_BS(SLConfig->timeStampLength,          "decodingTimeStamp");
                     if (compositionTimeStampFlag)
-                        Skip_S2(SLConfig->timeStampLength,          "compositionTimeStamp");
+                        Skip_BS(SLConfig->timeStampLength,          "compositionTimeStamp");
                     if (SLConfig->AU_Length > 0)
-                        Skip_S2(SLConfig->AU_Length,                "accessUnitLength");
+                        Skip_BS(SLConfig->AU_Length,                "accessUnitLength");
                     if (instantBitrateFlag)
-                        Skip_S2(SLConfig->instantBitrateLength,     "instantBitrate");
+                        Skip_BS(SLConfig->instantBitrateLength,     "instantBitrate");
                 }
             }
             BS_End();
@@ -4057,10 +4127,8 @@ void File_MpegPs::xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count)
                 TS_Set(Temp.Parsers[Pos]);
             }
 
-            #if MEDIAINFO_TRACE
-                if (Temp.Parsers.size()>1)
-                    Element_Begin1("Test");
-            #endif //MEDIAINFO_TRACE
+            if (Temp.Parsers.size()>1)
+                Element_Begin1("Test");
             #if MEDIAINFO_IBIUSAGE
                 Temp.Parsers[Pos]->Ibi_SynchronizationOffset_Current=Ibi_SynchronizationOffset_Current;
             #endif //MEDIAINFO_IBIUSAGE
@@ -4085,10 +4153,8 @@ void File_MpegPs::xxx_stream_Parse(ps_stream &Temp, int8u &stream_Count)
                 SizeToAnalyze*=4; //Normally 4 seconds, now 16 seconds
                 MustExtendParsingDuration=true;
             }
-            #if MEDIAINFO_TRACE
-                if (Temp.Parsers.size()>1)
-                    Element_End0();
-            #endif //MEDIAINFO_TRACE
+            if (Temp.Parsers.size()>1)
+                Element_End0();
 
             if (Temp.Parsers.size()>1)
             {
@@ -4518,6 +4584,23 @@ File__Analyze* File_MpegPs::ChooseParser_Hevc()
     return Parser;
 }
 //---------------------------------------------------------------------------
+File__Analyze* File_MpegPs::ChooseParser_Vvc()
+{
+    //Filling
+    #if defined(MEDIAINFO_VVC_YES)
+        File_Vvc* Parser=new File_Vvc;
+    #else
+        //Filling
+        File__Analyze* Parser=new File_Unknown();
+        Open_Buffer_Init(Parser);
+        Parser->Stream_Prepare(Stream_Video);
+        Parser->Fill(Stream_Video, 0, Video_Codec,  "VVC");
+        Parser->Fill(Stream_Video, 0, Video_Format, "VVC");
+    #endif
+    return Parser;
+}
+
+//---------------------------------------------------------------------------
 File__Analyze* File_MpegPs::ChooseParser_VC1()
 {
     //Filling
@@ -4547,7 +4630,7 @@ File__Analyze* File_MpegPs::ChooseParser_VC1()
 File__Analyze* File_MpegPs::ChooseParser_Avs3V()
 {
     //Filling
-    #if defined(MEDIAINFO_AVSV_YES)
+    #if defined(MEDIAINFO_AVS3V_YES)
         File_Avs3V* Parser = new File_Avs3V;
     #if MEDIAINFO_DEMUX
         if (Config->Demux_Unpacketize_Get())

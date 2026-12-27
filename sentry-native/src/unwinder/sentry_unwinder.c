@@ -1,3 +1,4 @@
+#include "sentry_unwinder.h"
 #include "sentry_boot.h"
 
 #define DEFINE_UNWINDER(Func)                                                  \
@@ -15,6 +16,29 @@
 DEFINE_UNWINDER(libunwindstack);
 DEFINE_UNWINDER(libbacktrace);
 DEFINE_UNWINDER(dbghelp);
+DEFINE_UNWINDER(libunwind);
+DEFINE_UNWINDER(libunwind_mac);
+DEFINE_UNWINDER(psunwind);
+
+void sentry__unwind_init_libunwindstack(void);
+
+#if defined(SENTRY_PLATFORM_LINUX)
+#    define DEFINE_THREAD_UNWINDER(Func)                                       \
+        size_t sentry__unwind_stack_from_thread_##Func(pid_t tid,              \
+            sentry_remote_frame_t *frames, size_t max_frames,                  \
+            sentry_remote_registers_t *registers, bool symbolize)
+
+#    define TRY_THREAD_UNWINDER(Func)                                          \
+        do {                                                                   \
+            size_t rv = sentry__unwind_stack_from_thread_##Func(               \
+                tid, frames, max_frames, registers, symbolize);                \
+            if (rv > 0) {                                                      \
+                return rv;                                                     \
+            }                                                                  \
+        } while (0)
+
+DEFINE_THREAD_UNWINDER(libunwind_remote);
+#endif
 
 static size_t
 unwind_stack(
@@ -28,6 +52,15 @@ unwind_stack(
 #endif
 #ifdef SENTRY_WITH_UNWINDER_DBGHELP
     TRY_UNWINDER(dbghelp);
+#endif
+#ifdef SENTRY_WITH_UNWINDER_LIBUNWIND
+    TRY_UNWINDER(libunwind);
+#endif
+#ifdef SENTRY_WITH_UNWINDER_LIBUNWIND_MAC
+    TRY_UNWINDER(libunwind_mac);
+#endif
+#ifdef SENTRY_WITH_UNWINDER_PS
+    TRY_UNWINDER(psunwind);
 #endif
     return 0;
 }
@@ -43,4 +76,29 @@ sentry_unwind_stack_from_ucontext(
     const sentry_ucontext_t *uctx, void **stacktrace_out, size_t max_len)
 {
     return unwind_stack(NULL, uctx, stacktrace_out, max_len);
+}
+
+#if defined(SENTRY_PLATFORM_LINUX)
+size_t
+sentry__unwind_stack_from_thread(pid_t tid, sentry_remote_frame_t *frames,
+    size_t max_frames, sentry_remote_registers_t *registers, bool symbolize)
+{
+    (void)tid;
+    (void)frames;
+    (void)max_frames;
+    (void)registers;
+    (void)symbolize;
+#    ifdef SENTRY_WITH_UNWINDER_LIBUNWIND_REMOTE
+    TRY_THREAD_UNWINDER(libunwind_remote);
+#    endif
+    return 0;
+}
+#endif
+
+void
+sentry__unwind_init(void)
+{
+#ifdef SENTRY_WITH_UNWINDER_LIBUNWINDSTACK
+    sentry__unwind_init_libunwindstack();
+#endif
 }

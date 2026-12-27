@@ -25,9 +25,6 @@
     #ifndef __WIN32__
         #define __WIN32__ 1
     #endif
-
-#define ZENLIB_NO_WIN9X_SUPPORT // [!] FlylinkDC opt: disable Windows 98 support to all platforms.
-
 #endif
 
 //---------------------------------------------------------------------------
@@ -170,9 +167,10 @@
 // Compiler bugs/unuseful warning
 //***************************************************************************
 
-//MSVC2005 : "deprecated" warning (replacement functions are not in MinGW32 or Borland!)
-#if defined(_MSC_VER) && _MSC_VER >= 1400
-    #pragma warning(disable : 4996)
+//MSVC6 : for(int t=0; t<10; ++t) { do something }; for(int t=0; t<10; ++t) { do something }
+#if defined(_MSC_VER) && _MSC_VER <= 1200
+    #define for if(true)for
+    #pragma warning(disable:4786) // MSVC6 doesn't like typenames longer than 255 chars (which generates an enormous amount of warnings).
 #endif
 
 //***************************************************************************
@@ -209,7 +207,7 @@
 #else /* __cplusplus */
     #include <stddef.h> //for size_t
 #endif /* __cplusplus */
-//[-] FlylinkDC++ Team #include <cstring> //size_t
+#include <cstring> //size_t
 namespace ZenLib
 {
     const std::size_t Error=((std::size_t)(-1));
@@ -368,8 +366,8 @@ typedef unsigned int            intu;
 
 //Windows - MSVC (before Visual Studio 2015)
 #if defined (_MSC_VER) && _MSC_VER < 1900
-    // [-] VC++2015 #define snprintf _snprintf
-    // [-] VC++2015 #define snwprintf _snwprintf
+    #define snprintf _snprintf
+    #define snwprintf _snwprintf
 #endif
 
 } //namespace

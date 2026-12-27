@@ -19,6 +19,7 @@
 #include "ZenLib/Utils.h"
 #include <cmath>
 #include <complex>
+#include <limits>
 //---------------------------------------------------------------------------
 
 namespace ZenLib
@@ -44,9 +45,7 @@ int8u  LittleEndian2int8u  (const char* Liste)
 // Little Endian - 16 bits
 int16s LittleEndian2int16s (const char* Liste)
 {
-    int16s Retour=     (int8s)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[0];
-    return Retour;
+    return (int16s)LittleEndian2int16u(Liste); //Computed unsigned, a left shift of a negative value is undefined
 }
 
 int16u LittleEndian2int16u (const char* Liste)
@@ -60,10 +59,10 @@ int16u LittleEndian2int16u (const char* Liste)
 // Little Endian - 24 bits
 int32s LittleEndian2int24s (const char* Liste)
 {
-    int32s Retour=     (int8s)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[0];
-    return Retour;
+    int32u Retour=LittleEndian2int24u(Liste); //Computed unsigned, a left shift of a negative value is undefined
+    if (Retour&0x00800000)
+        Retour|=0xFF000000; //Sign extension
+    return (int32s)Retour;
 }
 
 int32u LittleEndian2int24u (const char* Liste)
@@ -78,11 +77,7 @@ int32u LittleEndian2int24u (const char* Liste)
 // Little Endian - 32 bits
 int32s LittleEndian2int32s (const char* Liste)
 {
-    int32s Retour=     (int8s)Liste[3];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[0];
-    return Retour;
+    return (int32s)LittleEndian2int32u(Liste); //Computed unsigned, a left shift of a negative value is undefined
 }
 
 int32u LittleEndian2int32u (const char* Liste)
@@ -170,15 +165,7 @@ int64u LittleEndian2int56u (const char* Liste)
 // Little Endian - 64 bits
 int64s LittleEndian2int64s (const char* Liste)
 {
-    int64s Retour=     (int8s)Liste[7];
-    Retour=(Retour<<8)|(int8u)Liste[6];
-    Retour=(Retour<<8)|(int8u)Liste[5];
-    Retour=(Retour<<8)|(int8u)Liste[4];
-    Retour=(Retour<<8)|(int8u)Liste[3];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[0];
-    return Retour;
+    return (int64s)LittleEndian2int64u(Liste); //Computed unsigned, a left shift of a negative value is undefined
 }
 
 int64u LittleEndian2int64u (const char* Liste)
@@ -471,7 +458,7 @@ void int64u2LittleEndian    (char* List, int64u Value)
 
 //---------------------------------------------------------------------------
 // Little Endian - 128 bits
-void int128u2LittleEndian(char* List, const int128u& Value)
+void int128u2LittleEndian(char* List, int128u Value)
 {
     int64u2LittleEndian(List+8, Value.lo);
     int64u2LittleEndian(List  , Value.hi);
@@ -497,9 +484,7 @@ int8u  BigEndian2int8u     (const char* Liste)
 // Big Endian - 16 bits
 int16s BigEndian2int16s    (const char* Liste)
 {
-    int16s Retour=     (int8s)Liste[0];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    return Retour;
+    return (int16s)BigEndian2int16u(Liste); //Computed unsigned, a left shift of a negative value is undefined
 }
 
 int16u BigEndian2int16u    (const char* Liste)
@@ -513,10 +498,10 @@ int16u BigEndian2int16u    (const char* Liste)
 // Big Endian - 24 bits
 int32s BigEndian2int24s    (const char* Liste)
 {
-    int32s Retour=     (int8s)Liste[0];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    return Retour;
+    int32u Retour=BigEndian2int24u(Liste); //Computed unsigned, a left shift of a negative value is undefined
+    if (Retour&0x00800000)
+        Retour|=0xFF000000; //Sign extension
+    return (int32s)Retour;
 }
 
 int32u BigEndian2int24u    (const char* Liste)
@@ -531,11 +516,7 @@ int32u BigEndian2int24u    (const char* Liste)
 // Big Endian - 32 bits
 int32s BigEndian2int32s    (const char* Liste)
 {
-    int32s Retour=     (int8s)Liste[0];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[3];
-    return Retour;
+    return (int32s)BigEndian2int32u(Liste); //Computed unsigned, a left shift of a negative value is undefined
 }
 
 int32u BigEndian2int32u    (const char* Liste)
@@ -551,12 +532,10 @@ int32u BigEndian2int32u    (const char* Liste)
 // Big Endian - 40 bits
 int64s  BigEndian2int40s    (const char* Liste)
 {
-    int64s Retour=     (int8s)Liste[0];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[3];
-    Retour=(Retour<<8)|(int8u)Liste[4];
-    return Retour;
+    int64u Retour=BigEndian2int40u(Liste); //Computed unsigned, a left shift of a negative value is undefined
+    if (Retour&((int64u)1<<39))
+        Retour|=(((int64u)-1)<<40); //Sign extension
+    return (int64s)Retour;
 }
 
 int64u BigEndian2int40u    (const char* Liste)
@@ -573,13 +552,10 @@ int64u BigEndian2int40u    (const char* Liste)
 // Big Endian - 48 bits
 int64s  BigEndian2int48s    (const char* Liste)
 {
-    int64s Retour=     (int8s)Liste[0];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[3];
-    Retour=(Retour<<8)|(int8u)Liste[4];
-    Retour=(Retour<<8)|(int8u)Liste[5];
-    return Retour;
+    int64u Retour=BigEndian2int48u(Liste); //Computed unsigned, a left shift of a negative value is undefined
+    if (Retour&((int64u)1<<47))
+        Retour|=(((int64u)-1)<<48); //Sign extension
+    return (int64s)Retour;
 }
 
 int64u BigEndian2int48u    (const char* Liste)
@@ -597,14 +573,10 @@ int64u BigEndian2int48u    (const char* Liste)
 // Big Endian - 56 bits
 int64s  BigEndian2int56s    (const char* Liste)
 {
-    int64s Retour=     (int8s)Liste[0];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[3];
-    Retour=(Retour<<8)|(int8u)Liste[4];
-    Retour=(Retour<<8)|(int8u)Liste[5];
-    Retour=(Retour<<8)|(int8u)Liste[6];
-    return Retour;
+    int64u Retour=BigEndian2int56u(Liste); //Computed unsigned, a left shift of a negative value is undefined
+    if (Retour&((int64u)1<<55))
+        Retour|=(((int64u)-1)<<56); //Sign extension
+    return (int64s)Retour;
 }
 
 int64u BigEndian2int56u    (const char* Liste)
@@ -623,15 +595,7 @@ int64u BigEndian2int56u    (const char* Liste)
 // Big Endian - 64 bits
 int64s  BigEndian2int64s    (const char* Liste)
 {
-    int64s Retour=(int8s)Liste[0];
-    Retour=(Retour<<8)|(int8u)Liste[1];
-    Retour=(Retour<<8)|(int8u)Liste[2];
-    Retour=(Retour<<8)|(int8u)Liste[3];
-    Retour=(Retour<<8)|(int8u)Liste[4];
-    Retour=(Retour<<8)|(int8u)Liste[5];
-    Retour=(Retour<<8)|(int8u)Liste[6];
-    Retour=(Retour<<8)|(int8u)Liste[7];
-    return Retour;
+    return (int64s)BigEndian2int64u(Liste); //Computed unsigned, a left shift of a negative value is undefined
 }
 
 int64u BigEndian2int64u    (const char* Liste)
@@ -924,7 +888,7 @@ void int64u2BigEndian    (char* List, int64u Value)
 
 //---------------------------------------------------------------------------
 // Big Endian - 128 bits
-void int128u2BigEndian(char* List, const int128u& Value)
+void int128u2BigEndian(char* List, int128u Value)
 {
     int64u2BigEndian(List, Value.hi);
     int64u2BigEndian(List+8, Value.lo);
@@ -971,17 +935,21 @@ void   int64u_int32u (int64u BigInt, int32u &High, int32u &Low)
 // Floats and ints
 int32s float32_int32s (float32 F, bool Rounded)
 {
+    //Not a number
+    if (std::isnan(F))
+        return 0;
+
     //Out of boundaries
-    if (F>=(int32s)0x7FFFFFFF)
-        return (int32s)0x7FFFFFFF;
-    if (F<=(int32s)0x80000000)
-        return (int32s)0x80000000;
+    if (F>=(float32)std::numeric_limits<int32s>::max())
+        return std::numeric_limits<int32s>::max();
+    if (F<=(float32)std::numeric_limits<int32s>::min())
+        return std::numeric_limits<int32s>::min();
 
     //Not rounded
     if (!Rounded)
         return (int32s)F;
     //Rounded
-    int I1=(int)F;
+    int32s I1=(int32s)F;
     if (F-I1>=0.5f)
         return I1+1;
     else
@@ -990,17 +958,21 @@ int32s float32_int32s (float32 F, bool Rounded)
 
 int64s float32_int64s (float32 F, bool Rounded)
 {
+    //Not a number
+    if (std::isnan(F))
+        return 0;
+
     //Out of boundaries
-    if (F>=(int64s)0x7FFFFFFFFFFFFFFFLL)
-        return (int64s)0x7FFFFFFFFFFFFFFFLL;
-    if (F<=(int64s)0x8000000000000000LL)
-        return (int64s)0x8000000000000000LL;
+    if (F>=(float32)std::numeric_limits<int64s>::max())
+        return std::numeric_limits<int64s>::max();
+    if (F<=(float32)std::numeric_limits<int64s>::min())
+        return std::numeric_limits<int64s>::min();
 
     //Not rounded
     if (!Rounded)
         return (int64s)F;
     //Rounded
-    int I1=(int)F;
+    int64s I1=(int64s)F;
     if (F-I1>=0.5f)
         return I1+1;
     else
@@ -1009,11 +981,15 @@ int64s float32_int64s (float32 F, bool Rounded)
 
 int32s float64_int32s (float64 F, bool Rounded)
 {
+    //Not a number
+    if (std::isnan(F))
+        return 0;
+
     //Out of boundaries
-    if (F>=(int32s)0x7FFFFFFF)
-        return (int32s)0x7FFFFFFF;
-    if (F<=(int32s)0x80000000)
-        return (int32s)0x80000000;
+    if (F>=(float64)std::numeric_limits<int32s>::max())
+        return std::numeric_limits<int32s>::max();
+    if (F<=(float64)std::numeric_limits<int32s>::min())
+        return std::numeric_limits<int32s>::min();
 
     //Not rounded
     if (!Rounded)
@@ -1028,11 +1004,15 @@ int32s float64_int32s (float64 F, bool Rounded)
 
 int64s float64_int64s (float64 F, bool Rounded)
 {
+    //Not a number
+    if (std::isnan(F))
+        return 0;
+
     //Out of boundaries
-    if (F>=(int64s)0x7FFFFFFFFFFFFFFFLL)
-        return (int64s)0x7FFFFFFFFFFFFFFFLL;
-    if (F<=(int64s)0x8000000000000000LL)
-        return (int64s)0x8000000000000000LL;
+    if (F>=(float64)std::numeric_limits<int64s>::max())
+        return std::numeric_limits<int64s>::max();
+    if (F<=(float64)std::numeric_limits<int64s>::min())
+        return std::numeric_limits<int64s>::min();
 
     //Not rounded
     if (!Rounded)

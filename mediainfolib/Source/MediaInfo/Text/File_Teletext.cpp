@@ -65,16 +65,14 @@ File_Teletext::File_Teletext()
     //Temp
     PageNumber=0xFF;
     SubCode=0x3F7F;
-    CharacterSubset=0;
-    X=0;
-    Y=0;
-    End=0;
 }
 
 //---------------------------------------------------------------------------
 File_Teletext::~File_Teletext()
 {
-    delete Parser; //Parser=NULL;
+    #if defined(MEDIAINFO_MPEGPS_YES)
+        delete Parser; //Parser=NULL;
+    #endif
 }
 
 //***************************************************************************
@@ -91,18 +89,20 @@ void File_Teletext::Streams_Finish()
 {
     //Filling when it is from MpegPs
     //TODO: filter subtitles and non subtitles, some files have normal teletext in subtitles block.
-    if (Parser)
-    {
-        Parser->Finish();
-        for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
-            for (size_t StreamPos=0; StreamPos<Parser->Count_Get((stream_t)StreamKind); StreamPos++)
-            {
-                Stream_Prepare((stream_t)StreamKind);
-                Merge(*Parser, (stream_t)StreamKind, StreamPos_Last, StreamPos);
-            }
+    #if defined(MEDIAINFO_MPEGPS_YES)
+        if (Parser)
+        {
+            Parser->Finish();
+            for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
+                for (size_t StreamPos=0; StreamPos<Parser->Count_Get((stream_t)StreamKind); StreamPos++)
+                {
+                    Stream_Prepare((stream_t)StreamKind);
+                    Merge(*Parser, (stream_t)StreamKind, StreamPos_Last, StreamPos);
+                }
 
-        return;
-    }
+            return;
+        }
+    #endif
 
     if (Teletexts && !Teletexts->empty())
         for (std::map<int16u, teletext>::iterator Teletext=Teletexts->begin(); Teletext!=Teletexts->end(); ++Teletext)
@@ -220,8 +220,10 @@ void File_Teletext::Read_Buffer_Unsynched()
         }
 
     //Unsynching when it is from MpegPs
-    if (Parser)
-        Parser->Open_Buffer_Unsynch();
+    #if defined(MEDIAINFO_MPEGPS_YES)
+        if (Parser)
+            Parser->Open_Buffer_Unsynch();
+    #endif
 }
 
 //---------------------------------------------------------------------------
@@ -268,10 +270,12 @@ void File_Teletext::Read_Buffer_Continue()
                         Parser->Accept(); //Force to be accepted because there is no other synchronization layer (MustSynchronize set to false)
                     }
                     Element_Code=data_unit_id;
-                    int8u Temp[2];
-                    Temp[0]=0x55;
-                    Temp[1]=0x55;
-                    Demux(Temp, 2, ContentType_MainStream);
+                    #if MEDIAINFO_DEMUX
+                        int8u Temp[2];
+                        Temp[0]=0x55;
+                        Temp[1]=0x55;
+                        Demux(Temp, 2, ContentType_MainStream);
+                    #endif //MEDIAINFO_DEMUX
                     Demux(Data, 43, ContentType_MainStream);
                     Parser->FrameInfo=FrameInfo;
                     Open_Buffer_Continue(Parser, Data, 43);

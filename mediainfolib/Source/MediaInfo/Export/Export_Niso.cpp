@@ -97,6 +97,7 @@ void ComputeSamplingFrequency(Node* Parent, Ztring& Value)
 Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataValues, Ztring ExternalMetaDataConfig)
 {
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
+    bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
 
     Ztring ToReturn;
     for (size_t Pos=0; Pos<MI.Count_Get(Stream_Image); Pos++)
@@ -145,10 +146,14 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                     Node_CoreMain->Add_Attribute("xsi:schemaLocation", string("urn:ebu:metadata-schema:ebucore http") + string(MediaInfoLib::Config.Https_Get() ? "s" : "") + "://www.ebu.ch/metadata/schemas/EBUCore/20171009/ebucore.xsd");
                     Node_CoreMain->Add_Attribute("version", "1.8");
                     Node_CoreMain->Add_Attribute("writingLibraryName", "MediaInfoLib");
-                    Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()));
+                    if (!HideEnvironment)
+                        Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()));
                 }
-                Node_CoreMain->Add_Attribute("dateLastModified", Date);
-                Node_CoreMain->Add_Attribute("timeLastModified", Time);
+                if (!HideEnvironment)
+                {
+                    Node_CoreMain->Add_Attribute("dateLastModified", Date);
+                    Node_CoreMain->Add_Attribute("timeLastModified", Time);
+                }
             }
 
             if (!ExternalMetadata(FileName, ExternalMetadataValues, ExternalMetaDataConfig,
@@ -165,7 +170,8 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
         Node* Node_ObjectIdentifier=Node_BasicDigitalObjectInformation->Add_Child("mix:ObjectIdentifier");
 
         Node_ObjectIdentifier->Add_Child("mix:objectIdentifierType", std::string("MediaInfo"));
-        Node_ObjectIdentifier->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_CompleteName, "mix:objectIdentifierValue");
+        if (!(HideEnvironment && Field_IsEnvironment(MI, Stream_General, General_CompleteName)))
+            Node_ObjectIdentifier->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_CompleteName, "mix:objectIdentifierValue");
 
         if (MI.Get(Stream_General, 0, General_FileSize).To_int64u()>0)
             Node_BasicDigitalObjectInformation->Add_Child("mix:fileSize", MI.Get(Stream_General, 0, General_FileSize));
@@ -205,10 +211,10 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
                     Node* footroom=Component->Add_Child("mix:footroom");
                     footroom->Add_Child("mix:numerator", Ztring::ToZtring(0));
                     int8u BitDepth=MI.Get(Stream_Image, Pos, Image_BitDepth).To_int8u();
-                    if (BitDepth)
+                    if (BitDepth && BitDepth<64)
                     {
                         Node* headroom=Component->Add_Child("mix:headroom");
-                        headroom->Add_Child("mix:numerator", Ztring::ToZtring((1<<BitDepth)-1));
+                        headroom->Add_Child("mix:numerator", Ztring::ToZtring((((int64u)1)<<BitDepth)-1));
                     }
                 }
             }
@@ -299,10 +305,15 @@ Ztring Export_Niso::Transform(MediaInfo_Internal &MI, Ztring ExternalMetadataVal
             Node_Root->Childs.push_back(Node_Extension);
 
         ToReturn+=Ztring().From_UTF8(To_XML(*Node_Root, 0, true, true).c_str());
+        delete Node_Root;
     }
 
     if (ToReturn.empty())
-        ToReturn+=Ztring().From_UTF8(To_XML(*Transform_Header(), 0, true, true).c_str())+=__T("\n");
+    {
+        Node* Node_Root=Transform_Header();
+        ToReturn+=Ztring().From_UTF8(To_XML(*Node_Root, 0, true, true).c_str())+=__T("\n");
+        delete Node_Root;
+    }
 
     //Carriage return
     if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))

@@ -1,202 +1,143 @@
 #include <assert.h>
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __clang__
+#    pragma clang diagnostic push
+#    pragma clang diagnostic ignored "-Wsign-conversion"
+#endif
 #include "../vendor/jsmn.h"
+#ifdef __clang__
+#    pragma clang diagnostic pop
+#endif
 
 #include "sentry_alloc.h"
+#include "sentry_core.h"
 #include "sentry_json.h"
+#include "sentry_slice.h"
 #include "sentry_string.h"
 #include "sentry_utils.h"
 #include "sentry_value.h"
 
-typedef struct {
-    void (*free)(sentry_jsonwriter_t *writer);
-    void (*write_str)(sentry_jsonwriter_t *writer, const char *str);
-    void (*write_buf)(sentry_jsonwriter_t *writer, const char *buf, size_t len);
-    void (*write_char)(sentry_jsonwriter_t *writer, char c);
-    char *(*into_string)(sentry_jsonwriter_t *jw, size_t *len_out);
-} sentry_jsonwriter_ops_t;
+#define SENTRY_JSON_MAX_DEPTH 64
+#define SENTRY_JSON_STRLEN ((size_t)-1)
 
 struct sentry_jsonwriter_s {
-    union {
-        sentry_stringbuilder_t *sb;
-        sentry_filewriter_t *fw;
-    } output;
+    sentry_writer_t *writer;
     uint64_t want_comma;
     uint32_t depth;
     bool last_was_key;
-    bool owns_sb;
-    sentry_jsonwriter_ops_t *ops;
+    bool owns_writer;
+    bool failed;
 };
 
-static void
-jsonwriter_free_sb(sentry_jsonwriter_t *jw)
+static sentry_jsonwriter_t *
+jsonwriter_new(sentry_writer_t *writer, bool owns_writer)
 {
-    if (!jw) {
-        return;
+    if (!writer) {
+        return NULL;
     }
-    if (jw->owns_sb) {
-        sentry__stringbuilder_cleanup(jw->output.sb);
-        sentry_free(jw->output.sb);
+
+    sentry_jsonwriter_t *rv = SENTRY_MAKE(sentry_jsonwriter_t);
+    if (!rv) {
+        if (owns_writer) {
+            sentry__writer_free(writer);
+        }
+        return NULL;
     }
-    sentry_free(jw);
-}
 
-static void
-jsonwriter_free_file(sentry_jsonwriter_t *jw)
-{
-    if (!jw) {
-        return;
-    }
-    sentry_free(jw);
-}
-
-static void
-write_char_sb(sentry_jsonwriter_t *jw, char c)
-{
-    sentry__stringbuilder_append_char(jw->output.sb, c);
-}
-
-static void
-write_str_sb(sentry_jsonwriter_t *jw, const char *str)
-{
-    sentry__stringbuilder_append(jw->output.sb, str);
-}
-
-static void
-write_buf_sb(sentry_jsonwriter_t *jw, const char *buf, size_t len)
-{
-    sentry__stringbuilder_append_buf(jw->output.sb, buf, len);
-}
-
-static void
-write_char_file(sentry_jsonwriter_t *jw, char c)
-{
-    sentry__filewriter_write(jw->output.fw, &c, sizeof(char));
-}
-
-static void
-write_str_file(sentry_jsonwriter_t *jw, const char *str)
-{
-    sentry__filewriter_write(jw->output.fw, str, sizeof(char) * strlen(str));
-}
-
-static void
-write_buf_file(sentry_jsonwriter_t *jw, const char *buf, size_t len)
-{
-    sentry__filewriter_write(jw->output.fw, buf, len);
-}
-
-static char *
-into_string_sb(sentry_jsonwriter_t *jw, size_t *len_out)
-{
-    char *rv = NULL;
-    sentry_stringbuilder_t *sb = jw->output.sb;
-    if (len_out) {
-        *len_out = sb->len;
-    }
-    rv = sentry__stringbuilder_into_string(sb);
-    sentry__jsonwriter_free(jw);
+    rv->writer = writer;
+    rv->want_comma = 0;
+    rv->depth = 0;
+    rv->last_was_key = false;
+    rv->owns_writer = owns_writer;
+    rv->failed = false;
     return rv;
 }
 
-static char *
-into_string_file(sentry_jsonwriter_t *jw, size_t *len_out)
+sentry_jsonwriter_t *
+sentry__jsonwriter_new_writer(sentry_writer_t *writer)
 {
-    (void)jw;
-    assert(!"A file-based jsonwriter can't convert into string");
-
-    *len_out = 0;
-    return NULL;
+    return jsonwriter_new(writer, false);
 }
-
-sentry_jsonwriter_ops_t sb_ops = {
-    .write_char = write_char_sb,
-    .write_str = write_str_sb,
-    .write_buf = write_buf_sb,
-    .free = jsonwriter_free_sb,
-    .into_string = into_string_sb,
-};
 
 sentry_jsonwriter_t *
 sentry__jsonwriter_new_sb(sentry_stringbuilder_t *sb)
 {
-    bool owns_sb = false;
-    if (!sb) {
-        sb = SENTRY_MAKE(sentry_stringbuilder_t);
-        owns_sb = true;
-        sentry__stringbuilder_init(sb);
-    }
-    if (!sb) {
-        return NULL;
-    }
-    sentry_jsonwriter_t *rv = SENTRY_MAKE(sentry_jsonwriter_t);
-    if (!rv) {
-        return NULL;
-    }
-
-    rv->output.sb = sb;
-    rv->want_comma = 0;
-    rv->depth = 0;
-    rv->last_was_key = 0;
-    rv->owns_sb = owns_sb;
-    rv->ops = &sb_ops;
-    return rv;
+    return jsonwriter_new(sentry__writer_new_sb(sb), true);
 }
-
-sentry_jsonwriter_ops_t file_ops = {
-    .free = jsonwriter_free_file,
-    .write_char = write_char_file,
-    .write_str = write_str_file,
-    .write_buf = write_buf_file,
-    .into_string = into_string_file,
-};
 
 sentry_jsonwriter_t *
 sentry__jsonwriter_new_fw(sentry_filewriter_t *fw)
 {
-    bool owns_sb = false;
-    sentry_jsonwriter_t *rv = SENTRY_MAKE(sentry_jsonwriter_t);
-    if (!rv) {
-        return NULL;
-    }
-
-    rv->output.fw = fw;
-    rv->want_comma = 0;
-    rv->depth = 0;
-    rv->last_was_key = 0;
-    rv->owns_sb = owns_sb;
-    rv->ops = &file_ops;
-    return rv;
+    return jsonwriter_new(sentry__writer_new_filewriter(fw, false), true);
 }
 
 void
 sentry__jsonwriter_free(sentry_jsonwriter_t *jw)
 {
-    jw->ops->free(jw);
+    if (!jw) {
+        return;
+    }
+    if (jw->owns_writer) {
+        sentry__writer_free(jw->writer);
+    }
+    sentry_free(jw);
 }
 
 void
 sentry__jsonwriter_reset(sentry_jsonwriter_t *jw)
 {
+    if (!jw) {
+        return;
+    }
+
     jw->want_comma = 0;
     jw->depth = 0;
-    jw->last_was_key = 0;
+    jw->last_was_key = false;
+}
+
+bool
+sentry__jsonwriter_has_failed(const sentry_jsonwriter_t *jw)
+{
+    return !jw || jw->failed || sentry__writer_has_failed(jw->writer);
 }
 
 char *
 sentry__jsonwriter_into_string(sentry_jsonwriter_t *jw, size_t *len_out)
 {
-    return jw->ops->into_string(jw, len_out);
+    if (!jw) {
+        if (len_out) {
+            *len_out = 0;
+        }
+        return NULL;
+    }
+
+    sentry_writer_t *writer = jw->writer;
+    bool owns_writer = jw->owns_writer;
+    bool failed = sentry__jsonwriter_has_failed(jw);
+    jw->writer = NULL;
+    sentry_free(jw);
+
+    if (!owns_writer || failed) {
+        if (len_out) {
+            *len_out = 0;
+        }
+        if (owns_writer) {
+            sentry__writer_free(writer);
+        }
+        return NULL;
+    }
+    return sentry__writer_into_string(writer, len_out);
 }
 
 static bool
 at_max_depth(const sentry_jsonwriter_t *jw)
 {
-    return jw->depth >= 64;
+    return jw->depth >= SENTRY_JSON_MAX_DEPTH;
 }
 
 static void
@@ -215,13 +156,25 @@ set_comma(sentry_jsonwriter_t *jw, bool val)
 static void
 write_char(sentry_jsonwriter_t *jw, char c)
 {
-    jw->ops->write_char(jw, c);
+    if (!sentry__writer_write_char(jw->writer, c)) {
+        jw->failed = true;
+    }
 }
 
 static void
 write_str(sentry_jsonwriter_t *jw, const char *str)
 {
-    jw->ops->write_str(jw, str);
+    if (!sentry__writer_write(jw->writer, str, strlen(str))) {
+        jw->failed = true;
+    }
+}
+
+static void
+write_buf(sentry_jsonwriter_t *jw, const char *buf, size_t len)
+{
+    if (!sentry__writer_write(jw->writer, buf, len)) {
+        jw->failed = true;
+    }
 }
 
 // The Lookup table and algorithm below are adapted from:
@@ -250,21 +203,26 @@ static unsigned char needs_escaping[256] = {
 };
 
 static void
-write_json_str(sentry_jsonwriter_t *jw, const char *str)
+write_json_str(sentry_jsonwriter_t *jw, const char *str, size_t str_len)
 {
     // using unsigned here because utf-8 is > 127 :-)
     const unsigned char *ptr = (const unsigned char *)str;
-    write_char(jw, '"');
-
     const unsigned char *start = ptr;
-    for (; *ptr; ptr++) {
+    const unsigned char *end
+        = str_len == SENTRY_JSON_STRLEN ? NULL : ptr + str_len;
+    for (; (end ? ptr < end : *ptr) && !sentry__jsonwriter_has_failed(jw);
+        ptr++) {
         if (!needs_escaping[*ptr]) {
             continue;
         }
 
-        size_t len = ptr - start;
+        size_t len = (size_t)(ptr - start);
         if (len) {
-            jw->ops->write_buf(jw, (const char *)start, len);
+            write_buf(jw, (const char *)start, len);
+        }
+
+        if (sentry__jsonwriter_has_failed(jw)) {
+            return;
         }
 
         switch (*ptr) {
@@ -298,25 +256,27 @@ write_json_str(sentry_jsonwriter_t *jw, const char *str)
                 snprintf(buf, sizeof(buf), "\\u%04x", *ptr);
                 write_str(jw, buf);
             } else {
-                write_char(jw, *ptr);
+                write_char(jw, (char)*ptr);
             }
+        }
+
+        if (sentry__jsonwriter_has_failed(jw)) {
+            return;
         }
 
         start = ptr + 1;
     }
 
-    size_t len = ptr - start;
+    size_t len = (size_t)(ptr - start);
     if (len) {
-        jw->ops->write_buf(jw, (const char *)start, len);
+        write_buf(jw, (const char *)start, len);
     }
-
-    write_char(jw, '"');
 }
 
 static bool
 can_write_item(sentry_jsonwriter_t *jw)
 {
-    if (at_max_depth(jw)) {
+    if (at_max_depth(jw) || sentry__jsonwriter_has_failed(jw)) {
         return false;
     }
     if (jw->last_was_key) {
@@ -328,7 +288,7 @@ can_write_item(sentry_jsonwriter_t *jw)
     } else {
         set_comma(jw, true);
     }
-    return true;
+    return !sentry__jsonwriter_has_failed(jw);
 }
 
 void
@@ -358,6 +318,26 @@ sentry__jsonwriter_write_int32(sentry_jsonwriter_t *jw, int32_t val)
 }
 
 void
+sentry__jsonwriter_write_int64(sentry_jsonwriter_t *jw, int64_t val)
+{
+    if (can_write_item(jw)) {
+        char buf[24];
+        snprintf(buf, sizeof(buf), "%" PRId64, val);
+        write_str(jw, buf);
+    }
+}
+
+void
+sentry__jsonwriter_write_uint64(sentry_jsonwriter_t *jw, uint64_t val)
+{
+    if (can_write_item(jw)) {
+        char buf[26];
+        snprintf(buf, sizeof(buf), "%" PRIu64, val);
+        write_str(jw, buf);
+    }
+}
+
+void
 sentry__jsonwriter_write_double(sentry_jsonwriter_t *jw, double val)
 {
     if (can_write_item(jw)) {
@@ -378,12 +358,21 @@ sentry__jsonwriter_write_double(sentry_jsonwriter_t *jw, double val)
 void
 sentry__jsonwriter_write_str(sentry_jsonwriter_t *jw, const char *val)
 {
+    sentry__jsonwriter_write_str_n(jw, val, SENTRY_JSON_STRLEN);
+}
+
+void
+sentry__jsonwriter_write_str_n(
+    sentry_jsonwriter_t *jw, const char *val, size_t val_len)
+{
     if (!val) {
         sentry__jsonwriter_write_null(jw);
         return;
     }
     if (can_write_item(jw)) {
-        write_json_str(jw, val);
+        write_char(jw, '"');
+        write_json_str(jw, val, val_len);
+        write_char(jw, '"');
     }
 }
 
@@ -412,7 +401,9 @@ void
 sentry__jsonwriter_write_key(sentry_jsonwriter_t *jw, const char *val)
 {
     if (can_write_item(jw)) {
-        write_json_str(jw, val);
+        write_char(jw, '"');
+        write_json_str(jw, val, SENTRY_JSON_STRLEN);
+        write_char(jw, '"');
         write_char(jw, ':');
         jw->last_was_key = true;
     }
@@ -480,7 +471,7 @@ read_escaped_unicode_char(const char *buf)
 }
 
 static bool
-decode_string_inplace(char *buf)
+decode_string_inplace(char *buf, size_t *len_out)
 {
     const char *input = buf;
     char *output = buf;
@@ -529,9 +520,7 @@ decode_string_inplace(char *buf)
                 return false;
             }
 
-            if (uchar) {
-                output += sentry__unichar_to_utf8(uchar, output);
-            }
+            output += sentry__unichar_to_utf8((uint32_t)uchar, output);
             break;
         }
         default:
@@ -541,13 +530,74 @@ decode_string_inplace(char *buf)
 
 #undef SIMPLE_ESCAPE
 
+    if (len_out) {
+        *len_out = (size_t)(output - buf);
+    }
     *output = 0;
+    return true;
+}
+
+static bool
+parse_number(sentry_slice_t slice, sentry_value_t *value_out)
+{
+    char number_buf[32];
+    char *number = number_buf;
+    if (slice.len < sizeof(number_buf)) {
+        // stack buffer is sufficient for any SDK-supplied numbers
+        sentry__slice_to_buffer(slice, number_buf, sizeof(number_buf));
+    } else {
+        // heap fallback for longer external numbers
+        number = sentry__slice_to_owned(slice);
+        if (!number) {
+            return false;
+        }
+    }
+
+    bool success = false;
+    char *endptr = NULL;
+    sentry_value_t rv = sentry_value_new_null();
+    errno = 0;
+
+    if (number[0] == '-') {
+        const long long ll_val = strtoll(number, &endptr, 10);
+        if (endptr == number + slice.len && errno == 0) {
+            if (ll_val >= INT32_MIN && ll_val <= INT32_MAX) {
+                rv = sentry_value_new_int32((int32_t)ll_val);
+            } else {
+                rv = sentry_value_new_int64((int64_t)ll_val);
+            }
+            success = true;
+        }
+    } else {
+        const unsigned long long ull_val = strtoull(number, &endptr, 10);
+        if (endptr == number + slice.len && errno == 0) {
+            if (ull_val <= INT32_MAX) {
+                rv = sentry_value_new_int32((int32_t)ull_val);
+            } else if (ull_val <= INT64_MAX) {
+                rv = sentry_value_new_int64((int64_t)ull_val);
+            } else {
+                rv = sentry_value_new_uint64((uint64_t)ull_val);
+            }
+            success = true;
+        }
+    }
+
+    // Both failed, fallback to double
+    if (!success) {
+        double val = sentry__strtod_c(number, NULL);
+        rv = sentry_value_new_double(val);
+    }
+
+    if (number != number_buf) {
+        sentry_free(number);
+    }
+    *value_out = rv;
     return true;
 }
 
 static size_t
 tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
-    sentry_value_t *value_out)
+    size_t depth, sentry_value_t *value_out)
 {
     size_t offset = 0;
 
@@ -555,7 +605,7 @@ tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
 #define NESTED_PARSE(Target)                                                   \
     do {                                                                       \
         size_t child_consumed = tokens_to_value(                               \
-            tokens + offset, token_count - offset, buf, Target);               \
+            tokens + offset, token_count - offset, buf, depth + 1, Target);    \
         if (child_consumed == (size_t)-1) {                                    \
             goto error;                                                        \
         }                                                                      \
@@ -582,11 +632,10 @@ tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
             rv = sentry_value_new_null();
             break;
         default: {
-            double val = sentry__strtod_c(buf + root->start, NULL);
-            if (val == (double)(int32_t)val) {
-                rv = sentry_value_new_int32((int32_t)val);
-            } else {
-                rv = sentry_value_new_double(val);
+            sentry_slice_t slice
+                = { buf + root->start, (size_t)(root->end - root->start) };
+            if (!parse_number(slice, &rv)) {
+                goto error;
             }
             break;
         }
@@ -595,9 +644,10 @@ tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
     }
     case JSMN_STRING: {
         char *string = sentry__string_clone_n_unchecked(
-            buf + root->start, root->end - root->start);
-        if (decode_string_inplace(string)) {
-            rv = sentry__value_new_string_owned(string);
+            buf + root->start, (size_t)(root->end - root->start));
+        size_t string_len = 0;
+        if (decode_string_inplace(string, &string_len)) {
+            rv = sentry__value_new_string_owned_n(string, string_len);
         } else {
             sentry_free(string);
             rv = sentry_value_new_null();
@@ -605,6 +655,9 @@ tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
         break;
     }
     case JSMN_OBJECT: {
+        if (depth >= SENTRY_JSON_MAX_DEPTH) {
+            goto error;
+        }
         rv = sentry_value_new_object();
         for (int i = 0; i < root->size; i++) {
             jsmntok_t *token = POP();
@@ -616,8 +669,8 @@ tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
             NESTED_PARSE(&child);
 
             char *key = sentry__string_clone_n_unchecked(
-                buf + token->start, token->end - token->start);
-            if (decode_string_inplace(key)) {
+                buf + token->start, (size_t)(token->end - token->start));
+            if (decode_string_inplace(key, NULL)) {
                 sentry_value_set_by_key(rv, key, child);
             } else {
                 sentry_value_decref(child);
@@ -627,6 +680,9 @@ tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
         break;
     }
     case JSMN_ARRAY: {
+        if (depth >= SENTRY_JSON_MAX_DEPTH) {
+            goto error;
+        }
         rv = sentry_value_new_list();
         for (int i = 0; i < root->size; i++) {
             sentry_value_t child;
@@ -637,6 +693,8 @@ tokens_to_value(jsmntok_t *tokens, size_t token_count, const char *buf,
     }
     case JSMN_UNDEFINED:
         break;
+    default:
+        goto error;
     }
 
 #undef POP
@@ -651,33 +709,40 @@ error:
 }
 
 sentry_value_t
-sentry__value_from_json(const char *buf, size_t buflen)
+sentry_value_from_json(const char *buf, size_t buflen)
 {
     int token_count;
     jsmn_parser jsmn_p;
 
     jsmn_init(&jsmn_p);
     token_count = jsmn_parse(&jsmn_p, buf, buflen, NULL, 0);
-    if (token_count <= 0) {
+    if (token_count <= 0
+        || (size_t)token_count > SIZE_MAX / sizeof(jsmntok_t)) {
         return sentry_value_new_null();
     }
 
-    jsmntok_t *tokens = sentry_malloc(sizeof(jsmntok_t) * token_count);
+    jsmntok_t *tokens
+        = sentry_malloc(sizeof(jsmntok_t) * (size_t)(token_count));
+    if (!tokens) {
+        return sentry_value_new_null();
+    }
     jsmn_init(&jsmn_p);
-    token_count = jsmn_parse(&jsmn_p, buf, buflen, tokens, token_count);
+    token_count
+        = jsmn_parse(&jsmn_p, buf, buflen, tokens, (unsigned int)(token_count));
     if (token_count <= 0) {
         sentry_free(tokens);
         return sentry_value_new_null();
     }
 
-    sentry_value_t value_out;
+    sentry_value_t value_out = sentry_value_new_null();
     size_t tokens_consumed
-        = tokens_to_value(tokens, (size_t)token_count, buf, &value_out);
+        = tokens_to_value(tokens, (size_t)token_count, buf, 0, &value_out);
     sentry_free(tokens);
 
     if (tokens_consumed == (size_t)token_count) {
         return value_out;
     } else {
+        sentry_value_decref(value_out);
         return sentry_value_new_null();
     }
 }

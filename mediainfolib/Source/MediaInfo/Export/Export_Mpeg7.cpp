@@ -145,6 +145,20 @@ static bool Mpeg7_TimeToISO_Isvalid(const Ztring& TimePoint)
 }
 
 //---------------------------------------------------------------------------
+//File with a File Type box, or a QuickTime image or archive (all "MPEG-4" before the names by brand)
+static bool Mpeg7_IsMpeg4(MediaInfo_Internal &MI)
+{
+    const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
+    if (Format==__T("MP4") || Format==__T("Motion JPEG 2000"))
+        return true;
+    if (Format==__T("QuickTime"))
+        return !MI.Get(Stream_General, 0, General_CodecID).empty();
+    if (Format==__T("HEIF"))
+        return MI.Get(Stream_General, 0, General_Format_Profile)==__T("HEIF Sequence");
+    return false;
+}
+
+//---------------------------------------------------------------------------
 const Char* Mpeg7_Type(MediaInfo_Internal &MI) //TO ADAPT
 {
     if (MI.Count_Get(Stream_Image)>1)
@@ -165,7 +179,7 @@ const Char* Mpeg7_Type(MediaInfo_Internal &MI) //TO ADAPT
 
     //Not known
     const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
-    if (Format==__T("AVI") || Format==__T("DV") || Format==__T("MPEG-4") || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
+    if (Format==__T("AVI") || Format==__T("DV") || Mpeg7_IsMpeg4(MI) || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
         return __T("Video");
     if (Format==__T("MPEG Audio") || Format==__T("Wave"))
         return __T("Audio");
@@ -198,7 +212,7 @@ int32u Mpeg7_ContentCS_termID(MediaInfo_Internal &MI, size_t)
 
     //Not known
     const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
-    if (Format==__T("AVI") || Format==__T("DV") || Format==__T("MPEG-4") || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
+    if (Format==__T("AVI") || Format==__T("DV") || Mpeg7_IsMpeg4(MI) || Format==__T("MPEG-PS") || Format==__T("MPEG-TS") || Format==__T("QuickTime") || Format==__T("Windows Media"))
         return 40200;
     if (Format==__T("MPEG Audio") || Format==__T("Wave"))
         return 10000;
@@ -223,6 +237,8 @@ Ztring Mpeg7_ContentCS_Name(int32u termID, MediaInfo_Internal &MI, size_t) //xxy
                     break;
         case 50 : return __T("Text");
     }
+    if (MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(MI, Stream_General, General_FileExtension))
+        return Ztring();
     return MI.Get(Stream_General, 0, General_FileExtension);
 }
 
@@ -231,11 +247,10 @@ int32u Mpeg7_FileFormatCS_termID_MediaInfo(MediaInfo_Internal &MI)
 {
     const Ztring &Format=MI.Get(Stream_General, 0, General_Format);
 
-    if (Format==__T("MPEG-4"))
+    if (Mpeg7_IsMpeg4(MI))
     {
-        const Ztring &Format_Profile=MI.Get(Stream_General, 0, General_Format_Profile);
         int32u termID;
-        if (Format_Profile==__T("QuickTime"))
+        if (MI.Get(Stream_General, 0, General_CodecID)==__T("qt  "))
             termID=160000;
         else
             termID=50000;
@@ -349,7 +364,7 @@ int32u Mpeg7_FileFormatCS_termID(MediaInfo_Internal &MI, size_t)
         return 30200;
     if (Format==__T("PNG"))
         return 150000;
-    if (Format==__T("QuickTime"))
+    if (Format==__T("QuickTime") && !Mpeg7_IsMpeg4(MI))
         return 160000;
     if (Format==__T("TIFF"))
         return 180000;
@@ -1666,8 +1681,8 @@ void Mpeg7_Create_StreamID(Node* N, bool Extended, MediaInfo_Internal& MI, strea
         Main=StreamID.substr(0, Pos);
         Sub=StreamID.substr(Pos+1);
         auto Pos2=Sub.find(__T('-'));
-        if (Pos!=(size_t)-1)
-            Sub.resize(Pos); // Removing other subIDs
+        if (Pos2!=(size_t)-1)
+            Sub.resize(Pos2); // Removing other subIDs
     }
     else
         Main=StreamID;
@@ -2382,6 +2397,8 @@ void Mpeg7_Transform(Node* Node_MultimediaContent, MediaInfo_Internal& MI, size_
             Ztring Extension=MI.Get(Stream_General, 0, General_FileExtension);
             if (!Extension.empty())
                 FileName+=__T('.')+Extension;
+            if (MediaInfoLib::Config.Inform_HideEnvironment_Get() && Field_IsEnvironment(MI, Stream_General, General_FileName))
+                FileName.clear(); //Title is mandatory
               Node_Creation->Add_Child("mpeg7:Title", FileName);
         }
 
@@ -2710,17 +2727,18 @@ Ztring Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
         Node_DescriptionMetadata->Add_Child("mpeg7:PublicIdentifier", UMID, "type", std::string("UMID"));
     }
 
+    bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
     Ztring FileName=MI.Get(Stream_General, 0, General_FileName);
     Ztring Extension=MI.Get(Stream_General, 0, General_FileExtension);
     if (!Extension.empty())
         FileName+=__T('.')+Extension;
-    if (!FileName.empty())
+    if (!FileName.empty() && !(HideEnvironment && Field_IsEnvironment(MI, Stream_General, General_FileName)))
        Node_DescriptionMetadata->Add_Child("mpeg7:PrivateIdentifier", FileName);
 
     //Current date/time is ISO format
     time_t Time=time(NULL);
     Ztring TimeS; TimeS.Date_From_Seconds_1970((int32u)Time);
-    if (!TimeS.empty())
+    if (!TimeS.empty() && !HideEnvironment)
     {
         TimeS.FindAndReplace(__T("UTC "), __T(""));
         TimeS.FindAndReplace(__T(" "), __T("T"));
@@ -2728,8 +2746,11 @@ Ztring Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
         Node_DescriptionMetadata->Add_Child("mpeg7:CreationTime", TimeS);
     }
 
-    Node* Node_Instrument=Node_DescriptionMetadata->Add_Child("mpeg7:Instrument");
-    Node_Instrument->Add_Child("mpeg7:Tool")->Add_Child("mpeg7:Name", MediaInfoLib::Config.Info_Version_Get());
+    if (!HideEnvironment)
+    {
+        Node* Node_Instrument=Node_DescriptionMetadata->Add_Child("mpeg7:Instrument");
+        Node_Instrument->Add_Child("mpeg7:Tool")->Add_Child("mpeg7:Name", MediaInfoLib::Config.Info_Version_Get());
+    }
 
     //Description - CreationDescription
     Node* Node_Description=Node_Mpeg7->Add_Child("mpeg7:Description", "", "xsi:type", "ContentEntityType");
@@ -2772,6 +2793,7 @@ Ztring Export_Mpeg7::Transform(MediaInfo_Internal &MI, size_t Version)
 
     //Transform
     Ztring ToReturn=Ztring().From_UTF8(To_XML(*Node_Mpeg7, 0, true, true).c_str());
+    delete Node_Mpeg7;
 
     //Find and replace
     ZtringListList ToReplace=MediaInfoLib::Config.Inform_Replace_Get_All();

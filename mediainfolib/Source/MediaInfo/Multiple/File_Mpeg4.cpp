@@ -47,6 +47,7 @@
 #include "ZenLib/Format/Http/Http_Utils.h"
 #include <algorithm>    // std::sort
 #include <cfloat>       // DBL_MAX
+#include <set>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -59,8 +60,8 @@ namespace MediaInfoLib
 namespace Elements
 {
     const int64u free=0x66726565;
+    const int64u ftyp=0x66747970;
     const int64u mdat=0x6D646174;
-    const int64u moov_meta______=0x2D2D2D2D;
     const int64u moov_meta___ART=0xA9415254;
     const int64u moov_meta___alb=0xA9616C62;
     const int64u moov_meta___ard=0xA9617264;
@@ -112,7 +113,6 @@ namespace Elements
     const int64u moov_meta__cnID=0x636E4944;
     const int64u moov_meta__cpil=0x6370696C;
     const int64u moov_meta__cprt=0x63707274;
-    const int64u moov_meta__covr=0x636F7672;
     const int64u moov_meta__desc=0x64657363;
     const int64u moov_meta__disk=0x6469736B;
     const int64u moov_meta__dscp=0x64736370;
@@ -134,8 +134,6 @@ namespace Elements
     const int64u moov_meta__purd=0x70757264;
     const int64u moov_meta__purl=0x7075726C;
     const int64u moov_meta__rate=0x72617465;
-    const int64u moov_meta__rndu=0x726E6475;
-    const int64u moov_meta__rpdu=0x72706475;
     const int64u moov_meta__rtng=0x72746E67;
     const int64u moov_meta__sdes=0x73646573;
     const int64u moov_meta__sfID=0x73664944;
@@ -158,9 +156,6 @@ namespace Elements
     const int64u moov_meta__tvsn=0x7476736E;
     const int64u moov_meta__xid_=0x78696420;
     const int64u moov_meta__year=0x79656172;
-    const int64u moov_meta__yyrc=0x79797263;
-    const int64u moov_trak_mdia_hdlr_alis=0x616C6973;
-    const int64u moov_trak_mdia_hdlr_hint=0x68696E74;
     const int64u skip=0x736B6970;
     const int64u uuid=0x75756964;
     const int64u wide=0x77696465;
@@ -313,6 +308,7 @@ extern const char* Mpeg4_chan_Layout(int16u Ordering);
 //---------------------------------------------------------------------------
 const char* Mpegv_colour_primaries(int8u colour_primaries);
 const char* Mpegv_transfer_characteristics(int8u transfer_characteristics);
+std::string Mpegv_colour_description(const char* Name, int64u Value);
 const char* Mpegv_matrix_coefficients(int8u matrix_coefficients);
 const char* Mpegv_matrix_coefficients_ColorSpace(int8u matrix_coefficients);
 const char* Avs3V_matrix_coefficients(int8u matrix_coefficients);
@@ -324,10 +320,10 @@ const char* Avs3V_matrix_coefficients(int8u matrix_coefficients);
 //---------------------------------------------------------------------------
 File_Mpeg4::File_Mpeg4()
     :File__Analyze(), File__HasReferences(),
-    File_Buffer_Size_Hint_Pointer{}, FrameCount_MaxPerStream{}, List{}, Version_Temp{}, channelcount{}, mdat_Pos_Max{}, mdat_Pos_Temp{}, 
-    meta_iprp_ipco_Buffer_Size{}, moof_base_data_offset{}, moof_traf_default_sample_duration{}, moof_traf_default_sample_size{},
-    moov_cmov_dcom_Compressor{}, moov_meta_hdlr_Type{}, moov_trak_mdia_minf_stbl_stsd_Pos{}, moov_trak_mdia_minf_stbl_stsz_Pos{},
-    moov_trak_tkhd_DisplayAspectRatio{}, moov_trak_tkhd_Height{}, moov_trak_tkhd_Rotation{}, moov_trak_tkhd_Width{}, moov_udta_meta_keys_ilst_Pos{}
+    List{}, moov_cmov_dcom_Compressor{}, moov_meta_hdlr_Type{}, moov_trak_mdia_minf_stbl_stsd_Pos{}, moov_trak_mdia_minf_stbl_stsz_Pos{},
+    moov_trak_tkhd_Width{}, moov_trak_tkhd_Height{}, moov_trak_tkhd_DisplayAspectRatio{}, moov_trak_tkhd_Rotation{}, moov_udta_meta_keys_ilst_Pos{},
+    moof_base_data_offset{}, FrameCount_MaxPerStream{}, moof_traf_default_sample_duration{}, moof_traf_default_sample_size{},
+    meta_iprp_ipco_Buffer_Size{}, channelcount{}, Version_Temp{}, File_Buffer_Size_Hint_Pointer{}, mdat_Pos_Temp{}, mdat_Pos_Max{}
 {
     //Configuration
     ParserName="MPEG-4";
@@ -344,6 +340,9 @@ File_Mpeg4::File_Mpeg4()
 
     DataMustAlwaysBeComplete=false;
 
+    //In
+    Jp2_StreamKind=Stream_Image;
+
     //Temp
     mdat_MustParse=false;
     moov_mvhd_TimeScale=1;
@@ -351,22 +350,32 @@ File_Mpeg4::File_Mpeg4()
     FirstMdatPos=(int64u)-1;
     LastMdatPos=0;
     FirstMoovPos=(int64u)-1;
+    mdat_FirstPass_Resume=(int64u)-1;
+    mdat_SamplesParsedEarly=false;
+    Adpcm_SizesAreFixed=false;
+    moov_mvex_IsPresent=false;
     MajorBrand=0x00000000;
+    ftyp_IsBeyondFileEnd=false;
     IsSecondPass=false;
     IsParsing_mdat=false;
+    moov_cmov_cmvd_IsParsed=false;
     IsFragmented=false;
     StreamOrder=0;
     meta_pitm_item_ID=(int32u)-1;
+    meta_iref_IsParsed=false;
+    NonRealTimeMeta_DropFrame=(int8u)-1;
     meta_iprp_ipco_Buffer=NULL;
     moov_trak_mdia_minf_stbl_stsd_Pos=0;
     moov_trak_tkhd_TrackID=(int32u)-1;
+    moov_trak_tkhd_ParsedFirst_Offset=(int64u)-1;
+    Stream=Streams.end();
     mdat_Pos_NormalParsing=false;
     moof_traf_base_data_offset=(int64u)-1;
     data_offset_present=true;
     #if MEDIAINFO_NEXTPACKET
         ReferenceFiles_IsParsing=false;
     #endif //MEDIAINFO_NEXTPACKET
-    mdat_Pos_Temp_ToJump=NULL;
+    mdat_Pos_Offset_ToJump=0;
     #if MEDIAINFO_DEMUX
         TimeCode_FrameOffset=0;
         TimeCode_DtsOffset=0;
@@ -409,13 +418,18 @@ void File_Mpeg4::Streams_Accept_jp2(bool IsJp2)
 {
     //Warning: this method can be called several times
 
-    if (IsSub || StreamKind_Last != Stream_General || !(IsJp2 || MajorBrand==0x6A703220 || MajorBrand==0x6a707820)) //"jp2 "
+    if ((IsSub && Jp2_StreamKind!=Stream_Image) || StreamKind_Last != Stream_General || !(IsJp2 || MajorBrand==0x6A703220 || MajorBrand==0x6a707820)) //"jp2 "
         return;
 
-    StreamSource=IsStream; //TODO: do the difference between raw stream and sequence of files with file count being frame count
-    TestContinuousFileNames();
+    if (IsSub) //e.g. a cover
+        Stream_Prepare(Stream_Image);
+    else
+    {
+        StreamSource=IsStream; //TODO: do the difference between raw stream and sequence of files with file count being frame count
+        TestContinuousFileNames();
 
-    Stream_Prepare((Config->File_Names.size()>1 || Config->File_IsReferenced_Get())?Stream_Video:Stream_Image);
+        Stream_Prepare((Config->File_Names.size()>1 || Config->File_IsReferenced_Get())?Stream_Video:Stream_Image);
+    }
     Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format), "JPEG 2000");
     if (StreamKind_Last==Stream_Video)
         Fill(Stream_Video, StreamPos_Last, Video_FrameCount, Config->File_Names.size());
@@ -424,10 +438,12 @@ void File_Mpeg4::Streams_Accept_jp2(bool IsJp2)
 //---------------------------------------------------------------------------
 void File_Mpeg4::Streams_Finish()
 {
+    #if defined(MEDIAINFO_JPEGXL_YES)
+        if (JpegXL_IsPresent)
+            JpegXL_Finish();
+    #endif
     #if MEDIAINFO_DEMUX
                 //Handling of multiple frames in one block
-        if (Config->Demux_Unpacketize_Get())
-         {
         streams::iterator Stream_Temp = Streams.find((int32u)Element_Code);
         if (Stream_Temp != Streams.end() && Stream_Temp->second.Demux_EventWasSent)
              {
@@ -437,8 +453,8 @@ void File_Mpeg4::Streams_Finish()
                  return;
             Stream_Temp->second.Demux_EventWasSent = false;
             }
-        }
     #endif //MEDIAINFO_DEMUX
+    Frame_Count_NotParsedIncluded=(int64u)-1; //Number of the last parsed sample of any stream, it must not be used as the frame count of the audio or video stream
     #if defined(MEDIAINFO_REFERENCES_YES) && MEDIAINFO_NEXTPACKET
         //Locators only
         if (ReferenceFiles_IsParsing)
@@ -463,7 +479,7 @@ void File_Mpeg4::Streams_Finish()
                 File__Analyze* Parser=Stream->second.Parsers[Pos];
                 if (!Parser)
                     continue;
-                Parser->Finish();
+                Finish(Parser);
                 if (Parser->Count_Get(Stream_Text))
                 {
                     Stream_Prepare(Stream_Text);
@@ -494,6 +510,19 @@ void File_Mpeg4::Streams_Finish()
 
     //For each stream
     vector<size_t> ToDelete_StreamPos;
+    std::map<int32u, size_t> Image_StreamPos; //Image stream position per item ID
+    grids Grids;
+    Streams_Finish_Grid_Prepare(Grids);
+    for (const auto& Item : Streams)
+        if (Item.second.IsImage && Item.second.StreamKind!=Stream_Video && Grids.SkippedTiles.find(Item.first)==Grids.SkippedTiles.end()) //HEIF item without stream yet
+        {
+            moov_trak_tkhd_TrackID=Item.first;
+            meta_CreateStream();
+        }
+    #if MEDIAINFO_CONFORMANCE
+        conformance_errors pixi_Errors; //Pixel information boxes not matching the bit depth of their stream, filled once the streams are final
+        conformance_errors ctts_Errors; //Composition offsets giving several samples the same presentation time, filled once the streams are final
+    #endif //MEDIAINFO_CONFORMANCE
     streams::iterator Temp=Streams.begin();
     while (Temp!=Streams.end())
     {
@@ -501,10 +530,33 @@ void File_Mpeg4::Streams_Finish()
         StreamKind_Last=Temp->second.StreamKind;
         StreamPos_Last=Temp->second.StreamPos;
 
+        if (Grids.SkippedTiles.find(Temp->first)!=Grids.SkippedTiles.end()) //HEIF tile hidden by its grid, its stream (if any) is only removed
+        {
+            if (StreamKind_Last==Stream_Video)
+                ToDelete_StreamPos.push_back(StreamPos_Last);
+            ++Temp;
+            continue;
+        }
+
         if (StreamKind_Last==Stream_Max && !Temp->second.MetaFor.empty())
         {
             ++Temp;
             continue;
+        }
+        if (StreamKind_Last==Stream_Video && !Temp->second.Transforms.empty())
+        {
+            //irot and imir combined in their association order, as a clockwise rotation then left and right exchanged
+            int8u Rotation=0;
+            bool Mirror=false;
+            for (const auto& Transform : Temp->second.Transforms)
+            {
+                const int8u Transform_Rotation=Transform.second&3;
+                Rotation=(Mirror?(Rotation-Transform_Rotation):(Rotation+Transform_Rotation))&3;
+                if (Transform.second&4)
+                    Mirror=!Mirror;
+            }
+            static const int8u Orientations[2][4]={{1, 6, 3, 8}, {2, 5, 4, 7}}; //Exif orientation
+            Fill_Orientation(Stream_Video, StreamPos_Last, Orientations[Mirror][Rotation], Temp->second.irot_Found);
         }
         if (Temp->second.hdlr_SubType && (StreamPos_Last==(size_t)-1 || Retrieve_Const(Stream_Other, StreamPos_Last, Other_Type).empty()))
         {
@@ -535,26 +587,38 @@ void File_Mpeg4::Streams_Finish()
         if (StreamKind_Last==Stream_Video && Temp->second.Nclc)
         {
             const auto& Nclc=*Temp->second.Nclc;
-            Fill(Stream_Video, StreamPos_Last, Video_colour_description_present, "Yes");
-            Fill(Stream_Video, StreamPos_Last, Video_colour_primaries, Mpegv_colour_primaries(Nclc.colour_primaries));
-            Fill(Stream_Video, StreamPos_Last, Video_transfer_characteristics, Mpegv_transfer_characteristics(Nclc.transfer_characteristics));
+            auto Nclc_Fill=[&](video Parameter, const string& Value, bool Icc_HasPrecedence, bool Nclc_HasPrecedence)
+            {
+                if (Value.empty())
+                    return;
+                const auto& Previous=Retrieve_Const(Stream_Video, StreamPos_Last, Parameter);
+                if (Icc_HasPrecedence || Previous==Ztring().From_UTF8(Value))
+                    return;
+                Fill(Stream_Video, StreamPos_Last, Parameter, Value, true, Nclc_HasPrecedence);
+            };
+            const auto Icc_IsPresent=Temp->second.Icc_IsPresent;
             const char* matrix_coefficients_String;
             if (Retrieve_Const(Stream_Video, StreamPos_Last, Video_CodecID)==__T("avs3"))
                 matrix_coefficients_String=Avs3V_matrix_coefficients(Nclc.matrix_coefficients);
             else
                 matrix_coefficients_String=Mpegv_matrix_coefficients(Nclc.matrix_coefficients);
-            Fill(Stream_Video, StreamPos_Last, Video_matrix_coefficients, matrix_coefficients_String);
+
+            //Color primaries and transfer characteristics from the ICC profile have precedence, matrix coefficients and range are about the coded samples so the ones from the ICC profile are replaced
+            Nclc_Fill(Video_colour_description_present, "Yes", false, false);
+            Nclc_Fill(Video_colour_primaries, Mpegv_colour_description(Mpegv_colour_primaries(Nclc.colour_primaries), Nclc.colour_primaries), Icc_IsPresent && !Retrieve_Const(Stream_Video, StreamPos_Last, Video_colour_primaries).empty(), false);
+            Nclc_Fill(Video_transfer_characteristics, Mpegv_colour_description(Mpegv_transfer_characteristics(Nclc.transfer_characteristics), Nclc.transfer_characteristics), Icc_IsPresent && (Temp->second.Icc_Gamma_IsPresent || !Retrieve_Const(Stream_Video, StreamPos_Last, Video_transfer_characteristics).empty()), false);
+            Nclc_Fill(Video_matrix_coefficients, Mpegv_colour_description(matrix_coefficients_String, Nclc.matrix_coefficients), false, Icc_IsPresent);
             if (Nclc.matrix_coefficients!=2)
                 Fill(Stream_Video, StreamPos_Last, Video_ColorSpace, Mpegv_matrix_coefficients_ColorSpace(Nclc.matrix_coefficients), Unlimited, true, true);
             if (Nclc.HasFlags)
-                Fill(Stream_Video, StreamPos_Last, Video_colour_range, Nclc.full_range_flag?"Full":"Limited");
+                Nclc_Fill(Video_colour_range, Nclc.full_range_flag?"Full":"Limited", false, Icc_IsPresent);
         }
 
         //if (Temp->second.stsz_StreamSize)
         //    Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize), Temp->second.stsz_StreamSize);
 
         //flags and references
-        if (StreamKind_Last != Stream_Menu)
+        if (StreamKind_Last != Stream_Menu && StreamKind_Last != Stream_General) // General is used by metadata items (e.g. Exif in HEIF), merged with the file metadata
         {
             Ztring TempString;
             std::vector<int32u>::iterator TrackID;
@@ -757,7 +821,11 @@ void File_Mpeg4::Streams_Finish()
                 for (TrackID = Temp->second.Meta.begin(); TrackID != Temp->second.Meta.end(); ++TrackID)
                 {
                     if (Streams[*TrackID].Parsers.size()==1)
+                    {
+                        if (StreamKind_Last==Stream_Video && Streams[*TrackID].Parsers[0]->Count_Get(Stream_Video))
+                            DolbyVision_Metadata_Check(*this, StreamPos_Last, *Streams[*TrackID].Parsers[0], 0, StreamPos_Last);
                         Merge(*Streams[*TrackID].Parsers[0], Stream_Video, 0, StreamPos_Last);
+                    }
                     if (TempString.size()) TempString.append(__T(","));
                     TempString.append(Ztring().From_Number(*TrackID));
                 }
@@ -900,32 +968,52 @@ void File_Mpeg4::Streams_Finish()
             }
         }
 
+        //Presentation times
+        int64s PresentationTime_First=INT64_MAX;
+        int64u PresentationDuration_Min=(int64u)-1, PresentationDuration_Max=0, PresentationTime_Duplicates=0;
+        if (Temp->second.ctts_HasOffset)
+            Temp->second.PresentationTimes(File_Size, PresentationTime_First, PresentationDuration_Min, PresentationDuration_Max, PresentationTime_Duplicates);
+        else if (!Temp->second.stts.empty())
+            PresentationTime_First=(int64s)Temp->second.tfdt_First; //Same as the decoding time
+
         //Edit Lists
-        float64 Delay=0;
+        float64 Delay=0; //Position of the media time 0 in the presentation timeline, in seconds
+        float64 Start=0; //Presentation time of the first displayed sample, in seconds
+        int64s MediaTime=0; //Media time presented first
+        bool IsSupported=false;
         switch (Temp->second.edts.size())
         {
             case 0 :
+                    IsSupported=true;
                     break;
             case 1 :
-                    if (Temp->second.edts[0].Duration==Temp->second.tkhd_Duration && Temp->second.edts[0].Rate==0x00010000 && moov_mvhd_TimeScale)
+                    if (Temp->second.edts_IsWholeTrack(Temp->second.edts[0].Duration, IsFragmented) && Temp->second.edts[0].Rate==0x00010000 && moov_mvhd_TimeScale)
                     {
-                        Delay=Temp->second.edts[0].Delay;
-                        Delay=-Delay;
+                        MediaTime=Temp->second.edts[0].Delay;
+                        Delay=-((float64)MediaTime);
                         if (Temp->second.mdhd_TimeScale)
                             Delay/=Temp->second.mdhd_TimeScale; //In seconds
+                        IsSupported=true;
                     }
                     break;
             case 2 :
-                    if (Temp->second.edts[0].Delay==(int32u)-1 && Temp->second.edts[0].Duration+Temp->second.edts[1].Duration==Temp->second.tkhd_Duration && Temp->second.edts[0].Rate==0x00010000 && Temp->second.edts[1].Rate==0x00010000 && moov_mvhd_TimeScale)
+                    if (Temp->second.edts[0].Delay==-1 && Temp->second.edts_IsWholeTrack(Temp->second.edts[0].Duration+Temp->second.edts[1].Duration, IsFragmented) && Temp->second.edts[0].Rate==0x00010000 && Temp->second.edts[1].Rate==0x00010000 && moov_mvhd_TimeScale)
                     {
-                        Delay=Temp->second.edts[0].Duration;
-                        Temp->second.tkhd_Duration-=float64_int64s(Delay);
-                        Delay/=moov_mvhd_TimeScale; //In seconds
+                        Start=((float64)Temp->second.edts[0].Duration)/moov_mvhd_TimeScale; //In seconds
+                        if (Temp->second.tkhd_Duration>=Temp->second.edts[0].Duration) //Not with a last edit of 0 in fragments
+                            Temp->second.tkhd_Duration-=Temp->second.edts[0].Duration;
+                        MediaTime=Temp->second.edts[1].Delay;
+                        Delay=Start;
+                        if (Temp->second.mdhd_TimeScale)
+                            Delay-=((float64)MediaTime)/Temp->second.mdhd_TimeScale;
+                        IsSupported=true;
                     }
                     break;
             default:
                     break; //TODO: handle more complex Edit Lists
         }
+        if (IsSupported && Temp->second.mdhd_TimeScale && PresentationTime_First!=INT64_MAX && PresentationTime_First>MediaTime)
+            Start+=((float64)(PresentationTime_First-MediaTime))/Temp->second.mdhd_TimeScale; //The first displayed sample may be after the first presented media time, e.g. because of composition offsets without edit list
         if (Delay && !Retrieve(StreamKind_Last, StreamPos_Last, "Source_Duration").empty())
         {
             Delay+=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //TODO: use TimeCode value directly instead of the rounded value
@@ -939,24 +1027,53 @@ void File_Mpeg4::Streams_Finish()
             Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Source_Delay", "N NT");
             Fill_SetOptions(StreamKind_Last, StreamPos_Last, "Source_Delay_Source", "N NT");
         }
+        if (Start && Temp->second.TimeCode==NULL) //Delay of time code tracks is the time code
+        {
+            Start+=Retrieve(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay)).To_float64()/1000; //Time code
+            Start=float64_int64s(Start*1000000)/1000.0; //In milliseconds, rounded to the microsecond
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay), Start, Start==float64_int64s(Start)?0:3, true);
+            Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Delay_Source), "Container", Unlimited, true, true);
+        }
 
         if (StreamKind_Last==Stream_Video && Temp->second.TimeCode==NULL)
         {
-            if (Temp->second.mdhd_TimeScale && Temp->second.stts_Min && Temp->second.stts_Max)
+            //Constant frame durations, durations of 1 tick around the frame duration are a constant frame rate, e.g. a frame duration which is not a multiple of the tick
+            const auto TimeScale=Temp->second.mdhd_TimeScale;
+            const auto IsConstant=[TimeScale](int64u Min, int64u Max) {
+                const auto IsJitter=Max-Min<=2 && (Max-Min)*10<=Min;
+                return IsJitter || ((float)TimeScale)/Min-((float)TimeScale)/Max<0.001;
+            };
+
+            //Frame durations from the presentation times if there are composition offsets and the decoding durations are not constant, else from the decoding times
+            //With constant decoding durations, presentation times only reorder the frames, a gap there is from a wrong composition offset (often of the first or last samples, after the end of the edit or of truncated tables)
+            //Presentation times shared by several samples are not reliable for frame durations, the decoding times are used then
+            int64u Duration_Min=Temp->second.stts_Min, Duration_Max=Temp->second.stts_Max;
+            if (PresentationDuration_Max && !PresentationTime_Duplicates && !(TimeScale && Duration_Min && Duration_Max && IsConstant(Duration_Min, Duration_Max)))
             {
-                if (Temp->second.stts_Min==0 || Temp->second.stts_Max==0 || (Temp->second.stts_Min!=Temp->second.stts_Max && ((float)Temp->second.mdhd_TimeScale)/Temp->second.stts_Min-((float)Temp->second.mdhd_TimeScale)/Temp->second.stts_Max>=0.001))
+                Duration_Min=PresentationDuration_Min;
+                Duration_Max=PresentationDuration_Max;
+            }
+            if (TimeScale && Duration_Min && Duration_Max)
+            {
+                //Count of frames for the average frame rate from the decoding durations, their total does not include the display of the last sample if its duration is 0
+                int64u FrameCount=Temp->second.stts_FrameCount;
+                if (FrameCount>1 && !Temp->second.stts.empty() && !Temp->second.stts.back().SampleDuration)
+                    FrameCount--;
+
+                if (!IsConstant(Duration_Min, Duration_Max))
                 {
-                    if (Temp->second.stts_Max)
-                        Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Minimum, ((float)Temp->second.mdhd_TimeScale)/Temp->second.stts_Max, 3, true);
-                    if (Temp->second.stts_Min)
-                        Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Maximum, ((float)Temp->second.mdhd_TimeScale)/Temp->second.stts_Min, 3, true);
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Minimum, ((float)Temp->second.mdhd_TimeScale)/Duration_Max, 3, true);
+                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Maximum, ((float)Temp->second.mdhd_TimeScale)/Duration_Min, 3, true);
                     if (Temp->second.stts_Duration)
-                        Fill(Stream_Video, StreamPos_Last, Video_FrameRate,         ((float)Temp->second.stts_FrameCount)/Temp->second.stts_Duration*Temp->second.mdhd_TimeScale, 3, true);
+                        Fill(Stream_Video, StreamPos_Last, Video_FrameRate,         ((float)FrameCount)/Temp->second.stts_Duration*Temp->second.mdhd_TimeScale, 3, true);
                     Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Mode,    "VFR", Unlimited, true, true);
                 }
                 else
                 {
-                    Fill(Stream_Video, StreamPos_Last, Video_FrameRate,         ((float)Temp->second.mdhd_TimeScale)/Temp->second.stts_Max, 3, true);
+                    if (Duration_Min!=Duration_Max && Temp->second.stts_Duration)
+                        Fill(Stream_Video, StreamPos_Last, Video_FrameRate,     ((float64)FrameCount)*Temp->second.mdhd_TimeScale/Temp->second.stts_Duration, 3, true); //Exact for a whole count of frames per second
+                    else
+                        Fill(Stream_Video, StreamPos_Last, Video_FrameRate,     ((float)Temp->second.mdhd_TimeScale)/Duration_Max, 3, true);
                     Fill(Stream_Video, StreamPos_Last, Video_FrameRate_Mode,    "CFR", Unlimited, true, true);
                 }
             }
@@ -991,7 +1108,10 @@ void File_Mpeg4::Streams_Finish()
             Finish(Temp->second.Parsers[0]);
             if (StreamKind_Last==Stream_General)
             {
-                Merge(*Temp->second.Parsers[0], Stream_General, 0, 0, false);
+                if (Temp->second.Tags_Format==Tags_Max)
+                    Merge(*Temp->second.Parsers[0], Stream_General, 0, 0, false);
+                else
+                    Merge_Tags(*Temp->second.Parsers[0], Temp->second.Tags_Format);
                 //Special case for TimeCode without link
                 for (std::map<int32u, stream>::iterator Target=Streams.begin(); Target!=Streams.end(); ++Target)
                     if (Target->second.StreamKind!=Stream_General)
@@ -1046,6 +1166,7 @@ void File_Mpeg4::Streams_Finish()
 
                     //Erasing former streams data
                     stream_t NewKind=StreamKind_Last;
+                    size_t New_Count=Temp->second.Parsers[0]->Count_Get(NewKind);
                     size_t NewPos1;
                     Ztring ID;
                     vector<Ztring> StreamOrders;
@@ -1081,15 +1202,22 @@ void File_Mpeg4::Streams_Finish()
                         NewPos1=StreamPos_Last;
                         ID=Retrieve(StreamKind_Last, NewPos1, General_ID);
                         Stream_Erase(StreamKind_Last, StreamPos_Last);
+
+                        //The former stream is replaced by the streams of the parser, there may be none
+                        for (streams::iterator NextStream=Streams.begin(); NextStream!=Streams.end(); ++NextStream)
+                            if (NextStream->second.StreamKind==NewKind && NextStream->second.StreamPos>NewPos1)
+                            {
+                                NextStream->second.StreamPos--;
+                                NextStream->second.StreamPos+=New_Count;
+                            }
                     }
 
                     //After
-                    size_t New_Count=Temp->second.Parsers[0]->Count_Get(NewKind);
                     for (size_t StreamPos=0; StreamPos<New_Count; StreamPos++)
                     {
                         Stream_Prepare(NewKind, NewPos1+StreamPos);
                         for (size_t Pos=0; Pos<StreamSave.size(); Pos++)
-                            if (Pos!=General_ID && Retrieve(StreamKind_Last, StreamPos_Last, Pos).empty())
+                            if (Pos!=General_ID && Pos!=General_StreamKindPos && Retrieve(StreamKind_Last, StreamPos_Last, Pos).empty()) //The position is the one of the new stream
                                 Fill(StreamKind_Last, StreamPos_Last, Pos, StreamSave[Pos]);
                         for (size_t Pos=0; Pos<StreamMoreSave.size(); Pos++)
                         {
@@ -1300,6 +1428,26 @@ void File_Mpeg4::Streams_Finish()
                     StreamKind_Last=Temp->second.StreamKind;
                     StreamPos_Last=Temp->second.StreamPos;
                 }
+
+                //Special case: pair of PCM tracks carrying data without audio (e.g. SMPTE ST 337 data bursts of KLV or captioning), the PCM tracks are kept
+                if (StreamKind_Last==Stream_Audio && Temp->second.Parsers[0]->Retrieve(Stream_General, 0, General_Format)==__T("ChannelGrouping") && !Temp->second.Parsers[0]->Count_Get(Stream_Audio))
+                {
+                    for (size_t StreamKind=Stream_General+1; StreamKind<Stream_Max; StreamKind++)
+                    {
+                        if (StreamKind==Stream_Audio)
+                            continue;
+                        for (size_t Parser_StreamPos=0; Parser_StreamPos<Temp->second.Parsers[0]->Count_Get((stream_t)StreamKind); Parser_StreamPos++)
+                        {
+                            Ztring ID=Retrieve(Stream_Audio, Temp->second.StreamPos-1, Audio_ID)+__T(" / ")+Retrieve(Stream_Audio, Temp->second.StreamPos, Audio_ID);
+                            Merge(*Temp->second.Parsers[0], (stream_t)StreamKind, Parser_StreamPos, Count_Get((stream_t)StreamKind));
+                            Ztring Parser_ID=Retrieve(StreamKind_Last, StreamPos_Last, General_ID);
+                            Fill(StreamKind_Last, StreamPos_Last, General_ID, ID+(Parser_ID.empty()?Ztring():(__T("-")+Parser_ID)), true);
+                        }
+                    }
+
+                    StreamKind_Last=Temp->second.StreamKind;
+                    StreamPos_Last=Temp->second.StreamPos;
+                }
             }
         }
 
@@ -1423,7 +1571,7 @@ void File_Mpeg4::Streams_Finish()
             && Retrieve(Stream_Audio, StreamPos_Last, Audio_Channel_s_)==__T("2")
             && Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelLayout).empty()
             && Retrieve(Stream_Audio, StreamPos_Last, Audio_ChannelPositions).empty()
-            && Retrieve(Stream_General, 0, General_Format_Profile)==__T("QuickTime"))
+            && Retrieve(Stream_General, 0, General_CodecID)==__T("qt  "))
         {
             Fill(Stream_Audio, StreamPos_Last, Audio_ChannelPositions, Mpeg4_chan(101));
             Fill(Stream_Audio, StreamPos_Last, Audio_ChannelLayout, Mpeg4_chan_Layout(101));
@@ -1489,6 +1637,7 @@ void File_Mpeg4::Streams_Finish()
             size_t Source_StreamPos=StreamPos_Last;
             ToDelete_StreamPos.push_back(StreamPos_Last);
             Stream_Prepare(Stream_Image);
+            Image_StreamPos[Temp->first]=StreamPos_Last;
             if (Temp->second.stsz_StreamSize)
                 Fill(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_StreamSize), Temp->second.stsz_StreamSize, 10, true);
             size_t Size=Count_Get(Source_StreamKind, Source_StreamPos);
@@ -1531,21 +1680,78 @@ void File_Mpeg4::Streams_Finish()
                         Fill((stream_t)i, j, General_ID, IDs.Read(), true);
                         Fill((stream_t)i, j, "ConformanceErrors", "Yes", Unlimited, true, true);
                         Fill((stream_t)i, j, "ConformanceErrors tkhd", "Yes", Unlimited, true, true);
-                        Fill((stream_t)i, j, "ConformanceErrors tkhd track_ID", ("track_ID "+RealID.To_UTF8()+" is already used by another track"));
+                        Fill_Conformance_Field((stream_t)i, j, conformance::Mpeg4_track_ID_Duplicate, {{"actual", RealID}});
                     }
                 }
             }
         }
 
+        #if MEDIAINFO_CONFORMANCE
+            //Crosscheck of the pixel information box with the bit depth of the stream
+            if (Temp->second.pixi_BitDepth)
+            {
+                auto BitDepth=Retrieve_Const(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_BitDepth)).To_int8u();
+                if (BitDepth && BitDepth!=Temp->second.pixi_BitDepth)
+                {
+                    pixi_Errors.StreamID=Retrieve_Const(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
+                    pixi_Errors.Add(conformance::Mpeg4_bits_per_channel_MismatchBitDepth, {{"actual", Temp->second.pixi_BitDepth}, {"expected", BitDepth}});
+                }
+            }
+
+            //Samples with the presentation time of another sample
+            if (PresentationTime_Duplicates)
+            {
+                ctts_Errors.StreamID=Retrieve_Const(StreamKind_Last, StreamPos_Last, General_ID).To_UTF8();
+                ctts_Errors.Add(conformance::Mpeg4_PresentationTime_Duplicate, {{"count", PresentationTime_Duplicates}});
+            }
+        #endif //MEDIAINFO_CONFORMANCE
+
         ++Temp;
     }
+
+    //Dolby Vision enhancement layer in its own track (dual track), merged in the stream of the base layer track
+    for (const auto& EL : Streams)
+    {
+        if (EL.second.vdep_TrackID==(int32u)-1 || EL.second.StreamKind!=Stream_Video || EL.second.StreamPos==(size_t)-1)
+            continue;
+        auto BL=Streams.find(EL.second.vdep_TrackID);
+        if (BL==Streams.end() || BL==Streams.find(EL.first) || BL->second.StreamKind!=Stream_Video || BL->second.StreamPos==(size_t)-1 || BL->second.vdep_TrackID!=(int32u)-1)
+            continue;
+        auto EL_Pos=EL.second.StreamPos;
+        auto BL_Pos=BL->second.StreamPos;
+        if (find(ToDelete_StreamPos.begin(), ToDelete_StreamPos.end(), EL_Pos)!=ToDelete_StreamPos.end() || find(ToDelete_StreamPos.begin(), ToDelete_StreamPos.end(), BL_Pos)!=ToDelete_StreamPos.end() || !DolbyVision_EL_IsAlone(*this, EL_Pos))
+            continue;
+        DolbyVision_EL_Merge(*this, EL_Pos, nullptr, BL_Pos);
+        Fill(Stream_Video, BL_Pos, Video_ID, Retrieve_Const(Stream_Video, BL_Pos, Video_ID)+__T(" / ")+Retrieve_Const(Stream_Video, EL_Pos, Video_ID), true);
+        for (const auto Parameter : { Video_StreamSize, Video_BitRate, Video_BitRate_Minimum, Video_BitRate_Nominal, Video_BitRate_Maximum })
+        {
+            //Sizes and bit rates of both tracks, unknown if not known for both
+            auto BL_Value=Retrieve_Const(Stream_Video, BL_Pos, Parameter).To_int64u();
+            auto EL_Value=Retrieve_Const(Stream_Video, EL_Pos, Parameter).To_int64u();
+            if (BL_Value && EL_Value)
+                Fill(Stream_Video, BL_Pos, Parameter, BL_Value+EL_Value, 10, true);
+            else if (BL_Value)
+                Clear(Stream_Video, BL_Pos, Parameter);
+        }
+        Conformance_Stream_Move(Stream_Video, EL_Pos, BL_Pos);
+        ToDelete_StreamPos.push_back(EL_Pos);
+    }
+
     size_t ToDelete_StreamPos_Size=ToDelete_StreamPos.size();
     if (ToDelete_StreamPos_Size)
     {
         sort(ToDelete_StreamPos.begin(), ToDelete_StreamPos.end());
         for (size_t i=ToDelete_StreamPos.size()-1; i!=(size_t)-1; i--)
+        {
             Stream_Erase(Stream_Video, ToDelete_StreamPos[i]);
+            Conformance_Stream_Erase(Stream_Video, ToDelete_StreamPos[i]);
+        }
     }
+    Streams_Finish_Grid(Image_StreamPos, Grids);
+    #if MEDIAINFO_CONFORMANCE
+        Fill_Conformance(pixi_Errors);
+        Fill_Conformance(ctts_Errors);
+    #endif //MEDIAINFO_CONFORMANCE
     if (Vendor!=0x00000000 && Vendor!=0xFFFFFFFF)
     {
         Ztring VendorS=Mpeg4_Encoded_Library(Vendor);
@@ -1559,10 +1765,30 @@ void File_Mpeg4::Streams_Finish()
         Fill(Stream_General, 0, General_Encoded_Library_Version, Vendor_Version);
     }
 
+    //Sony Non-Real Time Metadata, its drop frame flag replaces the one of the real time metadata
+    if (NonRealTimeMeta_DropFrame!=(int8u)-1)
+        for (size_t StreamPos=0; StreamPos<Count_Get(Stream_Other); StreamPos++)
+            if (Retrieve_Const(Stream_Other, StreamPos, Other_Format)==__T("Sony Real Time Metadata"))
+            {
+                Ztring TimeCode_FirstFrame=Retrieve_Const(Stream_Other, StreamPos, Other_TimeCode_FirstFrame);
+                if (TimeCode_FirstFrame.size()>=11 && (TimeCode_FirstFrame[8]==__T(':') || TimeCode_FirstFrame[8]==__T(';')))
+                {
+                    TimeCode_FirstFrame[8]=NonRealTimeMeta_DropFrame?__T(';'):__T(':');
+                    Fill(Stream_Other, StreamPos, Other_TimeCode_FirstFrame, TimeCode_FirstFrame, true);
+                }
+            }
+
     if (File_Size_Total!=File_Size)
         Fill(Stream_General, 0, General_FileSize, File_Size_Total, 10, true);
-    if (Count_Get(Stream_Video)==0 && Count_Get(Stream_Audio)>0)
-        Fill(Stream_General, 0, General_InternetMediaType, "audio/mp4", Unlimited, true, true);
+    {
+        //Internet media type, 3GPP and 3GPP2 have their own (RFC 3839, RFC 4393)
+        const bool IsAudioOnly=Count_Get(Stream_Video)==0 && Count_Get(Stream_Audio)>0;
+        const Ztring& Format_Profile=Retrieve_Const(Stream_General, 0, General_Format_Profile);
+        if (Retrieve_Const(Stream_General, 0, General_Format)==__T("MP4") && Format_Profile.rfind(__T("3GPP"), 0)==0)
+            Fill(Stream_General, 0, General_InternetMediaType, Ztring(IsAudioOnly?__T("audio/"):__T("video/"))+(Format_Profile.rfind(__T("3GPP2"), 0)==0?__T("3gpp2"):__T("3gpp")), true);
+        else if (IsAudioOnly)
+            Fill(Stream_General, 0, General_InternetMediaType, "audio/mp4", Unlimited, true, true);
+    }
 
     //Parsing sequence files
     #ifdef MEDIAINFO_REFERENCES_YES
@@ -1611,9 +1837,11 @@ void File_Mpeg4::Streams_Finish()
                                     SamplePos+=CountOfSamples;
                                 else
                                 {
+                                    if (!Stsc->SamplesPerChunk)
+                                        break;
                                     int64u CountOfChunks=(Value-SamplePos)/Stsc->SamplesPerChunk;
                                     size_t stco_Pos=(size_t)(Stsc->FirstChunk-1+CountOfChunks); //-1 because first chunk is number 1
-                                    if (stco_Pos<Stream->second.stco.size())
+                                    if (stco_Pos<Stream->second.stco.size() && Stream->second.stts_Durations_Pos<Stream->second.stts_Durations.size() && Stream->second.mdhd_TimeScale)
                                     {
                                         stream::stts_durations::iterator stts_Duration=Stream->second.stts_Durations.begin()+Stream->second.stts_Durations_Pos;
                                         ibi::stream::info IbiInfo;
@@ -1646,6 +1874,126 @@ void File_Mpeg4::Streams_Finish()
 
     //Commercial names
     Streams_Finish_CommercialNames();
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::Streams_Finish_Grid_Prepare(grids& Grids)
+{
+    //HEIF grid: the image to display is the reconstructed one, with the characteristics of its tiles, the tiles are not displayed
+    std::set<int32u> Inputs_NotGrid;
+    for (const auto& Item : Streams)
+    {
+        const auto& Inputs=Item.second.iref_dimg;
+        const auto FirstTile=Inputs.empty()?Streams.end():Streams.find(Inputs[0]);
+        if (Item.second.infe_item_type==0x67726964 //grid
+         && Item.second.IsImage
+         && FirstTile!=Streams.end()
+         && FirstTile->second.IsImage)
+            Grids.Grid_IDs.insert(Item.first);
+        else
+            Inputs_NotGrid.insert(Inputs.begin(), Inputs.end());
+    }
+    for (auto Grid_ID : Grids.Grid_IDs)
+        for (auto Tile_ID : Streams[Grid_ID].iref_dimg)
+        {
+            const auto Tile=Streams.find(Tile_ID);
+            if (Tile!=Streams.end() && Tile->second.IsImage
+             && Tile_ID!=meta_pitm_item_ID && Inputs_NotGrid.find(Tile_ID)==Inputs_NotGrid.end() && Tile->second.Infos_List.size()==1) //Tile not used for something else
+                Grids.HiddenTiles.insert(Tile_ID);
+        }
+
+    //The hidden tiles are not needed, except the first one of each grid for the characteristics of the grid
+    Grids.SkippedTiles=Grids.HiddenTiles;
+    for (auto Grid_ID : Grids.Grid_IDs)
+        Grids.SkippedTiles.erase(Streams[Grid_ID].iref_dimg[0]);
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::Streams_Finish_Grid(const std::map<int32u, size_t>& Image_StreamPos, const grids& Grids)
+{
+    std::set<size_t> ToDelete_StreamPos;
+    for (auto Grid_ID : Grids.Grid_IDs)
+    {
+        const auto& Grid=Streams[Grid_ID];
+        const auto Grid_StreamPos_Item=Image_StreamPos.find(Grid_ID);
+        const auto FirstTile_StreamPos_Item=Image_StreamPos.find(Grid.iref_dimg[0]);
+        if (Grid_StreamPos_Item==Image_StreamPos.end() || FirstTile_StreamPos_Item==Image_StreamPos.end())
+            continue; //No image stream for the grid or its first tile (malformed file)
+        const auto Grid_StreamPos=Grid_StreamPos_Item->second;
+        const auto& FirstTile=Streams[Grid.iref_dimg[0]];
+        const auto FirstTile_StreamPos=FirstTile_StreamPos_Item->second;
+
+        //Characteristics of the tiles, except the ones specific to a tile or to the grid item
+        const auto& Format=Retrieve_Const(Stream_Image, FirstTile_StreamPos, Image_Format);
+        if (!Format.empty())
+            Fill(Stream_Image, Grid_StreamPos, Image_Format, Format, true);
+        static const char* const TileSpecific[]=
+        {
+            "Width",
+            "Height",
+            "Format_Settings_SliceCount",
+            "Stored_",
+            "Sampled_",
+            "PixelAspectRatio_CleanAperture",
+            "DisplayAspectRatio",
+            "Active_",
+            "Rotation",
+            "Mirror",
+            "StreamSize",
+            "Default",
+        };
+        const auto Count=Count_Get(Stream_Image, FirstTile_StreamPos);
+        for (size_t i=Image_Format+1; i<Count; i++)
+        {
+            const auto& Value=Retrieve_Const(Stream_Image, FirstTile_StreamPos, i);
+            if (Value.empty())
+                continue;
+            const auto Name=Retrieve_Const(Stream_Image, FirstTile_StreamPos, i, Info_Name).To_UTF8();
+            if (FirstTile.Infos_List.find(Name)!=FirstTile.Infos_List.end()) //References
+                continue;
+            bool IsTileSpecific=false;
+            for (const auto Prefix : TileSpecific)
+                if (!Name.rfind(Prefix, 0))
+                {
+                    IsTileSpecific=true;
+                    break;
+                }
+            if (IsTileSpecific || !Retrieve_Const(Stream_Image, Grid_StreamPos, Name.c_str()).empty())
+                continue;
+            Fill(Stream_Image, Grid_StreamPos, Name.c_str(), Value);
+            Fill_SetOptions(Stream_Image, Grid_StreamPos, Name.c_str(), Retrieve_Const(Stream_Image, FirstTile_StreamPos, i, Info_Options).To_UTF8().c_str());
+        }
+        Fill(Stream_Image, Grid_StreamPos, Image_MuxingMode, "Grid");
+        Fill(Stream_Image, Grid_StreamPos, Image_Format_Settings_SliceCount, Grid.iref_dimg.size()); //Count of cells
+
+        //Tiles
+        int64u StreamSize=Grid.stsz_StreamSize;
+        bool AllTilesHidden=true;
+        const std::set<int32u> Tiles(Grid.iref_dimg.begin(), Grid.iref_dimg.end()); //A tile may be used several times
+        for (auto Tile_ID : Tiles)
+        {
+            const auto Tile=Streams.find(Tile_ID);
+            if (Tile==Streams.end() || !Tile->second.IsImage)
+            {
+                AllTilesHidden=false;
+                continue;
+            }
+            StreamSize+=Tile->second.stsz_StreamSize;
+            if (Grids.HiddenTiles.find(Tile_ID)==Grids.HiddenTiles.end()) //Tile used for something else
+                AllTilesHidden=false;
+            else
+            {
+                const auto Tile_StreamPos=Image_StreamPos.find(Tile_ID);
+                if (Tile_StreamPos!=Image_StreamPos.end()) //No image stream for the skipped tiles
+                    ToDelete_StreamPos.insert(Tile_StreamPos->second);
+            }
+        }
+        Fill(Stream_Image, Grid_StreamPos, Image_StreamSize, StreamSize, 10, true);
+        if (AllTilesHidden)
+            Fill(Stream_Image, Grid_StreamPos, "Derived from", Ztring(), true);
+    }
+    for (auto StreamPos=ToDelete_StreamPos.rbegin(); StreamPos!=ToDelete_StreamPos.rend(); ++StreamPos)
+        Stream_Erase(Stream_Image, *StreamPos);
 }
 
 //---------------------------------------------------------------------------
@@ -1709,6 +2057,9 @@ void File_Mpeg4::Read_Buffer_Unsynched()
         for (size_t Pos=0; Pos<Stream->second.Parsers.size(); Pos++)
             Stream->second.Parsers[Pos]->Open_Buffer_Unsynch();
     }
+    #if MEDIAINFO_DEMUX
+        StreamOffset_Jump_Used.clear();
+    #endif //MEDIAINFO_DEMUX
 
     if (mdat_Pos.empty())
     {
@@ -1718,7 +2069,7 @@ void File_Mpeg4::Read_Buffer_Unsynched()
     mdat_Pos_Temp=&mdat_Pos[0];
     while (mdat_Pos_Temp!=mdat_Pos_Max && mdat_Pos_Temp->Offset<File_GoTo)
         mdat_Pos_Temp++;
-    if (mdat_Pos_Temp!=mdat_Pos_Max && mdat_Pos_Temp->Offset>File_GoTo)
+    if (mdat_Pos_Temp!=mdat_Pos_Max && mdat_Pos_Temp!=&mdat_Pos[0] && mdat_Pos_Temp->Offset>File_GoTo)
         mdat_Pos_Temp--; //Previous frame
     if (mdat_Pos_Temp==mdat_Pos_Max)
     {
@@ -1756,25 +2107,23 @@ void File_Mpeg4::Read_Buffer_Unsynched()
             int64u StreamOffset=(int64u)-1;
             if (StreamOffset_Jump.empty() || File_GoTo==mdat_Pos[0].Offset)
                 StreamOffset=mdat_Pos_Temp->Offset;
+            else if (Stream==Next_Stream)
+                StreamOffset=Next_Stream->second.stco[Next_Stream_Stco];
             else if (Next_Stream_Stco!=(size_t)-1)
             {
                 //Searching the right place for this stream
                 int64u StreamOffset_Temp=Next_Stream->second.stco[Next_Stream_Stco];
                 std::map<int64u, int64u>::iterator StreamOffset_Jump_Temp;
-                for (;;)
+                std::set<int64u> StreamOffset_Temp_Used; //The jumps may loop if the chunks are not in the order of the file
+                while (StreamOffset_Temp_Used.insert(StreamOffset_Temp).second)
                 {
                     StreamOffset_Jump_Temp=StreamOffset_Jump.find(StreamOffset_Temp);
                     if (StreamOffset_Jump_Temp==StreamOffset_Jump.end())
                         break;
-                    if (Stream==Next_Stream)
-                        StreamOffset_Temp=StreamOffset_Jump_Temp->first;
-                    else
-                    {
-                        ++StreamOffset_Jump_Temp;
-                        if (StreamOffset_Jump_Temp==StreamOffset_Jump.end())
-                            break;
-                        StreamOffset_Temp=StreamOffset_Jump_Temp->second;
-                    }
+                    ++StreamOffset_Jump_Temp;
+                    if (StreamOffset_Jump_Temp==StreamOffset_Jump.end())
+                        break;
+                    StreamOffset_Temp=StreamOffset_Jump_Temp->second;
 
                     if (!Stream->second.stco.empty() && StreamOffset_Temp>=Stream->second.stco[0] && StreamOffset_Temp<=Stream->second.stco[Stream->second.stco.size()-1])
                         for (size_t Stco_Pos=0; Stco_Pos<Stream->second.stco.size(); Stco_Pos++)
@@ -1874,6 +2223,8 @@ size_t File_Mpeg4::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
                                 case Stream_Text  :
                                                     {
                                                         //Searching the corresponding chunk offset
+                                                        if (Stream->second.stco.empty())
+                                                            break;
                                                         std::vector<int64u>::iterator Stco=Stream->second.stco.begin();
                                                         if (Value<*Stco)
                                                             return Read_Buffer_Seek(3, 0, ID);
@@ -1933,7 +2284,7 @@ size_t File_Mpeg4::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
                                                         //Searching the corresponding frame
                                                         for (stream::stts_durations::iterator stts_Duration=Stream->second.stts_Durations.begin(); stts_Duration!=Stream->second.stts_Durations.end(); ++stts_Duration)
                                                         {
-                                                            if (Value2>=stts_Duration->DTS_Begin && Value2<stts_Duration->DTS_End)
+                                                            if (Value2>=stts_Duration->DTS_Begin && Value2<stts_Duration->DTS_End && stts_Duration->SampleDuration)
                                                             {
                                                                 int64u FrameNumber=stts_Duration->Pos_Begin+(Value2-stts_Duration->DTS_Begin)/stts_Duration->SampleDuration;
 
@@ -1960,9 +2311,12 @@ size_t File_Mpeg4::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
                                                                         SamplePos+=CountOfSamples;
                                                                     else
                                                                     {
+                                                                        if (!Stsc->SamplesPerChunk)
+                                                                            return 2; //Invalid FrameNumber
                                                                         int64u CountOfChunks=(FrameNumber-SamplePos)/Stsc->SamplesPerChunk;
                                                                         size_t stco_Pos=(size_t)(Stsc->FirstChunk-1+CountOfChunks); //-1 because first chunk is number 1
-                                                                        if (stco_Pos>Stream->second.stco.size())
+                                                                        if (stco_Pos>=Stream->second.stco.size())
+
                                                                             return 2; //Invalid FrameNumber
                                                                         if (JumpTo>Stream->second.stco[stco_Pos])
                                                                             JumpTo=Stream->second.stco[stco_Pos];
@@ -2037,6 +2391,8 @@ size_t File_Mpeg4::Read_Buffer_Seek (size_t Method, int64u Value, int64u ID)
                                 SamplePos+=CountOfSamples;
                             else
                             {
+                                if (!Stsc->SamplesPerChunk)
+                                    return 2; //Invalid value
                                 int64u CountOfChunks=(Value-SamplePos)/Stsc->SamplesPerChunk;
                                 size_t stco_Pos=(size_t)(Stsc->FirstChunk-1+CountOfChunks); //-1 because first chunk is number 1
                                 if (stco_Pos>=Stream->second.stco.size())
@@ -2109,16 +2465,16 @@ bool File_Mpeg4::Header_Begin()
 {
     #if MEDIAINFO_DEMUX
         //Handling of multiple frames in one block
-        if (IsParsing_mdat && Config->Demux_Unpacketize_Get())
+        if (IsParsing_mdat)
         {
-            stream &Stream_Temp=Streams[(int32u)Element_Code];
-            if (Stream_Temp.Demux_EventWasSent)
+            streams::iterator Stream_Temp=Streams.find((int32u)Element_Code);
+            if (Stream_Temp!=Streams.end() && Stream_Temp->second.Demux_EventWasSent)
             {
                 Frame_Count_NotParsedIncluded=(int64u)-1;
-                Open_Buffer_Continue(Stream_Temp.Parsers[0], Buffer+Buffer_Offset, 0);
+                Open_Buffer_Continue(Stream_Temp->second.Parsers[0], Buffer+Buffer_Offset, 0);
                 if (Config->Demux_EventWasSent)
                     return false;
-                Stream_Temp.Demux_EventWasSent=false;
+                Stream_Temp->second.Demux_EventWasSent=false;
             }
         }
     #endif //MEDIAINFO_DEMUX
@@ -2277,7 +2633,11 @@ void File_Mpeg4::Header_Parse()
 
     //Incoherencies
     if (Element_Level<=2 && File_Offset+Buffer_Offset+Size>File_Size)
+    {
         IsTruncated(File_Offset+Buffer_Offset+Size, false, "MPEG-4");
+        if (Name==Elements::ftyp)
+            ftyp_IsBeyondFileEnd=true;
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -2329,6 +2689,8 @@ void File_Mpeg4::stream::SplitAudio(File_Mpeg4::stream& Video, int32u moov_mvhd_
 
     //Check if we need to split
     if (Video.stts.size() != 1          //Complex video frame durations not supported
+        || !Video.stts[0].SampleDuration //Video frame duration must be valid
+        || Video.stsc.empty()           //At least 1 video stsc must be present
         || Video.edts.size() != 1       //Complex video edit lists are not supported
         || Video.edts[0].Delay != 0     //Complex video edit lists are not supported
         || ComplexAudioEditList         //Complex audio edit lists are not supported
@@ -2480,24 +2842,14 @@ void File_Mpeg4::stream::SplitAudio(File_Mpeg4::stream& Video, int32u moov_mvhd_
 //---------------------------------------------------------------------------
 bool File_Mpeg4::BookMark_Needed()
 {
-    #if MEDIAINFO_HASH
-        if (!mdat_MustParse && !mdat_Pos_NormalParsing && Config->File_Hash_Get().to_ulong() && FirstMdatPos<FirstMoovPos)
-        {
-            Element_Show();
-            while (Element_Level>0)
-                Element_End0();
-            mdat_Pos_NormalParsing=true;
-            GoTo(0);
-            IsSecondPass=true;
-            return false;
-        }
-    #endif //MEDIAINFO_HASH
-
     if (!mdat_MustParse || File_GoTo!=(int64u)-1 || Config->ParseSpeed<0)
+    {
+        mdat_FirstPass_Resume_Jump();
         return false;
+    }
 
     //Handling of some wrong stsz and stsc atoms (ADPCM)
-    if (!IsSecondPass)
+    if (!IsSecondPass && !Adpcm_SizesAreFixed)
         for (std::map<int32u, stream>::iterator Temp=Streams.begin(); Temp!=Streams.end(); ++Temp)
             if (Temp->second.StreamKind==Stream_Audio
              && (Retrieve(Stream_Audio, Temp->second.StreamPos, Audio_CodecID)==__T("ima4")
@@ -2529,6 +2881,8 @@ bool File_Mpeg4::BookMark_Needed()
                     }
                 }
             }
+    if (!IsSecondPass)
+        Adpcm_SizesAreFixed=true;
 
     //In case of second pass
     int64u ToJump=(int64u)-1;
@@ -2576,6 +2930,7 @@ bool File_Mpeg4::BookMark_Needed()
                     {
                         //Remark: supporting both embedded and referenced streams is currently not supported
                         mdat_Pos.clear();
+                        mdat_FirstPass_Resume_Jump();
                         return false;
                     }
                     else
@@ -2634,12 +2989,13 @@ bool File_Mpeg4::BookMark_Needed()
                             //Each sample has its own size
                             int64u Chunk_Offset = 0;
                             for (size_t Pos = 0; Pos < stsc_Current->SamplesPerChunk; Pos++)
+                            {
                                 if (*stsz_Current)
                                 {
                                     mdat_Pos_Type mdat_Pos_Temp2;
                                     mdat_Pos_Temp2.Offset = *stco_Current + Chunk_Offset;
                                     mdat_Pos_Temp2.StreamID = Temp->first;
-                                    if (stsz_Current2 && stsz_Current2 <= stsz_Max2 && *stsz_Current2)
+                                    if (stsz_Current2 && stsz_Current2 < stsz_Max2 && *stsz_Current2)
                                         mdat_Pos_Temp2.Size = *stsz_Current2;
                                     else
                                         mdat_Pos_Temp2.Size = *stsz_Current;
@@ -2647,12 +3003,15 @@ bool File_Mpeg4::BookMark_Needed()
                                     if (HandleAllContent)
                                         mdat_Pos_Caption.push_back(mdat_Pos_Temp2);
                                     Chunk_Offset += *stsz_Current;
-                                    stsz_Current++;
-                                    if (stsz_Current2)
-                                        stsz_Current2++;
-                                    if (stsz_Current >= stsz_Max)
-                                        break;
                                 }
+                                stsz_Current++;
+                                if (stsz_Current2)
+                                    stsz_Current2++;
+                                if (stsz_Current >= stsz_Max)
+                                    break;
+                            }
+                            if (!Chunk_Offset)
+                                stco_IsDifferent = true; //Only zero-size samples, this chunk has the same offset as the next one
                             if (stsz_Current >= stsz_Max)
                                 break;
                         }
@@ -2704,11 +3063,11 @@ bool File_Mpeg4::BookMark_Needed()
                                 mdat_Pos_Temp2.StreamID = Temp->first;
                                 mdat_Pos_Temp2.Size = Size;
                                 bool UseIt=true;
-                                if (Temp->second.TimeCode && Temp->second.edts.size()==1 && Temp->second.edts[0].Delay && Temp->second.stts.size()==1 && Temp->second.stts[0].SampleCount!=1 && Temp->second.stts[0].SampleDuration)
+                                if (Temp->second.TimeCode && Temp->second.edts.size()==1 && Temp->second.edts[0].Delay>0 && Temp->second.stts.size()==1 && Temp->second.stts[0].SampleCount!=1 && Temp->second.stts[0].SampleDuration)
                                 {
                                     LocalPTS+=Temp->second.stts[0].SampleDuration;
-                                    if (LocalPTS<Temp->second.edts[0].Delay
-                                     || LocalPTS*moov_mvhd_TimeScale>=Temp->second.edts[0].Delay*moov_mvhd_TimeScale+Temp->second.edts[0].Duration*Temp->second.mdhd_TimeScale)
+                                    if (LocalPTS<(int64u)Temp->second.edts[0].Delay
+                                     || LocalPTS*moov_mvhd_TimeScale>=(int64u)Temp->second.edts[0].Delay*moov_mvhd_TimeScale+Temp->second.edts[0].Duration*Temp->second.mdhd_TimeScale)
                                         UseIt=false;
                                 }
                                 if (UseIt)
@@ -2780,7 +3139,7 @@ bool File_Mpeg4::BookMark_Needed()
         }
 
         #if MEDIAINFO_DEMUX
-            if (!stco_IsDifferent && Muxing.size()==2)
+            if (!stco_IsDifferent && Muxing.size()==2 && !Streams[Muxing.begin()->first].IsPriorityStream && !Streams[Muxing.rbegin()->first].IsPriorityStream)
             {
                 std::map<int32u, struct Mpeg4_muxing>::iterator Muxing_1=Muxing.begin();
                 std::map<int32u, struct Mpeg4_muxing>::iterator Muxing_2=Muxing.begin(); ++Muxing_2;
@@ -2796,7 +3155,7 @@ bool File_Mpeg4::BookMark_Needed()
                     StreamOffset_Jump[Streams[Muxing_2->first].stco[0]]=Streams[Muxing_2->first].stco[stco_Count-1];
                 }
             }
-            else if (!mdat_Pos.empty() && Config->ParseSpeed>=1)
+            else if (!mdat_Pos.empty() && Config->ParseSpeed>=1 && Config_Demux) //Time order is useful only for the demux, each parser gets its samples in the same order without jumps
             {
                 //Trying to see if we must interleave manually
                 std::vector<int32u> Audios;
@@ -2804,7 +3163,7 @@ bool File_Mpeg4::BookMark_Needed()
                 int64u LastStco_Begin=(int64u)-1;
                 for (streams::iterator Stream=Streams.begin(); Stream!=Streams.end(); Stream++)
                 {
-                    if (!Stream->second.stco.empty() && !Stream->second.IsPriorityStream)
+                    if (!Stream->second.stco.empty() && !Stream->second.stsc.empty() && !Stream->second.stts_Durations.empty() && !Stream->second.IsPriorityStream)
                     {
                         if (Stream->second.stco[0]>FirstStco_Last)
                             FirstStco_Last=Stream->second.stco[0];
@@ -2830,7 +3189,7 @@ bool File_Mpeg4::BookMark_Needed()
                             if (StreamsTemp[*Temp].stts_Durations_Pos_Offset==0 && !Streams[*Temp].stts_Durations.empty())
                             {
                                 stream::stts_durations::iterator stts_Duration = Streams[*Temp].stts_Durations.begin() + Streams[*Temp].stts_Durations_Pos;
-                                int64u stts_Offset=stts_Duration->DTS_Begin+(((int64u)stts_Duration->SampleDuration)*(Frame_Count_NotParsedIncluded-stts_Duration->Pos_Begin));
+                                int64u stts_Offset=stts_Duration->DTS_Begin; //First sample of the stream, no sample is parsed at this point
                                 if (!Streams[*Temp].edts.empty()) //TODO: common code about edit lists
                                 {
                                     int64s Delay=0;
@@ -2839,15 +3198,15 @@ bool File_Mpeg4::BookMark_Needed()
                                         case 0 :
                                                 break;
                                         case 1 :
-                                                if (Streams[*Temp].edts[0].Duration==Streams[*Temp].tkhd_Duration && Streams[*Temp].edts[0].Rate==0x00010000 && moov_mvhd_TimeScale)
+                                                if (Streams[*Temp].edts_IsWholeTrack(Streams[*Temp].edts[0].Duration, IsFragmented) && Streams[*Temp].edts[0].Rate==0x00010000 && moov_mvhd_TimeScale)
                                                 {
                                                     Delay=-((int64s)Streams[*Temp].edts[0].Delay);
                                                 }
                                                 break;
                                         case 2 :
-                                                if (Streams[*Temp].edts[0].Delay==(int32u)-1 && Streams[*Temp].edts[0].Duration+Streams[*Temp].edts[1].Duration==Streams[*Temp].tkhd_Duration && Streams[*Temp].edts[0].Rate==0x00010000 && Streams[*Temp].edts[1].Rate==0x00010000 && moov_mvhd_TimeScale)
+                                                if (Streams[*Temp].edts[0].Delay==-1 && Streams[*Temp].edts_IsWholeTrack(Streams[*Temp].edts[0].Duration+Streams[*Temp].edts[1].Duration, IsFragmented) && Streams[*Temp].edts[0].Rate==0x00010000 && Streams[*Temp].edts[1].Rate==0x00010000 && moov_mvhd_TimeScale)
                                                 {
-                                                    Delay=((int64s)Streams[*Temp].edts[0].Duration)-Streams[*Temp].edts[1].Delay;
+                                                    Delay=((int64s)Streams[*Temp].edts[0].Duration)*Streams[*Temp].mdhd_TimeScale/moov_mvhd_TimeScale-Streams[*Temp].edts[1].Delay;
                                                 }
                                                 break;
                                         default:
@@ -2859,27 +3218,31 @@ bool File_Mpeg4::BookMark_Needed()
                                     else
                                         stts_Offset=0;
                                 }
-                                StreamsTemp[*Temp].DTS_Offset=((float64)stts_Offset)/moov_mvhd_TimeScale;
+                                StreamsTemp[*Temp].DTS_Offset=((float64)stts_Offset)/Streams[*Temp].mdhd_TimeScale;
                             }
+
+                            if (StreamsTemp[*Temp].stco_Pos>=Streams[*Temp].stco.size()
+                             || StreamsTemp[*Temp].stts_Durations_Pos>=Streams[*Temp].stts_Durations.size()
+                             || (!Streams[*Temp].stsz.empty() && StreamsTemp[*Temp].stsz_Pos>=Streams[*Temp].stsz.size()))
+                                continue; //No sample left, the other streams must not wait for this one
 
                             float64 Temp_Time=StreamsTemp[*Temp].DTS_Offset+((float64)StreamsTemp[*Temp].stts_Current)/Streams[*Temp].mdhd_TimeScale;
                             if (Temp_Time<Time)
                                 Time=Temp_Time;
                         }
                         for (std::vector<int32u>::iterator Temp=Audios.begin(); Temp!=Audios.end(); Temp++)
-                            if (StreamsTemp[*Temp].stco_Pos<Streams[*Temp].stco.size() && StreamsTemp[*Temp].DTS_Offset+((float64)StreamsTemp[*Temp].stts_Current)/Streams[*Temp].mdhd_TimeScale<Time+0.001) // 1ms margin in order to be a bit more logcial with 1/1.001 frame rates
+                            if (StreamsTemp[*Temp].stco_Pos<Streams[*Temp].stco.size()
+                             && StreamsTemp[*Temp].stts_Durations_Pos<Streams[*Temp].stts_Durations.size()
+                             && (Streams[*Temp].stsz.empty() || StreamsTemp[*Temp].stsz_Pos<Streams[*Temp].stsz.size())
+                             && StreamsTemp[*Temp].DTS_Offset+
+((float64)StreamsTemp[*Temp].stts_Current)/Streams[*Temp].mdhd_TimeScale<Time+0.001) // 1ms margin in order to be a bit more logcial with 1/1.001 frame rates
                             {
                                 int64u NextPos=Streams[*Temp].stco[StreamsTemp[*Temp].stco_Pos]+StreamsTemp[*Temp].stsc_SampleSizeOffset;
-                                if (CurrentPos!=NextPos)
+                                bool IsInList=Streams[*Temp].stsz.empty() || Streams[*Temp].stsz[StreamsTemp[*Temp].stsz_Pos]; //Zero-size samples are not in mdat_Pos
+                                if (IsInList && CurrentPos!=NextPos)
                                 {
                                     if (OldPos==(int64u)-1)
-                                    {
-                                        mdat_Pos_Type CurrentPos_mdat_Pos_Type;
-                                        CurrentPos_mdat_Pos_Type.Offset=NextPos;
-                                        mdat_pos::iterator CurrentPos_mdat_Pos_Lower=std::lower_bound(mdat_Pos.begin(), mdat_Pos.end(), CurrentPos_mdat_Pos_Type);
-                                        if (CurrentPos_mdat_Pos_Lower!=mdat_Pos.end())
-                                            mdat_Pos_Temp_ToJump=&(*CurrentPos_mdat_Pos_Lower);
-                                    }
+                                        mdat_Pos_Offset_ToJump=NextPos;
                                     else
                                         StreamOffset_Jump[OldPos]=NextPos;
                                     CurrentPos=NextPos;
@@ -2887,7 +3250,7 @@ bool File_Mpeg4::BookMark_Needed()
                                 mdat_Pos_Type CurrentPos_mdat_Pos_Type;
                                 CurrentPos_mdat_Pos_Type.Offset=CurrentPos;
                                 mdat_pos::iterator CurrentPos_mdat_Pos_Lower=std::lower_bound(mdat_Pos.begin(), mdat_Pos.end(), CurrentPos_mdat_Pos_Type);
-                                if (CurrentPos_mdat_Pos_Lower!=mdat_Pos.end() && CurrentPos_mdat_Pos_Lower->Offset==CurrentPos)
+                                if (IsInList && CurrentPos_mdat_Pos_Lower!=mdat_Pos.end() && CurrentPos_mdat_Pos_Lower->Offset==CurrentPos)
                                 {
                                     OldPos=CurrentPos+CurrentPos_mdat_Pos_Lower->Size;
                                     ++CurrentPos_mdat_Pos_Lower;
@@ -2932,7 +3295,10 @@ bool File_Mpeg4::BookMark_Needed()
         #endif //MEDIAINFO_DEMUX
     }
     if (mdat_Pos.empty())
+    {
+        mdat_FirstPass_Resume_Jump();
         return false;
+    }
 
     IsParsing_mdat=false;
     if (!mdat_Pos_ToParseInPriority_StreamIDs.empty())
@@ -2974,9 +3340,11 @@ bool File_Mpeg4::BookMark_Needed()
                     {
                         ((File_Mpeg4_TimeCode*)StreamTemp.Parsers[0])->AllFramesParsed=false;
                         auto StreamID=Temp->StreamID;
-                        for (int j=mdat_Pos.size()-1; j>=0; j--)
-                            if (StreamID==mdat_Pos[j].StreamID && mdat_Pos[j].Offset!=stco_ToFind && mdat_Pos[j].Offset!=StreamTemp.FirstUsedOffset && mdat_Pos[j].Offset!=StreamTemp.LastUsedOffset)
-                                mdat_Pos.erase(mdat_Pos.begin()+j);
+                        const auto FirstUsedOffset=StreamTemp.FirstUsedOffset;
+                        const auto LastUsedOffset=StreamTemp.LastUsedOffset;
+                        mdat_Pos.erase(std::remove_if(mdat_Pos.begin(), mdat_Pos.end(), [&](const mdat_Pos_Type& Item) { //In one pass, erasing items one by one is too slow with a lot of items
+                            return StreamID==Item.StreamID && Item.Offset!=stco_ToFind && Item.Offset!=FirstUsedOffset && Item.Offset!=LastUsedOffset;
+                        }), mdat_Pos.end());
                         if (mdat_Pos.empty())
                         {
                             mdat_Pos_Temp=nullptr;
@@ -3028,10 +3396,16 @@ bool File_Mpeg4::BookMark_Needed()
         }
         else
         {
-            mdat_Pos_Temp=mdat_Pos_Temp_ToJump?mdat_Pos_Temp_ToJump:&mdat_Pos[0];
+            mdat_Pos_Type ToJump_mdat_Pos_Type; //Position in the list only now, the list was modified just before
+            ToJump_mdat_Pos_Type.Offset=mdat_Pos_Offset_ToJump;
+            mdat_pos::iterator ToJump_mdat_Pos_Lower=std::lower_bound(mdat_Pos.begin(), mdat_Pos.end(), ToJump_mdat_Pos_Type);
+            mdat_Pos_Temp=ToJump_mdat_Pos_Lower!=mdat_Pos.end()?&(*ToJump_mdat_Pos_Lower):&mdat_Pos[0];
             mdat_Pos_Max=&mdat_Pos[0]+mdat_Pos.size();
             ToJump=mdat_Pos_Temp->Offset;
             GoTo(ToJump);
+            #if MEDIAINFO_TRACE
+                Trace_Levels_Restart(File_GoTo);
+            #endif //MEDIAINFO_TRACE
         }
         IsParsing_mdat_Set();
         mdat_Pos_NormalParsing=true;
@@ -3039,7 +3413,32 @@ bool File_Mpeg4::BookMark_Needed()
 
     IsSecondPass=true;
     Buffer_TotalBytes=0; //Reset of the total bytes parsed as we start the second pass from the begining
+    mdat_FirstPass_Resume_Jump();
     return false; //We do not want to use the bookmark feature, only detect the end of the file
+}
+
+//---------------------------------------------------------------------------
+void File_Mpeg4::mdat_FirstPass_Resume_Jump()
+{
+    //Samples parsed before the end of the first pass and nothing more to parse in them, the first pass resumes after the mdat
+    if (mdat_FirstPass_Resume==(int64u)-1 || (File_GoTo!=(int64u)-1 && File_GoTo<File_Size))
+        return;
+    int64u ToResume=mdat_FirstPass_Resume;
+    mdat_FirstPass_Resume=(int64u)-1;
+    if (ToResume>=File_Size)
+        return;
+
+    Element_Show();
+    while (Element_Level>0)
+        Element_End0();
+    IsParsing_mdat=false;
+    Frame_Count_NotParsedIncluded=(int64u)-1; //The elements after the mdat are not in a sample
+    FrameInfo.DTS=(int64u)-1;
+    FrameInfo.PTS=(int64u)-1;
+    GoTo(ToResume);
+    #if MEDIAINFO_TRACE
+        Trace_Levels_Restart(File_GoTo);
+    #endif //MEDIAINFO_TRACE
 }
 
 
@@ -3052,13 +3451,14 @@ string File_Mpeg4::CreateElementName()
     }
     string Result;
     for (size_t i = 1; i < Element_Level; i++) {
-        Result += Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
-        if (Result.empty()) {
-            Result = "0x20202020"; // Full of spaces
+        auto Name = Ztring().From_CC4(Element[i].Code).Trim().To_UTF8();
+        if (Name.empty()) {
+            Name = "0x" + Ztring().From_Number(Element[i].Code, 16).To_UTF8(); // Only spaces, with or without trailing zeros
         }
-        else if (Result.back() >= '0' && Result.back() <= '9') {
-            Result += '_';
+        if (Name.back() >= '0' && Name.back() <= '9') {
+            Name += '_';
         }
+        Result += Name;
         Result += ' ';
     }
     if (!Result.empty())
@@ -3213,10 +3613,10 @@ File_Mpeg4::method File_Mpeg4::Metadata_Get(std::string &Parameter, int64u Meta)
     }
 
     Ztring Value;
-    Value.append(1, (Char)((Meta&0xFF000000)>>24)); //Can not use From_CC4 because there is sometimes the (C) character, not in Ansi 7-bit, so wrongly decoded on UTF-8 systems
-    Value.append(1, (Char)((Meta&0x00FF0000)>>16));
-    Value.append(1, (Char)((Meta&0x0000FF00)>> 8));
-    Value.append(1, (Char)((Meta&0x000000FF)>> 0));
+    Value.append(Ztring().From_Unicode((wchar_t)((Meta&0xFF000000)>>24))); //Can not use From_CC4 because there is sometimes the (C) character, not in Ansi 7-bit, so wrongly decoded on UTF-8 systems
+    Value.append(Ztring().From_Unicode((wchar_t)((Meta&0x00FF0000)>>16)));
+    Value.append(Ztring().From_Unicode((wchar_t)((Meta&0x0000FF00)>> 8)));
+    Value.append(Ztring().From_Unicode((wchar_t)((Meta&0x000000FF)>> 0)));
     if (MediaInfoLib::Config.CustomMapping_IsPresent(__T("MP4"), Value))
         Parameter=MediaInfoLib::Config.CustomMapping_Get(__T("MP4"), Value).To_UTF8();
     
@@ -3273,6 +3673,7 @@ void File_Mpeg4::Descriptors()
         MI.sbgp=&Stream.sbgp;
         MI.sbgp_IsPresent=&Stream.sbgp_IsPresent;
         MI.sgpd_prol=&Stream.sgpd_prol;
+        MI.sbgp_roll_IsPresent=&Stream.sbgp_roll_IsPresent;
         MI.stts=&Stream.stts;
         MI.FirstOutputtedDecodedSample=&Stream.FirstOutputtedDecodedSample;
     #endif
@@ -3290,6 +3691,14 @@ void File_Mpeg4::Descriptors()
     //Filling
     Finish(&MI);
     Merge(MI, StreamKind_Last, 0, StreamPos_Last);
+
+    //Object type without known format: the format of the sample entry is not the one of the stream, the Codec ID is shown instead
+    //(not for the format of another kind of stream, e.g. video in an audio sample entry: the format of the sample entry is kept)
+    if (!MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID)).empty()
+     && (MI.ObjectTypeId_StreamKind==Stream_Max || MI.ObjectTypeId_StreamKind==StreamKind_Last)
+     && MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_CodecID))!=__T("FF") //No object type specified
+     && MI.Retrieve_Const(StreamKind_Last, 0, Fill_Parameter(StreamKind_Last, Generic_Format)).empty())
+        Clear(StreamKind_Last, StreamPos_Last, Fill_Parameter(StreamKind_Last, Generic_Format));
 
     //Special case: AAC
     if (StreamKind_Last==Stream_Audio
@@ -3365,39 +3774,6 @@ void File_Mpeg4::AddCodecConfigurationBoxInfo()
     if (moov_trak_mdia_minf_stbl_stsd_Pos>1)
         return;
     Streams[moov_trak_tkhd_TrackID].CodecConfigurationBoxInfo.push_back((int32u)Element_Code);
-}
-
-//---------------------------------------------------------------------------
-void File_Mpeg4::Loop_CheckValue(int32u& Value, int64u RemainingSize, int8u MinBlockSize, const char* Name)
-{
-    if (!MinBlockSize)
-    {
-        Value = 0; // Avoiding loop when there is no data
-        return;
-    }
-    auto MaxSize = RemainingSize / MinBlockSize;
-    if (Value > MaxSize) {
-        Ztring FullName;
-        for (size_t i = 1; i <= Element_Level; i++) {
-            FullName += Ztring().From_CC4(Element[i].Code);
-            FullName += __T(' ');
-        }
-
-        Fill_Conformance((FullName.To_UTF8() + Name).c_str(), "Value " + std::to_string(Value) + " is bigger than what the box can contain " + std::to_string(MaxSize));
-        Value = MaxSize;
-    }
-}
-
-//---------------------------------------------------------------------------
-void File_Mpeg4::Loop_CheckValue(int32u& Value, int8u MinBlockSize, const char* Name)
-{
-    Loop_CheckValue(Value, Element_Size > Element_Offset ? (Element_Size - Element_Offset) : 0, MinBlockSize, Name);
-}
-
-//---------------------------------------------------------------------------
-void File_Mpeg4::Loop_CheckValue_BS(int32u& Value, int8u MinBlockSize, const char* Name)
-{
-    Loop_CheckValue(Value, Data_BS_Remain(), MinBlockSize, Name);
 }
 
 //---------------------------------------------------------------------------

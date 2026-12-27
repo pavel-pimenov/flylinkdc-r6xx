@@ -41,6 +41,7 @@
     <ClInclude Include="include\libtorrent\aux_\bt_peer_connection.hpp" />
     <ClInclude Include="include\libtorrent\aux_\buffer.hpp" />
     <ClInclude Include="include\libtorrent\aux_\byteswap.hpp" />
+    <ClInclude Include="include\libtorrent\aux_\ceil_div.hpp" />
     <ClInclude Include="include\libtorrent\aux_\chained_buffer.hpp" />
     <ClInclude Include="include\libtorrent\aux_\choker.hpp" />
     <ClInclude Include="include\libtorrent\aux_\container_wrapper.hpp" />
@@ -62,6 +63,7 @@
     <ClInclude Include="include\libtorrent\aux_\disk_job.hpp" />
     <ClInclude Include="include\libtorrent\aux_\disk_job_fence.hpp" />
     <ClInclude Include="include\libtorrent\aux_\disk_job_pool.hpp" />
+    <ClInclude Include="include\libtorrent\aux_\disk_tick_thread.hpp" />
     <ClInclude Include="include\libtorrent\aux_\drive_info.hpp" />
     <ClInclude Include="include\libtorrent\aux_\ed25519.hpp" />
     <ClInclude Include="include\libtorrent\aux_\escape_string.hpp" />
@@ -329,6 +331,7 @@
     <ClCompile Include="src\disk_job.cpp" />
     <ClCompile Include="src\disk_job_fence.cpp" />
     <ClCompile Include="src\disk_job_pool.cpp" />
+    <ClCompile Include="src\disk_tick_thread.cpp" />
     <ClCompile Include="src\drive_info.cpp" />
     <ClCompile Include="src\ed25519\add_scalar.cpp" />
     <ClCompile Include="src\ed25519\fe.cpp" />

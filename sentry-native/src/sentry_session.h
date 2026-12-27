@@ -27,7 +27,7 @@ typedef struct sentry_session_s {
 /**
  * This creates a new session.
  */
-sentry_session_t *sentry__session_new(void);
+sentry_session_t *sentry__session_new(const sentry_scope_t *scope);
 
 /**
  * This will free a previously allocated session.
@@ -56,16 +56,30 @@ sentry_session_t *sentry__session_from_path(const sentry_path_t *path);
  * This will end the current session with an explicit `status` code.
  */
 sentry_session_t *sentry__end_current_session_with_status(
-    sentry_session_status_t status);
+    const sentry_options_t *options, sentry_session_status_t status);
 
 /**
  * This will add `error_count` new errors to the current session.
  */
-void sentry__record_errors_on_current_session(uint32_t error_count);
+void sentry__record_errors_on_current_session(
+    const sentry_options_t *options, uint32_t error_count);
 
 /**
  * This will update a sessions `distinct_id`, which is based on the user.
  */
-void sentry__session_sync_user(sentry_session_t *session, sentry_value_t user);
+void sentry__session_sync_user(sentry_session_t *session, sentry_value_t user,
+    const char *installation_id);
+
+/**
+ * This sends the initial update of the current session if it is still
+ * pending, which happens when the session started without user consent.
+ */
+void sentry__session_send_start_update(const sentry_options_t *options);
+
+/**
+ * This notifies the backend that the current session of `options` started,
+ * changed or ended. Must be called with the options lock held.
+ */
+void sentry__session_notify_changed(const sentry_options_t *options);
 
 #endif

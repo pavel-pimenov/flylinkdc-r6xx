@@ -142,6 +142,10 @@ class FilteredOutputStream : public OutputStream
 {
 	public:
 		using OutputStream::write;
+		using FilteredInOutStream<Filter>::g_buf_size;
+		using FilteredInOutStream<Filter>::buf;
+		using FilteredInOutStream<Filter>::more;
+		using FilteredInOutStream<Filter>::filter;
 		
 		explicit FilteredOutputStream(OutputStream* aFile) : f(aFile), flushed(false) { }
 		~FilteredOutputStream()
@@ -220,6 +224,11 @@ class FilteredInputStream : public InputStream
 	, protected FilteredInOutStream<Filter>
 {
 	public:
+		using FilteredInOutStream<Filter>::g_buf_size;
+		using FilteredInOutStream<Filter>::buf;
+		using FilteredInOutStream<Filter>::more;
+		using FilteredInOutStream<Filter>::filter;
+
 		explicit FilteredInputStream(InputStream* aFile) : f(aFile), pos(0), valid(0) { }
 		~FilteredInputStream()
 		{

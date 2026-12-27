@@ -109,7 +109,7 @@ bool HashManager::StreamStore::loadTree(const string& p_filePath, TigerTree& p_T
 	}
 	catch (const Exception& /*e*/)
 	{
-		// Отключил спам
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 		// LogManager::message(STRING(ERROR_GET_TTH_STREAM) + ' ' + p_filePath + " Error = " + e.getError());
 		return false;
 	}
@@ -347,7 +347,7 @@ void HashManager::Hasher::stopHashing(const string& baseDir)
 	{
 		for (auto i = w.cbegin(); i != w.cend();)
 		{
-			if (strnicmp(baseDir, i->first, baseDir.length()) == 0) // TODO сравнивать ID каталогов?
+			if (strnicmp(baseDir, i->first, baseDir.length()) == 0) // TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ ID пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 			{
 				m_CurrentBytesLeft -= i->second.m_file_size;
 				w.erase(i++);
@@ -433,14 +433,14 @@ bool HashManager::Hasher::fastHash(const string& fname, uint8_t* buf, unsigned p
 	const DWORD l_sector_size = getSectorSize((fname.size() >= 3 && fname[1] == ':')
 	                                      ? fname.substr(0, 3)
 	                                      : Util::getFilePath(fname));
-	// TODO - размер сектора определять один раз для одной буквы через массив от A до Z и не звать GetDiskFreeSpaceA
-	// на каждый файл
+	// TODO - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ A пїЅпїЅ Z пїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ GetDiskFreeSpaceA
+	// пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 	//
-	// TODO - узнать зачем его вообще определять?
-	// DONE: FILE_FLAG_NO_BUFFERING - отключает кэширование чтения\записи с диска\на диск
-	// для увеличения производительности дискового ввода\вывода.
-	// При этом читать\писать нужно (must) секторами.
-	// Ещё там есть зависящее от диска (should) ограничение на выравнивание буфера в памяти.
+	// TODO - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
+	// DONE: FILE_FLAG_NO_BUFFERING - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ\пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ\пїЅпїЅ пїЅпїЅпїЅпїЅ
+	// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ\пїЅпїЅпїЅпїЅпїЅпїЅ.
+	// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ\пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ (must) пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
+	// пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ (should) пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
 	// https://msdn.microsoft.com/en-us/library/windows/desktop/cc644950(v=vs.85).aspx
 	
 	if (l_sector_size == 0)
@@ -502,6 +502,7 @@ bool HashManager::Hasher::fastHash(const string& fname, uint8_t* buf, unsigned p
 	over.hEvent = CreateEvent(NULL, FALSE, TRUE, NULL);
 	
 	bool ok = false;
+	uint64_t lastRead = GET_TICK();
 	
 	if (l_size == 0)
 	{
@@ -509,7 +510,6 @@ bool HashManager::Hasher::fastHash(const string& fname, uint8_t* buf, unsigned p
 		goto cleanup; // TODO  fix goto
 	}
 	
-	uint64_t lastRead = GET_TICK();
 	if (!::ReadFile(h, hbuf, g_HashBufferSize, &hn, &over))
 	{
 		m_last_error =   GetLastError();
@@ -678,15 +678,15 @@ int HashManager::Hasher::run()
 			int64_t l_size = 0;
 			int64_t l_outFiletime = 0;
 			bool l_is_link = false;
-			File::isExist(l_fname, l_size, l_outFiletime, l_is_link); // TODO - вернуть признак isLink
+			File::isExist(l_fname, l_size, l_outFiletime, l_is_link); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ isLink
 			int64_t l_sizeLeft = l_size;
 #ifdef _WIN32
 			if (l_buf == NULL)
 			{
 				l_is_virtualBuf = true;
 				l_buf_size = g_HashBufferSize * 2;
-				l_buf = (uint8_t*)VirtualAlloc(NULL, l_buf_size, MEM_COMMIT, PAGE_READWRITE);  // Нельзя убирать *2!
-				// какой-то %%% заюзал это в fastHash
+				l_buf = (uint8_t*)VirtualAlloc(NULL, l_buf_size, MEM_COMMIT, PAGE_READWRITE);  // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ *2!
+				// пїЅпїЅпїЅпїЅпїЅ-пїЅпїЅ %%% пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅ fastHash
 			}
 #endif
 			if (l_buf == NULL)
@@ -720,9 +720,9 @@ int HashManager::Hasher::run()
 			}
 			try
 			{
-				if (l_size == 0) //  && l_is_link - для файлов запретных имен aux.h
-					// https://msdn.microsoft.com/en-us/library/aa365247.aspxтоже
-					//размер вертается = 0
+				if (l_size == 0) //  && l_is_link - пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ aux.h
+					// https://msdn.microsoft.com/en-us/library/aa365247.aspxпїЅпїЅпїЅпїЅ
+					//пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ = 0
 				{
 					File f(l_fname, File::READ, File::OPEN);
 					l_size = f.getSize(); // fix https://github.com/pavel-pimenov/flylinkdc-r5xx/issues/15
@@ -774,7 +774,7 @@ int HashManager::Hasher::run()
 									tth->update(l_buf, n);
 									{
 										CFlyFastLock(cs);
-										m_currentSize = std::max(static_cast<uint64_t>(m_currentSize - n), static_cast<uint64_t>(0)); // TODO - max от 0 для беззнакового?
+										m_currentSize = std::max(static_cast<uint64_t>(m_currentSize - n), static_cast<uint64_t>(0)); // TODO - max пїЅпїЅ 0 пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 									}
 									l_sizeLeft -= n;
 									

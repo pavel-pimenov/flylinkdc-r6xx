@@ -13,7 +13,7 @@
 #if MEDIAINFO_DUPLICATE
 #include "MediaInfo/Duplicate/File__Duplicate__Base.h"
 #include "MediaInfo/Duplicate/File__Duplicate__Writer.h"
-#include <unordered_set>
+#include <set>
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib
@@ -42,12 +42,12 @@ private :
     File__Duplicate__Writer Writer;
     void Internal_Remove_Wanted_Program(int16u Program_number, bool ToRemove);
     //Configuration
-    std::unordered_set<int16u> Wanted_program_numbers;
-    std::unordered_set<int16u> Wanted_program_map_PIDs;
-    std::unordered_set<int16u> Wanted_elementary_PIDs;
-    std::unordered_set<int16u> Remove_program_numbers;
-    std::unordered_set<int16u> Remove_program_map_PIDs;
-    std::unordered_set<int16u> Remove_elementary_PIDs;
+    std::set<int16u> Wanted_program_numbers;
+    std::set<int16u> Wanted_program_map_PIDs;
+    std::set<int16u> Wanted_elementary_PIDs;
+    std::set<int16u> Remove_program_numbers;
+    std::set<int16u> Remove_program_map_PIDs;
+    std::set<int16u> Remove_elementary_PIDs;
 
     //Current
 public:

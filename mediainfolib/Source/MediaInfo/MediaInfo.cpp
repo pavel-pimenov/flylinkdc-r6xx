@@ -88,6 +88,7 @@ size_t MediaInfo::Open(const String &File_Name_)
 #if defined(MEDIAINFO_FILE_YES)
     return Internal->Open(File_Name_);
 #else //defined(MEDIAINFO_FILE_YES)
+    (void)File_Name_;
     return 0; //Not available
 #endif //defined(MEDIAINFO_FILE_YES)
 }
@@ -145,12 +146,11 @@ void MediaInfo::Close()
 //***************************************************************************
 
 //---------------------------------------------------------------------------
-#ifdef FLYLINKDC_USE_MEDIAINFO_INFORM
 String MediaInfo::Inform(size_t)
 {
     return MediaInfo_Internal::Inform(Internal);
 }
-#endif
+
 //---------------------------------------------------------------------------
 String MediaInfo::Get(stream_t StreamKind, size_t StreamPos, size_t Parameter, info_t KindOfInfo)
 {

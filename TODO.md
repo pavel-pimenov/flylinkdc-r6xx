@@ -7,9 +7,11 @@
 - [x] Сборка статических lib x64 Release: msbuild F:\src-git\wxWidgets\build\msw\wx_vc17.sln /m /p:Configuration=Release /p:Platform=x64 (без samples/tests; только libs). Выход: F:\src-git\wxWidgets\lib\vc_x64_lib (25 .lib).
 - [ ] Собрать Debug x64 static (/p:Configuration=Debug /p:Platform=x64) при необходимости.
 - [x] Добавлен шаблон props: windows/wxwidgets.props (F:\src-git\wxWidgets include/lib, vc_x64_lib).
-- [x] Каркас wx-приложения: windows/wxFlylinkApp.h/.cpp + отдельный проект lylinkdc_wx.vcxproj (сборка: compiled/FlylinkDC_wx_x64.exe, MSVC v145, Release x64, static wx libs).
+- [x] Каркас wx-приложения: windows/wxFlylinkApp.h/.cpp + отдельный проект 
+lylinkdc_wx.vcxproj (сборка: compiled/FlylinkDC_wx_x64.exe, MSVC v145, Release x64, static wx libs).
 - [x] Готовый wx exe запущен (smoke-run): процесс стартовал и работал, затем закрыт после проверки.
-- [ ] Подключить wxWidgets к lylinkdc_2022.vcxproj условно (конфигурация/флаг), не ломая WTL-сборку.
+- [ ] Подключить wxWidgets к 
+lylinkdc_2022.vcxproj условно (конфигурация/флаг), не ломая WTL-сборку.
 - [ ] Определить стратегию миграции: параллельный wx entry / постепенная замена окон (WinMain/MDI).
 - [ ] Поэтапный порт UI (окна/диалоги) с сохранения функционала.
 - [ ] Ветка содержит stash с незакоммиченными dark-theme правками: stash@{0} (wip-dark-theme-uncommitted).
@@ -1158,6 +1160,11 @@
   часть не в этом репозитории).
 - [ ] Подпись манифеста обновления — SHA-256 + RSA-2048 (требует перевыпуска ключа).
 
+## 2026-12-26 - vendor libs
+- [x] SQLite: sqlite-amalgamation-3550000.zip ???????? (????????? ? build-win/vendor-cache/sqlite-6b05f8c9f624.zip). ????? client/sqlite/sqlite3.{c,h} ????????? ? amalgamation 3550000 (3.55.0, 2026-12-07) ????? ?????? vendor-update.py (sqlite_fly.h + pragma); shell.c/sqlite3ext.h ??? ?????????. vendor-update.py ??? ????????? ?? 3550000.
+- [ ] ?????? vendored-??????????: ??????? ???? ??? zlib-ng 2.3.3, libtorrent 2.1.3, boost 1.93.0, lua 5.5.1, sentry-native 0.17.8, ZenLib 0.4.42, MediaInfoLib 26.12, OpenSSL 4.1.1. ?? ???????? ?????????????: libtorrent/ZenLib/MediaInfoLib ???? ????????? ??????/manifest/vcxproj; boost/lua/sentry/openssl - major jump, ????? Windows-??????/?????????. jsoncpp/maxminddb/leveldb/bzip2/snappy/wtl/selene - ??? ????? ??????? ??? ??????? ?????????.
+- [ ] ??? ????????? ??????? ?????????: ????????? Windows-?????? (Debug|x64+Release|x64) ? smoke-run.
+
 ## 2026-10-21 (продолжение сессии) — тёмная тема интерфейса
 Цель: доделать тёмную тему — тёмный фон и белый текст во всех диалогах,
 тёмные меню/тулбар, убрать «чёрный текст на сером фоне».
@@ -1243,3 +1250,11 @@
 - [ ] Интеграция с core (`client.lib` / dcpp startup-shutdown): блокер ABI/зависимостей (`maxminddb` символы в client.lib, `boost__type_index__abi` RTTI mismatch `/GR-` vs `/GR`, неразрешённые GUI-глобалы `g_RAM_*`, `ToolbarManager::load/save`, `g_DisableTestPort`, `g_is_auto_open_queue`). Нужен мост/сборка в совместимой конфигурации.
 - [ ] Реальный порт MainFrame/Hub/Search/Queue/Settings из WTL (`windows/main.cpp`, `windows/MainFrm.*` и др.) в wx.
 - [ ] Сборка/проверка основного `flylinkdc_2022.sln` после миграционных изменений не выполнялась.
+## ZenLib/MediaInfoLib -> vendor (manifests, 2026-12-26)
+- [x] ZenLib (0.4.42) и mediainfl (26.12) синхронизированы через vendor-update.py/manifests (dry-run: add=0 update=0).
+- [x] Удалены лишние артефакты (merge-vendors.bat, ZenLib_2022.vcxproj.user, vc17 для Zenlib/mediainfl).
+- [x] Исправлены ссылки каталогов в sln/vcxproj (zenlib->Zenlib, MediaInfoLib->mediainfl, source->Source).
+- [ ] Коммит синка Zenlib/mediainfl + проектных файлов (по запросу пользователя).
+## 2026-12-27 - build Release|x64 + commit
+- [x] Release|x64 build via MSBuild (vcvars64 + MSBuild.exe) of FlyLinkDC_2022.sln; exit code 0; exe compiled\flylinkdc_x64.exe (valid PE, MZ header).
+- [x] Working tree changes (line endings, untracked vendor files, deletions) committed.

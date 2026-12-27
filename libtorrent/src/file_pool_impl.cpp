@@ -120,6 +120,16 @@ namespace libtorrent::aux {
 			return i->mapping;
 		}
 
+		// a read-only handle is about to be replaced by a read-write one. Take
+		// it out of the pool before opening, so that it can be closed first:
+		// some file systems refuse to open a file for writing while it is open
+		// read-only
+		if (i != key_view.end())
+		{
+			defer_destruction2 = std::move(i->mapping);
+			key_view.erase(i);
+		}
+
 		if (int(m_files.size()) >= m_size - 1)
 		{
 			// the file cache is at its maximum size, close
@@ -139,6 +149,7 @@ namespace libtorrent::aux {
 #endif
 
 		l.unlock();
+		defer_destruction2.reset();
 
 		try
 		{
@@ -303,12 +314,11 @@ namespace libtorrent::aux {
 
 	file_open_mode_t to_file_open_mode(open_mode_t const mode, bool const has_mapping)
 	{
-		return ((mode & open_mode::write)
-				? file_open_mode::read_write : file_open_mode::read_only)
-			| ((mode & open_mode::no_atime)
-				? file_open_mode::no_atime : file_open_mode::read_only)
-			| (has_mapping ? file_open_mode::mmapped : file_open_mode_t{})
-			;
+		return ((mode & open_mode::write) ? file_open_mode::read_write : file_open_mode::read_only)
+			| ((mode & open_mode::no_atime) ? file_open_mode::no_atime : file_open_mode::read_only)
+			| ((mode & open_mode::sequential_access) ? file_open_mode_t{}
+													 : file_open_mode::random_access)
+			| (has_mapping ? file_open_mode::mmapped : file_open_mode_t{});
 	}
 
 	template <typename FileEntry>

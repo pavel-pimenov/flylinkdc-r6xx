@@ -17,6 +17,7 @@
 
 //---------------------------------------------------------------------------
 #include <algorithm>
+#include <utility>
 #include "ZenLib/ZtringList.h"
 using namespace std;
 #if defined(_MSC_VER) && _MSC_VER <= 1200
@@ -39,23 +40,27 @@ extern Ztring EmptyZtring;
 //---------------------------------------------------------------------------
 // Constructors
 ZtringList::ZtringList ()
-: std::vector<ZenLib::Ztring, std::allocator<ZenLib::Ztring> > (), Max()
+: std::vector<ZenLib::Ztring, std::allocator<ZenLib::Ztring> > (), Separator{__T(";")}, Quote(__T("\"")), Max{Error}
 {
-    Separator[0]=__T(";");
-    Quote=__T("\"");
-    Max[0]=Error;
 }
 
 ZtringList::ZtringList(const ZtringList &Source)
 : std::vector<ZenLib::Ztring, std::allocator<ZenLib::Ztring> > (), Max()
 {
-	Max[0] = Error;
     Separator[0]=Source.Separator[0];
     Quote=Source.Quote;
+    Max[0]=Source.Max[0];
 
     reserve(Source.size());
     for (intu Pos=0; Pos<Source.size(); Pos++)
         push_back(Source[Pos]);
+}
+
+ZtringList::ZtringList(ZtringList &&Source) noexcept
+: std::vector<ZenLib::Ztring, std::allocator<ZenLib::Ztring> > (std::move(Source)), Quote(std::move(Source.Quote))
+{
+    Separator[0]=std::move(Source.Separator[0]);
+    Max[0]=Source.Max[0];
 }
 
 ZtringList::ZtringList (const Ztring &Source)
@@ -77,7 +82,9 @@ ZtringList::ZtringList (const Char *Source)
 #ifdef _UNICODE
 ZtringList::ZtringList (const char* S)
 {
-	Max[0] = Error;
+    Separator[0]=__T(";");
+    Quote=__T("\"");
+    Max[0]=Error;
     Write(Ztring(S));
 }
 #endif
@@ -322,11 +329,11 @@ Ztring::size_type ZtringList::Find (const Ztring &ToFind, size_type Pos, const Z
 // Return the length of the longest string in the list.
 Ztring::size_type ZtringList::MaxStringLength_Get ()
 {
-   size_type l_Max = 0;
+   size_type Max = 0;
    for (ZtringList::const_iterator it=begin(); it!=end(); ++it)
-      if (it->size()>l_Max)
-		  l_Max=it->size();
-   return l_Max;
+      if (it->size()>Max)
+         Max=it->size();
+   return Max;
 }
 
 //***************************************************************************

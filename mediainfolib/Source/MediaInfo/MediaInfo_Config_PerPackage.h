@@ -30,7 +30,7 @@
 #include "ZenLib/Translation.h"
 #include "ZenLib/InfoMap.h"
 #include <deque>
-//[-] FlylinkD++ using namespace ZenLib;
+using namespace ZenLib;
 //---------------------------------------------------------------------------
 
 namespace MediaInfoLib

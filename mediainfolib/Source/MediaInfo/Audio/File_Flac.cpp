@@ -66,15 +66,32 @@ File_Flac::File_Flac()
 {
     //File__Tags_Helper
     Base=this;
+    Tags_AtStart_AreParsed=true;
 
     //In
     NoFileHeader=false;
     VorbisHeader=false;
     FromIamf=false;
+    VorbisComment_StreamKind_Multiple=Stream_General;
+    VorbisComment_StreamKind_Common=Stream_General;
 
     //Temp
     Last_metadata_block=false;
     IsAudioFrames=false;
+    AudioFrames_Offset=(int64u)-1;
+}
+
+//***************************************************************************
+// Streams management
+//***************************************************************************
+
+//---------------------------------------------------------------------------
+void File_Flac::Streams_Finish()
+{
+    if (AudioFrames_Offset!=(int64u)-1)
+        Fill(Stream_Audio, 0, Audio_StreamSize, File_Size-File_EndTagSize-AudioFrames_Offset);
+
+    File__Tags_Helper::Streams_Finish();
 }
 
 //***************************************************************************
@@ -249,7 +266,7 @@ void File_Flac::Data_Parse()
     else if (Last_metadata_block)
     {
         if (!IsSub)
-            Fill(Stream_Audio, 0, Audio_StreamSize, File_Size-(File_Offset+Buffer_Offset+Element_Size));
+            AudioFrames_Offset=File_Offset+Buffer_Offset+Element_TotalSize_Get();
 
     if (Retrieve(Stream_Audio, 0, Audio_ChannelPositions).empty() && Retrieve(Stream_Audio, 0, Audio_ChannelPositions_String2).empty() && !FromIamf)
     {
@@ -343,8 +360,13 @@ void File_Flac::VORBIS_COMMENT()
 {
     //Parsing
     #if defined(MEDIAINFO_VORBISCOM_YES)
-        File_VorbisCom VorbisCom;
+        auto VorbisCom_New=new File_VorbisCom;
+        VorbisComment_Parser.reset(VorbisCom_New);
+        auto& VorbisCom=*VorbisCom_New;
         VorbisCom.StreamKind_Specific=Stream_Audio;
+        VorbisCom.StreamKind_Multiple=VorbisComment_StreamKind_Multiple;
+        VorbisCom.StreamKind_Common=VorbisComment_StreamKind_Common;
+        VorbisCom.SamplingRate=Retrieve_Const(Stream_Audio, 0, Audio_SamplingRate).To_int32u();
         Open_Buffer_Init(&VorbisCom);
         Open_Buffer_Continue(&VorbisCom);
         File__Analyze::Finish(&VorbisCom);

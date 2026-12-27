@@ -623,7 +623,7 @@ void ConnectionManager::on(TimerManagerListener::Second, uint64_t aTick) noexcep
 			}
 		}
 	}
-	for (auto* l_cqi : l_removed)
+	for (auto l_cqi : l_removed)
 	{
 		const bool l_is_download = l_cqi->isDownload();
 		const auto l_hinted_user = l_cqi->getHintedUser();

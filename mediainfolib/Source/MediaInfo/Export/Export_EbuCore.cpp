@@ -26,7 +26,7 @@
 #include "MediaInfo/OutputHelpers.h"
 #include <ctime>
 #include <cmath>
-#include "tinyxml2.h"
+#include "ThirdParty/tfsxml/tfsxml_tinyxml2.h"
 
 using namespace std;
 //---------------------------------------------------------------------------
@@ -1163,7 +1163,7 @@ Node* EbuCore_Transform_AcquisitionMetadata_Parameter_Begin(Node* Parent, line& 
 }
 
 //---------------------------------------------------------------------------
-void EbuCore_Transform_AcquisitionMetadata_Common(Node* Cur_Node, line& Line, size_t& Values_Begin, size_t Values_End, float64 FrameRate)
+void EbuCore_Transform_AcquisitionMetadata_Common(Node* Cur_Node, line& Line, size_t& Values_Begin, size_t Values_End, float64 /*FrameRate*/)
 {
     //if (Values_End - Values_Begin>1)
     //{
@@ -1309,7 +1309,6 @@ void EbuCore_Transform_AcquisitionMetadata(Node* Parent, MediaInfo_Internal &MI,
         FrameRate=FrameRate_String.To_float64();
     if (FrameRate)
        EbuCore_WithFactor(Child, "ebucore:acquisitionFrameRate", FrameRate_String, FrameRate_Num_String, FrameRate_Den_String);
-    int64u FrameCount=MI.Get(Stream_Other, StreamPos, Other_FrameCount).To_int64u();
 
     vector<size_t> Lines_Unique;
     vector<size_t> Lines_Multiple;
@@ -1366,9 +1365,11 @@ void EbuCore_Transform_TimeCode(Node* Parent, MediaInfo_Internal &MI, size_t Str
     Node* Child=Parent->Add_Child("ebucore:timecodeFormat", true);
     Child->Add_Attribute_IfNotEmpty(MI, Stream_Other, StreamPos, Other_Format, "timecodeFormatName");
 
-    //start
+    //start, optional, an empty time code is not permitted
+    const Ztring& TimeCode_FirstFrame=MI.Get(Stream_Other, StreamPos, Other_TimeCode_FirstFrame);
+    if (!TimeCode_FirstFrame.empty())
     {
-        Child->Add_Child("ebucore:timecodeStart", true)->Add_Child("ebucore:timecode", MI.Get(Stream_Other, StreamPos, Other_TimeCode_FirstFrame), true);
+        Child->Add_Child("ebucore:timecodeStart", true)->Add_Child("ebucore:timecode", TimeCode_FirstFrame, true);
     }
 
     if (!MI.Get(Stream_Other, StreamPos, Other_ID).empty() || !MI.Get(Stream_Other, StreamPos, Other_Title).empty())
@@ -1424,6 +1425,8 @@ void EbuCore_Transform_Metadata(Node* Parent, MediaInfo_Internal &MI, size_t Str
 Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquisitiondataoutputmode AcquisitionDataOutputMode, format Format, const Ztring& ExternalMetadataValues, const Ztring& ExternalMetaDataConfig)
 {
     bool UseExternalMetaData=(!ExternalMetaDataConfig.empty() && !ExternalMetadataValues.empty());
+    bool HideEnvironment=MediaInfoLib::Config.Inform_HideEnvironment_Get();
+    bool HideFileName=HideEnvironment && Field_IsEnvironment(MI, Stream_General, General_CompleteName);
 
     //Current date/time is ISO format
     time_t Seconds=time(NULL);
@@ -1474,12 +1477,16 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         Node_CoreMain->Add_Attribute("xsi:schemaLocation", string("urn:ebu:metadata-schema:ebucore http")+string(MediaInfoLib::Config.Https_Get()?"s":"")+"://www.ebu.ch/metadata/schemas/EBUCore/20171009/ebucore.xsd");
         Node_CoreMain->Add_Attribute("version", "1.8");
         Node_CoreMain->Add_Attribute("writingLibraryName", "MediaInfoLib");
-        Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()));
+        if (!HideEnvironment)
+            Node_CoreMain->Add_Attribute("writingLibraryVersion", MediaInfoLib::Config.Info_Version_Get().SubString(__T(" - v"), Ztring()));
     }
-    Ztring Date=DateTime.substr(0, 10);
-    Node_CoreMain->Add_Attribute("dateLastModified", Date);
-    Ztring Time=DateTime.substr(11);
-    Node_CoreMain->Add_Attribute("timeLastModified", Time);
+    if (!HideEnvironment)
+    {
+        Ztring Date=DateTime.substr(0, 10);
+        Node_CoreMain->Add_Attribute("dateLastModified", Date);
+        Ztring Time=DateTime.substr(11);
+        Node_CoreMain->Add_Attribute("timeLastModified", Time);
+    }
 
     //coreMetadata
     Node* Node_CoreMetadata=Node_CoreMain->Add_Child("ebucore:coreMetadata", true);
@@ -1715,13 +1722,14 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
 
     //format - duration
     bool durationDone=false;
-    if (!MI.Get(Stream_General, 0, General_Duration).empty())
+    float64 DurationS=MI.Get(Stream_General, 0, General_Duration).To_float64()/1000;
+    if (!MI.Get(Stream_General, 0, General_Duration).empty() && DurationS>=0 && DurationS<18446744073709551616.0) //Seconds as int64u
     {
-        float64 DurationS=MI.Get(Stream_General, 0, General_Duration).To_float64()/1000;
-        int64u DurationH=(int64u)(DurationS/60/60);
-        DurationS-=DurationH*60*60;
-        int64u DurationM=(int64u)(DurationS/60);
-        DurationS-=DurationM*60;
+        int64u Seconds=(int64u)DurationS;
+        int64u DurationH=Seconds/(60*60);
+        int64u DurationM=Seconds/60%60;
+        DurationS-=Seconds; //Fractional part, exact
+        DurationS+=Seconds%60;
         Ztring Duration;
         if (DurationH)
             Duration+=Ztring::ToZtring(DurationH)+__T('H');
@@ -1747,7 +1755,7 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     Node_Format->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_FileSize, "ebucore:fileSize", true);
 
     //format - fileName
-    if (!MI.Get(Stream_General, 0, General_FileName).empty())
+    if (!HideFileName && !MI.Get(Stream_General, 0, General_FileName).empty())
     {
         Ztring Name=MI.Get(Stream_General, 0, General_FileName);
         if (!MI.Get(Stream_General, 0, General_FileExtension).empty())
@@ -1759,7 +1767,8 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
     }
 
     //format - locator
-    Node_Format->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_CompleteName, "ebucore:locator", true);
+    if (!HideFileName)
+        Node_Format->Add_Child_IfNotEmpty(MI, Stream_General, 0, General_CompleteName, "ebucore:locator", true);
 
     //format - technicalAttributeString - AudioLoudnessStandard
     Add_TechnicalAttributeString_IfNotEmpty(MI, Stream_Other, As11_UkDpp_Pos, "AudioLoudnessStandard", Node_Format, "AudioLoudnessStandard");
@@ -1857,6 +1866,7 @@ Ztring Export_EbuCore::Transform(MediaInfo_Internal &MI, version Version, acquis
         ToReturn=Ztring().From_UTF8(To_JSON(*Node_CoreMain, 0, true, true).c_str());
     else
         ToReturn=Ztring().From_UTF8(To_XML(*Node_CoreMain, 0, true, true).c_str());
+    delete Node_CoreMain;
 
     //Carriage return
     if (MediaInfoLib::Config.LineSeparator_Get()!=__T("\n"))

@@ -24,6 +24,7 @@
 #include "MediaInfo/Multiple/File_Ibi_Creation.h"
 #include <cstring>
 #include <ctime>
+#include <zlib.h>
 #include "ThirdParty/base64/base64.h"
 #if defined(MEDIAINFO_REFERENCES_YES)
 #include "ZenLib/File.h"
@@ -332,12 +333,7 @@ void File_Ibi_Creation::Set(const ibi &Ibi)
         bool   FileSize_IsValid=false;
 
         #if defined WINDOWS
-            HANDLE File_Handle;
-            #ifdef UNICODE
-                File_Handle=CreateFileW(Ibi.FileName.c_str(), 0, FILE_SHARE_READ|FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-            #else
-                File_Handle=CreateFile(Ibi.FileName.To_Local().c_str(), 0, FILE_SHARE_READ|FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-            #endif //UNICODE
+            HANDLE File_Handle=CreateFileW(FileName_To_Wide(Ibi.FileName).c_str(), 0, FILE_SHARE_READ|FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); //Also without Unicode, for the characters which are not in the code page, and long paths
             if (File_Handle!=INVALID_HANDLE_VALUE)
             {
                 FILETIME TimeFT;
@@ -479,6 +475,7 @@ void File_Ibi_Creation::Add(int64u ID, const ibi::stream &Stream)
     Buffers.push_back(Buffer);
 
     //Finish
+    delete[] IbiHeader; //IbiHeader=NULL;
     delete[] IbiByteOffset; //IbiByteOffset=NULL;
     delete[] IbiFrameNumber; //IbiFrameNumber=NULL;
     delete[] IbiDts; //IbiDts=NULL;
@@ -496,7 +493,7 @@ Ztring File_Ibi_Creation::Finish()
         Size+=Buffers[Pos]->Size;
 
     //Buffer creation
-    int8u* Main=new int8u[Size]; // TODO memory Leak
+    int8u* Main=new int8u[Size];
     size_t Main_Offset=0;
 
     //Header

@@ -75,7 +75,7 @@
     <RunCodeAnalysis>true</RunCodeAnalysis>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <ExternalIncludePath>$(ExternalIncludePath);$(SolutionDir)\wtl;$(SolutionDir)\boost;$(SolutionDir)\openssl\include;$(SolutionDir)\zlib-ng;$(SolutionDir)\bzip2;$(SolutionDir)\leveldb\include;$(SolutionDir)\libtorrent\include;$(SolutionDir)\selene\include;$(SolutionDir)\lua;$(SolutionDir)\jsoncpp\include;$(SolutionDir)\mediainfolib\source;$(SolutionDir)\zenlib\source;$(SolutionDir)\maxminddb;$(SolutionDir)\client\webrtc</ExternalIncludePath>
+    <ExternalIncludePath>$(ExternalIncludePath);$(SolutionDir)\wtl;$(SolutionDir)\boost;$(SolutionDir)\openssl\include;$(SolutionDir)\zlib-ng;$(SolutionDir)\bzip2;$(SolutionDir)\leveldb\include;$(SolutionDir)\libtorrent\include;$(SolutionDir)\selene\include;$(SolutionDir)\lua;$(SolutionDir)\jsoncpp\include;$(SolutionDir)\mediainfolib\Source;$(SolutionDir)\Zenlib\Source;$(SolutionDir)\maxminddb;$(SolutionDir)\client\webrtc</ExternalIncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
@@ -184,6 +184,7 @@
       <OptimizeForWindowsApplication>true</OptimizeForWindowsApplication>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <LanguageStandard>stdcpp23</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
     </ClCompile>
     <ResourceCompile>
       <Culture>0x0409</Culture>
@@ -726,13 +727,13 @@
     <ProjectReference Include="lua\lua_2022.vcxproj">
       <Project>{8cab66de-3f50-4135-9bed-395c253ea7dc}</Project>
     </ProjectReference>
-    <ProjectReference Include="MediaInfoLib\MediaInfoLib_2022.vcxproj">
+    <ProjectReference Include="mediainfolib\MediaInfoLib_2022.vcxproj">
       <Project>{20e0f8d6-213c-460b-b361-9c725cb375c7}</Project>
     </ProjectReference>
     <ProjectReference Include="openssl\openssl_2022.vcxproj">
       <Project>{b9f644c2-f9de-4648-b613-43755d81ea3b}</Project>
     </ProjectReference>
-    <ProjectReference Include="zenlib\ZenLib_2022.vcxproj">
+    <ProjectReference Include="Zenlib\ZenLib_2022.vcxproj">
       <Project>{0da1da7d-f393-4e7c-a7ce-cb5c6a67bc94}</Project>
     </ProjectReference>
     <ProjectReference Include="zlib-ng_2022.vcxproj">

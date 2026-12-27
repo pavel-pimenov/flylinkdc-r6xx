@@ -148,7 +148,7 @@ void CompatibilityManager::detectOsSupports()
 	    !CURRENT_VER_SP(6, 1, 1) && // Windows 7 SP1 & Windows Server 2008 R2 SP1  http://en.wikipedia.org/wiki/Windows_7 http://en.wikipedia.org/wiki/Windows_Server_2008_R2
 	    !CURRENT_VER_SP(6, 2, 0) &&   // Windows 8 & Windows Server 2012 http://en.wikipedia.org/wiki/Windows_8 http://ru.wikipedia.org/wiki/Windows_Server_2012
 	    !CURRENT_VER_SP(6, 3, 0) &&  // Windows 8.1 & Windows Server 2012 R2 http://en.wikipedia.org/wiki/Windows_8.1 http://ru.wikipedia.org/wiki/Windows_Server_2012
-	    !CURRENT_VER_SP(10, 0, 0)) // https://msdn.microsoft.com/ru-ru/library/windows/desktop/ms724833(v=vs.85).aspx  мануал (ну как и раньше, только дополнен Windows 10/0)
+	    !CURRENT_VER_SP(10, 0, 0)) // https://msdn.microsoft.com/ru-ru/library/windows/desktop/ms724833(v=vs.85).aspx  пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅ пїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ Windows 10/0)
 	{
 		set(RUNNING_AN_UNSUPPORTED_OS);
 	}
@@ -176,8 +176,8 @@ bool CompatibilityManager::detectWine()
 
 struct DllInfo
 {
-	TCHAR* dllName;
-	char* info;
+	const TCHAR* dllName;
+	const char* info;
 };
 
 // TODO - config
@@ -581,7 +581,7 @@ void CompatibilityManager::generateSystemInfoForApp()
 #endif
 	g_startupInfo += "\r\n\r\n";
 	
-	// g_startupInfo.shrink_to_fit(); // странно падение https://drdump.com/DumpGroup.aspx?DumpGroupID=464486
+	// g_startupInfo.shrink_to_fit(); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ https://drdump.com/DumpGroup.aspx?DumpGroupID=464486
 }
 
 LONG CompatibilityManager::getComCtlVersionFromOS()
@@ -1081,7 +1081,7 @@ string CompatibilityManager::DiskSpaceInfo(bool onlyTotal /* = false */)
 	//check for mounted Network drives
 	ULONG drives = _getdrives();
 	// the bit 0 of _getdrives() is the drive "A:"
-	TCHAR drive[3] = { _T('A'), _T(':'), _T('\0') }; // TODO фиксануть copy-paste
+	TCHAR drive[3] = { _T('A'), _T(':'), _T('\0') }; // TODO пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ copy-paste
 	while (drives != 0)
 	{
 		const auto l_drive_type = GetDriveType(drive);

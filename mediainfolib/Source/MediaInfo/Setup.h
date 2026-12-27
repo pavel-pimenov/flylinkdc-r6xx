@@ -16,49 +16,17 @@
 #define MediaInfo_SetupH
 //---------------------------------------------------------------------------
 
-#pragma warning(disable: 4458) // declaration of 'Stream' hides class member
-#pragma warning(disable: 4456) // declaration of 'Size' hides previous local declaration
-#pragma warning(disable: 4244) // C4244: 'argument': conversion from 'ZenLib::int32u' to 'ZenLib::int8u', possible loss of data
-#pragma warning(disable: 4505) // unreferenced function with internal linkage has been removed
-
-#define MEDIAINFO_TEXT_YES //[+]FlylinkDC
-#define MEDIAINFO_ARCHIVE_NO  //[+]FlylinkDC
-#define MEDIAINFO_MD5_NO //[+]FlylinkDC
-//#define MEDIAINFO_TEXT_NO
-//#define MEDIAINFO_TAG_NO
-#define MEDIAINFO_P2_NO
-#define MEDIAINFO_XDCAM_NO
-#define MEDIAINFO_TGA_NO
-#ifndef MEDIAINFO_IBI_NO
-  #define MEDIAINFO_IBI_NO
-#endif
-#ifndef MEDIAINFO_SEEK_NO
-  #define MEDIAINFO_SEEK_NO
-#endif
-#ifndef MEDIAINFO_LIBCURL_NO
-#define MEDIAINFO_LIBCURL_NO
-#endif
-#ifndef MEDIAINFO_DEMUX_NO
-  #define MEDIAINFO_DEMUX_NO
-#endif
-#ifndef MEDIAINFO_NEXTPACKET_NO
-  #define MEDIAINFO_NEXTPACKET_NO
-#endif
-#ifndef MEDIAINFO_TRACE_NO
-  #define MEDIAINFO_TRACE_NO
-#endif
-#ifndef MEDIAINFO_MINIMAL_YES
-  #define MEDIAINFO_MINIMAL_YES
-#endif
-#ifndef MEDIAINFO_MINIMIZESIZE
-  #define MEDIAINFO_MINIMIZESIZE
-#endif
-#define MEDIAINFO_DCP_NO
-#define MEDIAINFO_RKAU_NO
-
 //---------------------------------------------------------------------------
 //Needed in the whole library
 #include "ZenLib/Conf.h"
+
+//---------------------------------------------------------------------------
+// MSVC warning suppression for the next line, other compilers warn about unknown pragmas
+#if defined(_MSC_VER)
+    #define MEDIAINFO_MSVC_SUPPRESS(...) __pragma(warning(suppress : __VA_ARGS__))
+#else
+    #define MEDIAINFO_MSVC_SUPPRESS(...)
+#endif
 
 //***************************************************************************
 // General configuration
@@ -460,6 +428,9 @@
 #if !defined(MEDIAINFO_EXPORT_NO) && !defined(MEDIAINFO_EBUCORE_NO) && !defined(MEDIAINFO_EBUCORE_YES)
     #define MEDIAINFO_EBUCORE_YES
 #endif
+#if !defined(MEDIAINFO_EXPORT_NO) && !defined(MEDIAINFO_EBUQC_NO) && !defined(MEDIAINFO_EBUQC_YES)
+    #define MEDIAINFO_EBUQC_YES
+#endif
 #if !defined(MEDIAINFO_EXPORT_NO) && !defined(MEDIAINFO_FIMS_NO) && !defined(MEDIAINFO_FIMS_YES)
     #define MEDIAINFO_FIMS_YES
 #endif
@@ -577,6 +548,9 @@
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_MIXML_NO) && !defined(MEDIAINFO_MIXML_YES)
     #define MEDIAINFO_MIXML_YES
 #endif
+#if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_MMT_NO) && !defined(MEDIAINFO_MMT_YES)
+    #define MEDIAINFO_MMT_YES
+#endif
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_MPEG4_NO) && !defined(MEDIAINFO_MPEG4_YES)
     #define MEDIAINFO_MPEG4_YES
 #endif
@@ -628,6 +602,9 @@
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_SWF_NO) && !defined(MEDIAINFO_SWF_YES)
     #define MEDIAINFO_SWF_YES
 #endif
+#if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_TLV_NO) && !defined(MEDIAINFO_TLV_YES)
+    #define MEDIAINFO_TLV_YES
+#endif
 #if !defined(MEDIAINFO_MULTI_NO) && !defined(MEDIAINFO_TSP_NO) && !defined(MEDIAINFO_TSP_YES)
     #define MEDIAINFO_TSP_YES
 #endif
@@ -673,7 +650,7 @@
 #if !defined(MEDIAINFO_VIDEO_NO) && !defined(MEDIAINFO_AVSV_NO) && !defined(MEDIAINFO_AVSV_YES)
     #define MEDIAINFO_AVSV_YES
 #endif
-#if !defined(MEDIAINFO_VIDEO_NO) && !defined(MEDIAINFO_AVSV3_NO) && !defined(MEDIAINFO_AVS3V_YES)
+#if !defined(MEDIAINFO_VIDEO_NO) && !defined(MEDIAINFO_AVS3V_NO) && !defined(MEDIAINFO_AVS3V_YES)
     #define MEDIAINFO_AVS3V_YES
 #endif
 #if !defined(MEDIAINFO_VIDEO_NO) && !defined(MEDIAINFO_CANOPUS_NO) && !defined(MEDIAINFO_CANOPUS_YES)
@@ -832,7 +809,7 @@
 #if !defined(MEDIAINFO_AUDIO_NO) && !defined(MEDIAINFO_MPEGA_NO) && !defined(MEDIAINFO_MPEGA_YES)
     #define MEDIAINFO_MPEGA_YES
 #endif
-#if !defined(MEDIAINFO_AUDIO_NO) && !defined(MEDIAINFO_MPEGHA_NO) && !defined(MEDIAINFO_MPEGH3DA_YES)
+#if !defined(MEDIAINFO_AUDIO_NO) && !defined(MEDIAINFO_MPEGH3DA_NO) && !defined(MEDIAINFO_MPEGH3DA_YES)
     #define MEDIAINFO_MPEGH3DA_YES
 #endif
 #if !defined(MEDIAINFO_AUDIO_NO) && !defined(MEDIAINFO_OPENMG_NO) && !defined(MEDIAINFO_OPENMG_YES)
@@ -888,6 +865,12 @@
 #endif
 #if !defined(MEDIAINFO_AUDIO_NO) && !defined(MEDIAINFO_XM_NO) && !defined(MEDIAINFO_XM_YES)
     #define MEDIAINFO_XM_YES
+#endif
+
+//---------------------------------------------------------------------------
+// Multiple, carried by the formats above
+#if !defined(MEDIAINFO_T35_NO) && !defined(MEDIAINFO_T35_YES) && (defined(MEDIAINFO_AV1_YES) || defined(MEDIAINFO_AV2_YES) || defined(MEDIAINFO_AVC_YES) || defined(MEDIAINFO_HEVC_YES) || defined(MEDIAINFO_IAMF_YES) || defined(MEDIAINFO_MK_YES) || defined(MEDIAINFO_MPEG4_YES) || defined(MEDIAINFO_VVC_YES))
+    #define MEDIAINFO_T35_YES
 #endif
 
 //---------------------------------------------------------------------------
@@ -984,6 +967,9 @@
 #endif
 #if !defined(MEDIAINFO_IMAGE_NO) && !defined(MEDIAINFO_JPEG_NO) && !defined(MEDIAINFO_JPEG_YES)
     #define MEDIAINFO_JPEG_YES
+#endif
+#if !defined(MEDIAINFO_IMAGE_NO) && !defined(MEDIAINFO_JPEGXL_NO) && !defined(MEDIAINFO_JPEGXL_YES)
+    #define MEDIAINFO_JPEGXL_YES
 #endif
 #if !defined(MEDIAINFO_IMAGE_NO) && !defined(MEDIAINFO_PCX_NO) && !defined(MEDIAINFO_PCX_YES)
     #define MEDIAINFO_PCX_YES
@@ -1086,6 +1072,12 @@
 #endif
 #if !defined(MEDIAINFO_TAG_NO) && !defined(MEDIAINFO_XMP_NO) && !defined(MEDIAINFO_XMP_YES)
     #define MEDIAINFO_XMP_YES
+#endif
+
+//---------------------------------------------------------------------------
+// Image or video metadata, carried by the formats above
+#if !defined(MEDIAINFO_SMPTEST209450_NO) && !defined(MEDIAINFO_SMPTEST209450_YES) && (defined(MEDIAINFO_ICC_YES) || defined(MEDIAINFO_PNG_YES) || defined(MEDIAINFO_T35_YES))
+    #define MEDIAINFO_SMPTEST209450_YES
 #endif
 
 //---------------------------------------------------------------------------

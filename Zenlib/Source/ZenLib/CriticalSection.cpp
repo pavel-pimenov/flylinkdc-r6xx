@@ -3,6 +3,7 @@
  *  Use of this source code is governed by a zlib-style license that can
  *  be found in the License.txt file in the root of the source tree.
  */
+
 //---------------------------------------------------------------------------
 #include "ZenLib/PreComp.h"
 #ifdef __BORLANDC__
@@ -77,7 +78,6 @@ void CriticalSection::Leave()
 #ifdef WINDOWS
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-#ifdef FLYLINKDC_USE_ZENLIB_CRITICAL_SECTION
 
 //---------------------------------------------------------------------------
 #undef __TEXT
@@ -124,7 +124,6 @@ void CriticalSection::Leave()
 
 } //Namespace
 
-#endif
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 // UNIX

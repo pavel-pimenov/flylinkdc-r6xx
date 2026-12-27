@@ -20,10 +20,9 @@
 #if defined(MEDIAINFO_FILE_YES)
 #include "MediaInfo/Reader/Reader__Base.h"
 #include "ZenLib/File.h"
-#ifdef FLYLINKDC_ZENLIB_USE_THREAD
 #include "ZenLib/Thread.h"
 #include "ZenLib/CriticalSection.h"
-#endif // FLYLINKDC_ZENLIB_USE_THREAD
+#include <vector>
 #if MEDIAINFO_READTHREAD
     #ifdef WINDOWS
         #undef __TEXT
@@ -39,7 +38,6 @@ namespace MediaInfoLib
 /// @brief Reader_File
 //***************************************************************************
 
-#ifdef FLYLINKDC_ZENLIB_USE_THREAD
 #if MEDIAINFO_READTHREAD
 class Reader_File;
 class Reader_File_Thread : public Thread
@@ -49,18 +47,13 @@ public:
     size_t ReadSize_Max;
     void Entry();
 };
-#endif // FLYLINKDC_ZENLIB_USE_THREAD
 #endif //MEDIAINFO_READTHREAD
 
 class Reader_File : public Reader__Base
 {
 public :
     //Constructor/Destructor
-#ifdef FLYLINKDC_ZENLIB_USE_THREAD
-	virtual ~Reader_File();
-#else
-	virtual ~Reader_File() {}
-#endif
+    virtual ~Reader_File();
 
     //Format testing
     size_t Format_Test(MediaInfo_Internal* MI, String File_Name);
@@ -72,9 +65,11 @@ public :
     std::bitset<32> Status;
     int64u          Partial_Begin;
     int64u          Partial_End;
+    int64u          Partial_Size(int64u FileSize) const; //Size of the partial window in a file of this size
     size_t          CountOfSeconds;
+    std::vector<int64u> FileSizes_Others; //Sizes of the files of the list after the first one, got once for all the parsers tested
+    std::vector<bool>   FileMissing_Others; //These files not found with the sizes or which could not be opened, not tried again
 
-#ifdef FLYLINKDC_ZENLIB_USE_THREAD
     //Thread
     #if MEDIAINFO_READTHREAD
         Reader_File_Thread* ThreadInstance;
@@ -94,7 +89,6 @@ public:
     #endif //MEDIAINFO_READTHREAD
     CriticalSection CS;
     MediaInfo_Internal* MI_Internal;
-#endif // FLYLINKDC_ZENLIB_USE_THREAD
 };
 
 } //NameSpace

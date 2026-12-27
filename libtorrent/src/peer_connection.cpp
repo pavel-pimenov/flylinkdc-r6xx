@@ -19,6 +19,7 @@ see LICENSE file.
 #include <vector>
 #include <functional>
 #include <cstdint>
+#include <limits>
 
 #include "libtorrent/aux_/disable_warnings_push.hpp"
 #include <boost/logic/tribool.hpp>
@@ -26,6 +27,7 @@ see LICENSE file.
 
 #include "libtorrent/config.hpp"
 #include "libtorrent/aux_/peer_connection.hpp"
+#include "libtorrent/aux_/ceil_div.hpp"
 #include "libtorrent/aux_/merge_block_requests.hpp"
 #include "libtorrent/entry.hpp"
 #include "libtorrent/bencode.hpp"
@@ -57,6 +59,7 @@ see LICENSE file.
 #include "libtorrent/aux_/array.hpp"
 #include "libtorrent/aux_/set_socket_buffer.hpp"
 #include "libtorrent/aux_/set_traffic_class.hpp"
+#include "libtorrent/aux_/scope_end.hpp"
 
 #if TORRENT_USE_ASSERTS
 #include <set>
@@ -105,7 +108,8 @@ namespace {
 		, m_peer_info(pack.peerinfo)
 		, m_counters(*pack.stats_counters)
 		, m_num_pieces(0)
-		, m_max_out_request_queue(aux::clamp_assign<std::uint16_t>(m_settings.get_int(settings_pack::max_out_request_queue)))
+		, m_max_out_request_queue(aux::clamp_assign<std::uint16_t>(
+			  m_settings.get_int(settings_pack::max_out_request_queue)))
 		, m_remote(pack.endp)
 		, m_disk_thread(*pack.disk_thread)
 		, m_ios(*pack.ios)
@@ -132,6 +136,7 @@ namespace {
 		, m_has_metadata(true)
 		, m_exceeded_limit(false)
 		, m_slow_start(true)
+		, m_mutates_send_buffer(false)
 	{
 		m_counters.inc_stats_counter(counters::num_tcp_peers
 			+ static_cast<std::uint8_t>(socket_type_idx(m_socket)));
@@ -452,8 +457,11 @@ namespace {
 
 		if (t && t->alerts().should_post<peer_connect_alert>())
 		{
-			t->alerts().emplace_alert<peer_connect_alert>(
-				t->get_handle(), remote(), pid(), socket_type_idx(m_socket), peer_connect_alert::direction_t::out);
+			t->alerts().emplace_alert<peer_connect_alert>(t->get_handle(),
+				remote_endpoint(),
+				pid(),
+				socket_type_idx(m_socket),
+				peer_connect_alert::direction_t::out);
 		}
 #ifndef TORRENT_DISABLE_LOGGING
 		if (should_log(peer_log_alert::info))
@@ -1100,9 +1108,10 @@ namespace {
 		// average of current rate and peak
 //		rate = (rate + m_download_rate_peak) / 2;
 
+		// Convert all outstanding bytes to milliseconds, including sent requests.
 		return milliseconds((std::int64_t(m_outstanding_bytes) + extra_bytes
-								+ std::int64_t(m_queued_time_critical) * t->block_size() * 1000)
-			/ rate);
+								+ std::int64_t(m_queued_time_critical) * t->block_size())
+			* 1000 / rate);
 	}
 
 	void peer_connection::add_stat(std::int64_t const downloaded, std::int64_t const uploaded)
@@ -1190,9 +1199,7 @@ namespace {
 #if TORRENT_USE_I2P
 		if (auto s = std::get_if<i2p_stream>(&m_socket))
 		{
-			// TODO: store the sah256 hash of the destination in the
-			// i2p_peer struct, so we don't have to recompute it every time
-			return hasher256(base64decode_i2p(s->destination())).final();
+			return i2p_destination_hash(s->destination());
 		}
 #endif
 		return m_remote;
@@ -1558,6 +1565,8 @@ namespace {
 		auto t = m_torrent.lock();
 		piece_picker& picker = t->picker();
 		aux::torrent_peer* self_peer = peer_info_struct();
+		if (!m_download_queue.empty())
+			m_counters.inc_stats_counter(counters::num_peers_down_requests, -1);
 		while (!m_download_queue.empty())
 		{
 			pending_block& qe = m_download_queue.back();
@@ -2515,18 +2524,18 @@ namespace {
 		// make sure this request
 		// is legal and that the peer
 		// is not choked
-		if (r.piece < piece_index_t(0)
-			|| r.piece >= t->torrent_file().end_piece()
+		if (r.piece < piece_index_t(0) || r.piece >= t->torrent_file().end_piece()
 			|| (!t->user_have_piece(r.piece)
 #ifndef TORRENT_DISABLE_PREDICTIVE_PIECES
 				&& !t->is_predictive_piece(r.piece)
 #endif
 				&& !t->seed_mode())
-			|| r.start < 0
-			|| r.start >= ti.piece_size(r.piece)
+			|| r.start < 0 || r.start >= ti.piece_size(r.piece)
 			|| r.length <= 0
-			|| r.length + r.start > ti.piece_size(r.piece)
-			|| r.length > t->block_size())
+			// check the length against the block size before adding it to
+			// start. both are peer supplied and a length of INT_MAX would
+			// overflow the sum
+			|| r.length > t->block_size() || r.length + r.start > ti.piece_size(r.piece))
 		{
 			m_counters.inc_stats_counter(counters::invalid_piece_requests);
 
@@ -2582,8 +2591,7 @@ namespace {
 
 		// if we have choked the client
 		// ignore the request
-		int const blocks_per_piece =
-			(ti.piece_length() + t->block_size() - 1) / t->block_size();
+		int const blocks_per_piece = aux::ceil_div(ti.piece_length(), t->block_size());
 
 		// disconnect peers that downloads more than foo times an allowed
 		// fast piece
@@ -2625,6 +2633,7 @@ namespace {
 			TORRENT_ASSERT(r.piece < t->torrent_file().end_piece());
 			TORRENT_ASSERT(r.length <= default_block_size);
 			TORRENT_ASSERT(r.length > 0);
+			TORRENT_ASSERT(!m_iterating_requests);
 
 			m_requests.push_back(r);
 
@@ -2643,6 +2652,11 @@ namespace {
 	void peer_connection::reject_piece(piece_index_t const index)
 	{
 		TORRENT_ASSERT(is_single_thread());
+#if TORRENT_USE_ASSERTS
+		TORRENT_ASSERT(!m_iterating_requests);
+		m_iterating_requests = true;
+		auto const iterating_guard = aux::scope_end([this] { m_iterating_requests = false; });
+#endif
 		for (auto i = m_requests.begin(); i != m_requests.end();)
 		{
 			peer_request const r = *i;
@@ -2769,8 +2783,8 @@ namespace {
 		{
 			if (!t->is_seed())
 			{
-				const int blocks_per_piece = static_cast<int>(
-					(t->torrent_file().piece_length() + t->block_size() - 1) / t->block_size());
+				const int blocks_per_piece =
+					aux::ceil_div(t->torrent_file().piece_length(), t->block_size());
 
 				std::vector<piece_picker::downloading_piece> const& dl_queue
 					= t->picker().get_download_queue();
@@ -2858,8 +2872,11 @@ namespace {
 		{
 			if (t->alerts().should_post<peer_error_alert>())
 			{
-				t->alerts().emplace_alert<peer_error_alert>(t->get_handle(), m_remote
-					, m_peer_id, operation_t::bittorrent, errors::peer_sent_empty_piece);
+				t->alerts().emplace_alert<peer_error_alert>(t->get_handle(),
+					remote_endpoint(),
+					m_peer_id,
+					operation_t::bittorrent,
+					errors::peer_sent_empty_piece);
 			}
 			// This is used as a reject-request by bitcomet
 			incoming_reject_request(p);
@@ -2901,9 +2918,11 @@ namespace {
 #ifndef TORRENT_NO_BLOCK_ALERTS
 			if (t->alerts().should_post<unwanted_block_alert>())
 			{
-				t->alerts().emplace_alert<unwanted_block_alert>(t->get_handle()
-					, m_remote, m_peer_id, block_finished.block_index
-					, block_finished.piece_index);
+				t->alerts().emplace_alert<unwanted_block_alert>(t->get_handle(),
+					remote_endpoint(),
+					m_peer_id,
+					block_finished.block_index,
+					block_finished.piece_index);
 			}
 #endif
 #ifndef TORRENT_DISABLE_LOGGING
@@ -2977,8 +2996,8 @@ namespace {
 			m_snubbed = false;
 			if (t->alerts().should_post<peer_unsnubbed_alert>())
 			{
-				t->alerts().emplace_alert<peer_unsnubbed_alert>(t->get_handle()
-					, m_remote, m_peer_id);
+				t->alerts().emplace_alert<peer_unsnubbed_alert>(
+					t->get_handle(), remote_endpoint(), m_peer_id);
 			}
 		}
 
@@ -3277,8 +3296,10 @@ namespace {
 		if (t->alerts().should_post<block_finished_alert>())
 		{
 			t->alerts().emplace_alert<block_finished_alert>(t->get_handle(),
-				remote(), pid(), block_finished.block_index
-				, block_finished.piece_index);
+				remote_endpoint(),
+				pid(),
+				block_finished.block_index,
+				block_finished.piece_index);
 		}
 #endif
 
@@ -3329,6 +3350,7 @@ namespace {
 #endif
 		if (is_disconnecting()) return;
 
+		TORRENT_ASSERT(!m_iterating_requests);
 		auto const i = std::find(m_requests.begin(), m_requests.end(), r);
 
 		if (i != m_requests.end())
@@ -3547,6 +3569,19 @@ namespace {
 				return;
 		}
 
+		// the peer decides how many pieces it allows us to request while
+		// choked, but there's a limit to how many of them we keep track of
+		if (int(m_allowed_fast.size()) >= 30)
+		{
+#ifndef TORRENT_DISABLE_LOGGING
+			peer_log(peer_log_alert::incoming_message,
+				peer_log_alert::invalid_allowed_fast,
+				"%d (too many pieces)",
+				static_cast<int>(index));
+#endif
+			return;
+		}
+
 		// if we don't have the metadata, we'll verify
 		// this piece index later
 		m_allowed_fast.push_back(index);
@@ -3702,8 +3737,8 @@ namespace {
 #ifndef TORRENT_NO_BLOCK_ALERTS
 		if (t->alerts().should_post<block_downloading_alert>())
 		{
-			t->alerts().emplace_alert<block_downloading_alert>(t->get_handle()
-				, remote(), pid(), block.block_index, block.piece_index);
+			t->alerts().emplace_alert<block_downloading_alert>(
+				t->get_handle(), remote_endpoint(), pid(), block.block_index, block.piece_index);
 		}
 #endif // #ifndef TORRENT_NO_BLOCK_ALERTS
 
@@ -3861,6 +3896,11 @@ namespace {
 		m_last_choke.set(m_connect, aux::time_now());
 		m_num_invalid_requests = 0;
 
+#if TORRENT_USE_ASSERTS
+		TORRENT_ASSERT(!m_iterating_requests);
+		m_iterating_requests = true;
+		auto const iterating_guard = aux::scope_end([this] { m_iterating_requests = false; });
+#endif
 		// reject the requests we have in the queue
 		// except the allowed fast pieces
 		for (auto i = m_requests.begin(); i != m_requests.end();)
@@ -4486,14 +4526,18 @@ namespace {
 			if ((error > failure || ec.category() == socks_category())
 				&& alerts.should_post<peer_error_alert>())
 			{
-				alerts.emplace_alert<peer_error_alert>(handle, remote()
-					, pid(), op, ec);
+				alerts.emplace_alert<peer_error_alert>(handle, remote_endpoint(), pid(), op, ec);
 			}
 
 			if (error <= failure && alerts.should_post<peer_disconnected_alert>())
 			{
-				alerts.emplace_alert<peer_disconnected_alert>(handle
-					, remote(), pid(), op, socket_type_idx(m_socket), ec, close_reason);
+				alerts.emplace_alert<peer_disconnected_alert>(handle,
+					remote_endpoint(),
+					pid(),
+					op,
+					socket_type_idx(m_socket),
+					ec,
+					close_reason);
 			}
 		}
 
@@ -4512,6 +4556,12 @@ namespace {
 				}
 			}
 
+			if (!m_requests.empty())
+			{
+				m_counters.inc_stats_counter(counters::num_peers_up_requests, -1);
+				m_requests.clear();
+			}
+
 			if (t->has_picker())
 			{
 				clear_download_queue();
@@ -4526,7 +4576,11 @@ namespace {
 			}
 			else
 			{
-				m_download_queue.clear();
+				if (!m_download_queue.empty())
+				{
+					m_counters.inc_stats_counter(counters::num_peers_down_requests, -1);
+					m_download_queue.clear();
+				}
 				m_request_queue.clear();
 				m_outstanding_bytes = 0;
 			}
@@ -4552,6 +4606,7 @@ namespace {
 		{
 			TORRENT_ASSERT(m_download_queue.empty());
 			TORRENT_ASSERT(m_request_queue.empty());
+			TORRENT_ASSERT(m_requests.empty());
 			m_ses.close_connection(this);
 		}
 
@@ -5186,8 +5241,8 @@ namespace {
 			m_slow_start = false;
 			if (t->alerts().should_post<peer_snubbed_alert>())
 			{
-				t->alerts().emplace_alert<peer_snubbed_alert>(t->get_handle()
-					, m_remote, m_peer_id);
+				t->alerts().emplace_alert<peer_snubbed_alert>(
+					t->get_handle(), remote_endpoint(), m_peer_id);
 			}
 		}
 		m_desired_queue_size = 1;
@@ -5239,12 +5294,15 @@ namespace {
 				send_block_requests();
 				return;
 			}
+
 #ifndef TORRENT_NO_BLOCK_ALERTS
 			if (t->alerts().should_post<block_timeout_alert>())
 			{
-				t->alerts().emplace_alert<block_timeout_alert>(t->get_handle()
-					, remote(), pid(), qe.block.block_index
-					, qe.block.piece_index);
+				t->alerts().emplace_alert<block_timeout_alert>(t->get_handle(),
+					remote_endpoint(),
+					pid(),
+					qe.block.block_index,
+					qe.block.piece_index);
 			}
 #endif
 
@@ -5273,6 +5331,11 @@ namespace {
 	void peer_connection::fill_send_buffer()
 	{
 		TORRENT_ASSERT(is_single_thread());
+#if TORRENT_USE_ASSERTS
+		TORRENT_ASSERT(!m_iterating_requests);
+		m_iterating_requests = true;
+		auto const iterating_guard = aux::scope_end([this] { m_iterating_requests = false; });
+#endif
 #ifdef TORRENT_EXPENSIVE_INVARIANT_CHECKS
 		INVARIANT_CHECK;
 #endif
@@ -5317,8 +5380,10 @@ namespace {
 #ifndef TORRENT_DISABLE_LOGGING
 			peer_log(peer_log_alert::info, peer_log_alert::torrent_aborted);
 #endif
+			TORRENT_ASSERT(!m_requests.empty());
 			for (peer_request const& r : m_requests)
 				write_reject_request(r);
+			m_counters.inc_stats_counter(counters::num_peers_up_requests, -1);
 			m_requests.clear();
 			return;
 		}
@@ -5326,9 +5391,16 @@ namespace {
 		// don't just pop the front element here, since in seed mode one request may
 		// be blocked because we have to verify the hash first, so keep going with the
 		// next request. However, only let each peer have one hash verification outstanding
-		// at any given time
-		for (int i = 0; i < int(m_requests.size())
-			&& (send_buffer_size() + m_reading_bytes < buffer_size_watermark); ++i)
+		// at any given time.
+		// The requests this loop reads or rejects leave m_requests in one erase
+		// after it: erasing each one would move all the requests queued behind it
+		// (up to max_allowed_in_request_queue) once per block sent. The ones it
+		// skips are moved down to m_requests[0, keep).
+		int keep = 0;
+		int i = 0;
+		for (; i < int(m_requests.size())
+			 && (send_buffer_size() + m_reading_bytes < buffer_size_watermark);
+			 ++i)
 		{
 			TORRENT_ASSERT(t->ready_for_connections());
 			peer_request const& r = m_requests[i];
@@ -5341,16 +5413,22 @@ namespace {
 
 			bool const seed_mode = t->seed_mode();
 
-			if (seed_mode
-				&& !t->verified_piece(r.piece)
-				&& !m_settings.get_bool(settings_pack::disable_hash_checks))
+			if (seed_mode && !t->verified_piece(r.piece) && !t->disable_hash_checks())
 			{
 				// we're still verifying the hash of this piece
 				// so we can't return it yet.
-				if (t->verifying_piece(r.piece)) continue;
+				if (t->verifying_piece(r.piece))
+				{
+					m_requests[keep++] = r;
+					continue;
+				}
 
 				// only have three outstanding hash check per peer
-				if (m_outstanding_piece_verification >= 3) continue;
+				if (m_outstanding_piece_verification >= 3)
+				{
+					m_requests[keep++] = r;
+					continue;
+				}
 
 				++m_outstanding_piece_verification;
 
@@ -5374,6 +5452,7 @@ namespace {
 				{ conn->wrap(&peer_connection::on_seed_mode_hashed, p, ph, h2, e); });
 
 				t->verifying(r.piece);
+				m_requests[keep++] = r;
 				continue;
 			}
 
@@ -5384,7 +5463,11 @@ namespace {
 				// it very soon, so we have told our peers we have it.
 				// hold off on sending it. If the piece fails later
 				// we will reject this request
-				if (t->is_predictive_piece(r.piece)) continue;
+				if (t->is_predictive_piece(r.piece))
+				{
+					m_requests[keep++] = r;
+					continue;
+				}
 #endif
 #ifndef TORRENT_DISABLE_LOGGING
 				peer_log(peer_log_alert::info, peer_log_alert::piece_failed
@@ -5415,6 +5498,11 @@ namespace {
 				if (read_mode == settings_pack::disable_os_cache)
 					flags |= disk_interface::volatile_read;
 
+				// the block is encrypted in place on its way out, so we cannot
+				// send a buffer the disk subsystem may still hand to someone else
+				if (mutates_send_buffer())
+					flags |= disk_interface::force_copy;
+
 				auto const issue_time = clock_type::now();
 				m_disk_thread.async_read(t->storage(), r
 					, [conn = self(), r, issue_time](disk_buffer_holder buf, storage_error const& ec)
@@ -5422,12 +5510,14 @@ namespace {
 					, flags);
 			}
 			m_last_sent_payload.set(m_connect, clock_type::now());
-			m_requests.erase(m_requests.begin() + i);
+		}
+
+		if (keep < i)
+		{
+			m_requests.erase(m_requests.begin() + keep, m_requests.begin() + i);
 
 			if (m_requests.empty())
 				m_counters.inc_stats_counter(counters::num_peers_up_requests, -1);
-
-			--i;
 		}
 		m_ses.deferred_submit_jobs();
 
@@ -5471,14 +5561,12 @@ namespace {
 #endif
 
 		// we're using the piece hashes here, we need the torrent to be loaded
-		if (!m_settings.get_bool(settings_pack::disable_hash_checks)
-			&& t->info_hash().has_v1() && !t->disable_v1_hashes())
+		if (!t->disable_hash_checks() && t->info_hash().has_v1() && !t->disable_v1_hashes())
 		{
 			hash_failed[protocol_version::V1] = piece_hash != t->torrent_file().hash_for_piece(piece);
 		}
 
-		if (!m_settings.get_bool(settings_pack::disable_hash_checks)
-			&& t->info_hash().has_v2())
+		if (!t->disable_hash_checks() && t->info_hash().has_v2())
 		{
 			hash_failed[protocol_version::V2] = false;
 
@@ -5573,9 +5661,10 @@ namespace {
 		case set_block_hash_result::success:
 		{
 			t->need_picker();
+			TORRENT_ASSERT(result.num_verified >= 0);
 			int const blocks_per_piece = t->torrent_file().layout().blocks_per_piece();
 			for (piece_index_t verified_piece = int(r.piece) + result.first_verified_block / blocks_per_piece
-				, end = int(verified_piece) + (result.num_verified + blocks_per_piece - 1) / blocks_per_piece
+				, end = int(verified_piece) + aux::ceil_div(result.num_verified, blocks_per_piece)
 				; verified_piece < end; ++verified_piece)
 			{
 				if (!t->picker().is_piece_finished(verified_piece)
@@ -6030,7 +6119,8 @@ namespace {
 		int const quota_left = m_quota[download_channel];
 		int const max_receive = std::min(buffer_size, quota_left);
 
-		if (max_receive == 0) return;
+		if (max_receive <= 0)
+			return;
 
 		span<char> const vec = m_recv_buffer.reserve(max_receive);
 		TORRENT_ASSERT(!(m_channel_state[download_channel] & peer_info::bw_network));
@@ -6066,6 +6156,15 @@ namespace {
 	void peer_connection::send_buffer(span<char const> buf)
 	{
 		TORRENT_ASSERT(is_single_thread());
+
+		// the send buffer tracks sizes as int. This buffer, the current
+		// capacity and the minimum 128 byte allocation below must all fit
+		if (std::int64_t(buf.size()) + m_send_buffer.capacity() + 128
+			> std::numeric_limits<int>::max())
+		{
+			disconnect(errors::packet_too_large, operation_t::alloc_sndbuf, failure);
+			return;
+		}
 
 		int const free_space = std::min(
 			m_send_buffer.space_in_last_buffer(), int(buf.size()));
@@ -6201,6 +6300,11 @@ namespace {
 				, "%d bytes", buffer_size);
 #endif
 
+			// the buffer is full, so reserve() grows it by buffer_size
+			buffer_size = std::min(buffer_size,
+				m_settings.get_int(settings_pack::max_peer_recv_buffer_size)
+					- m_recv_buffer.capacity());
+
 			request_bandwidth(download_channel, buffer_size);
 
 			int const quota_left = m_quota[download_channel];
@@ -6259,7 +6363,7 @@ namespace {
 			? 100 : 0;
 		m_recv_buffer.normalize(force_shrink);
 
-		if (m_recv_buffer.max_receive() == 0)
+		if (m_recv_buffer.max_receive() <= 0)
 		{
 			// the message we're receiving is larger than our receive
 			// buffer, we must grow.
@@ -6270,6 +6374,15 @@ namespace {
 			peer_log(peer_log_alert::incoming, peer_log_alert::grow_buffer, "%d bytes"
 				, m_recv_buffer.capacity());
 #endif
+
+			if (m_recv_buffer.max_receive() <= 0)
+			{
+				// the buffer has reached its limit, it's full, and the upper
+				// layer needs more data before it can consume any of it. We
+				// would never read from this socket again
+				disconnect(errors::packet_too_large, operation_t::bittorrent, peer_error);
+				return;
+			}
 		}
 
 		TORRENT_ASSERT(m_recv_buffer.pos_at_end());
@@ -6624,8 +6737,8 @@ namespace {
 			// download queue already
 			int outstanding_bytes = 0;
 			int const bs = t->block_size();
-			piece_block last_block(ti.last_piece()
-				, (t->piece_size_for_req(ti.last_piece()) + bs - 1) / bs);
+			piece_block last_block(
+				ti.last_piece(), aux::ceil_div(t->piece_size_for_req(ti.last_piece()), bs));
 
 			for (std::vector<pending_block>::const_iterator i = m_download_queue.begin()
 				, end(m_download_queue.end()); i != end; ++i)

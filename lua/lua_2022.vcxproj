@@ -54,10 +54,12 @@
     <ClInclude Include="lfunc.h" />
     <ClInclude Include="lgc.h" />
     <ClInclude Include="llex.h" />
+    <ClInclude Include="ljumptab.h" />
     <ClInclude Include="llimits.h" />
     <ClInclude Include="lmem.h" />
     <ClInclude Include="lobject.h" />
     <ClInclude Include="lopcodes.h" />
+    <ClInclude Include="lopnames.h" />
     <ClInclude Include="lparser.h" />
     <ClInclude Include="lprefix.h" />
     <ClInclude Include="lstate.h" />
