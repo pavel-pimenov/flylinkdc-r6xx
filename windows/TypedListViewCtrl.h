@@ -154,16 +154,19 @@ class TypedListViewCtrl : public CWindowImpl<TypedListViewCtrl<T, ctrlId>, CList
 		bool isRedraw()
 		{
 			dcassert(m_is_destroy_items == false);
+			const bool l_dark = SettingsManager::isDarkTheme();
+			const COLORREF l_bg = l_dark ? RGB(36, 38, 40) : Colors::g_bgColor;
+			const COLORREF l_fg = l_dark ? RGB(224, 224, 225) : Colors::g_textColor;
 			bool refresh = false;
-			if (GetBkColor() != Colors::g_bgColor)
+			if (GetBkColor() != l_bg)
 			{
-				SetBkColor(Colors::g_bgColor);
-				SetTextBkColor(Colors::g_bgColor);
+				SetBkColor(l_bg);
+				SetTextBkColor(l_bg);
 				refresh = true;
 			}
-			if (GetTextColor() != Colors::g_textColor)
+			if (GetTextColor() != l_fg)
 			{
-				SetTextColor(Colors::g_textColor);
+				SetTextColor(l_fg);
 				refresh = true;
 			}
 			return refresh;
@@ -186,7 +189,7 @@ class TypedListViewCtrl : public CWindowImpl<TypedListViewCtrl<T, ctrlId>, CList
 			if (!p_items.empty())
 			{
 				CLockRedraw<false> l_lock_draw(m_hWnd);
-				// TODO - обощить
+				// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				// const auto l_top_index         = GetTopIndex();
 				// const auto l_count_per_page    = GetCountPerPage();
 				// const auto l_item_count        = GetItemCount();
@@ -254,7 +257,7 @@ class TypedListViewCtrl : public CWindowImpl<TypedListViewCtrl<T, ctrlId>, CList
 						di->item.mask |= LVIF_DI_SETITEM;
 						const auto l_sub_item = static_cast<size_t>(di->item.iSubItem);
 						//auto& l_column_info = m_columnList[l_sub_item];
-						if (1) //l_column_info.m_is_owner_draw == false || l_column_info.m_is_first_set == false) // TODO - на OwnerDraw пропускать вызов getText но если не делать SetText - глючит инфа в подсказке на юзере
+						if (1) //l_column_info.m_is_owner_draw == false || l_column_info.m_is_first_set == false) // TODO - пїЅпїЅ OwnerDraw пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ getText пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ SetText - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 						{
 							const auto l_index = m_columnIndexes[l_sub_item];
 							const auto l_text = ((T*)di->item.lParam)->getText(l_index);
@@ -383,7 +386,7 @@ class TypedListViewCtrl : public CWindowImpl<TypedListViewCtrl<T, ctrlId>, CList
 			if (sortColumn != -1)
 			{
 				/*
-				if(m_columnList[sortColumn].m_is_owner_draw) //TODO - проверить сортировку
+				if(m_columnList[sortColumn].m_is_owner_draw) //TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				                {
 				                        const int l_item_count = GetItemCount();
 				                        for(int i=0;i<l_item_count;++i)
@@ -887,7 +890,7 @@ class TypedListViewCtrl : public CWindowImpl<TypedListViewCtrl<T, ctrlId>, CList
 				}
 				else
 				{
-					i->m_pos = size++; // TODO зачем это?
+					i->m_pos = size++; // TODO пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ?
 					visible += l_separator + "0";
 				}
 				order  += l_separator + Util::toString(i->m_pos);
@@ -1322,7 +1325,7 @@ class TypedTreeListViewCtrl : public TypedListViewCtrl<T, ctrlId>
 				{
 					insertChild(item, pos + static_cast<int>(pp->children.size()));
 				}
-				updateItem(pos); // TODO - упростить?
+				updateItem(pos); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 			}
 			
 			return pos;
@@ -1389,7 +1392,7 @@ class TypedTreeListViewCtrl : public TypedListViewCtrl<T, ctrlId>
 				T* parent = item->parent;
 				ParentPair* pp = findParentPair(parent->getGroupCond());
 				
-				const auto l_id = deleteItem(item); // TODO - разобраться почему тут не удаляет.
+				const auto l_id = deleteItem(item); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 				(void)l_id;
 #ifdef _DEBUG
 				if (l_id < 0)
@@ -1846,7 +1849,7 @@ class TypedTreeListViewCtrlSafe : public TypedListViewCtrl<T, ctrlId>
 				{
 					insertChild(item, pos + static_cast<int>(pp->children.size()));
 				}
-				updateItem(pos); // TODO - упростить?
+				updateItem(pos); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 			}
 			
 			return pos;
@@ -1907,7 +1910,7 @@ class TypedTreeListViewCtrlSafe : public TypedListViewCtrl<T, ctrlId>
 				T* parent = item->parent;
 				ParentPair* pp = findParentPair(parent->getGroupCond());
 				
-				deleteItem(item); // TODO - разобраться почему тут не удаляет.
+				deleteItem(item); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
 				
 				const auto n = find(pp->children.begin(), pp->children.end(), item);
 				if (n != pp->children.end())

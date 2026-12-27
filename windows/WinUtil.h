@@ -43,12 +43,12 @@
 #define SET_EXTENDENT_LIST_VIEW_STYLE(ctrlList)            ctrlList.SetExtendedListViewStyle(LVS_EX_LABELTIP | LVS_EX_HEADERDRAGDROP | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP | (BOOLSETTING(VIEW_GRIDCONTROLS) ? LVS_EX_GRIDLINES /*TODO LVS_OWNERDRAWFIXED*/ : 0))
 #define SET_EXTENDENT_LIST_VIEW_STYLE_PTR(ctrlList)            ctrlList->SetExtendedListViewStyle(LVS_EX_LABELTIP | LVS_EX_HEADERDRAGDROP | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP | (BOOLSETTING(VIEW_GRIDCONTROLS) ? LVS_EX_GRIDLINES /*TODO LVS_OWNERDRAWFIXED*/ : 0))
 #define SET_EXTENDENT_LIST_VIEW_STYLE_WITH_CHECK(ctrlList) ctrlList.SetExtendedListViewStyle(LVS_EX_LABELTIP | LVS_EX_HEADERDRAGDROP | LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_INFOTIP | (BOOLSETTING(VIEW_GRIDCONTROLS) ? LVS_EX_GRIDLINES /*TODO LVS_OWNERDRAWFIXED*/ : 0))
-#define SET_LIST_COLOR(ctrlList) { ctrlList.SetBkColor(Colors::g_bgColor);ctrlList.SetTextBkColor(Colors::g_bgColor);ctrlList.SetTextColor(Colors::g_textColor); }
-#define SET_LIST_COLOR_PTR(ctrlList) { ctrlList->SetBkColor(Colors::g_bgColor);ctrlList->SetTextBkColor(Colors::g_bgColor);ctrlList->SetTextColor(Colors::g_textColor); }
+#define SET_LIST_COLOR(ctrlList) { const bool _d = SettingsManager::isDarkTheme(); const COLORREF _bg = _d ? RGB(36,38,40) : Colors::g_bgColor; const COLORREF _fg = _d ? RGB(224,224,225) : Colors::g_textColor; ctrlList.SetBkColor(_bg); ctrlList.SetTextBkColor(_bg); ctrlList.SetTextColor(_fg); WinUtil::applyDarkMode(ctrlList.m_hWnd); }
+#define SET_LIST_COLOR_PTR(ctrlList) { const bool _d = SettingsManager::isDarkTheme(); const COLORREF _bg = _d ? RGB(36,38,40) : Colors::g_bgColor; const COLORREF _fg = _d ? RGB(224,224,225) : Colors::g_textColor; ctrlList->SetBkColor(_bg); ctrlList->SetTextBkColor(_bg); ctrlList->SetTextColor(_fg); WinUtil::applyDarkMode(ctrlList->m_hWnd); }
 #ifdef USE_SET_LIST_COLOR_IN_SETTINGS
 #define SET_LIST_COLOR_IN_SETTING(ctrlList) SET_LIST_COLOR(ctrlList)
 #else
-#define SET_LIST_COLOR_IN_SETTING(ctrlList)
+#define SET_LIST_COLOR_IN_SETTING(ctrlList) SET_LIST_COLOR(ctrlList)
 #endif
 
 #define SET_MIN_MAX(x, y, z) \
@@ -1008,31 +1008,31 @@ struct FileImage : public BaseImageList
 		
 		static bool isDvdFolder(const string& nameDir)
 		{
-			// Папка содержащая подпапки VIDEO_TS или AUDIO_TS, является DVD папкой
+			// пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ VIDEO_TS пїЅпїЅпїЅ AUDIO_TS, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ DVD пїЅпїЅпїЅпїЅпїЅпїЅ
 			static const string g_audioTsDir = "AUDIO_TS";
 			static const string g_videoTsDir = "VIDEO_TS";
 			return nameDir == g_videoTsDir || nameDir == g_audioTsDir;
 		}
 		
-		// Метод по названию файла определяет, является ли файл частью dvd
+		// пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ dvd
 		static bool isDvdFile(const string& nameFile)
 		{
-			// Имена файлов dvd удовлетворяют правилу (8 символов – название файла, 3 – его расширение)
+			// пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ dvd пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (8 пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, 3 пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)
 			if (nameFile.length() == 12)
 			{
 				//static const string video_ts = "VIDEO_TS";
-				if (nameFile[0] == 'V')  // имя файла // && nameFile.compare(0, video_ts.size(), video_ts) == 0
+				if (nameFile[0] == 'V')  // пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ // && nameFile.compare(0, video_ts.size(), video_ts) == 0
 				{
 					static const string bup = "BUP";
 					static const string ifo = "IFO";
 					static const string vob = "VOB";
 					
-					if (nameFile.compare(9, 3, bup) == 0 || nameFile.compare(9, 3, ifo) == 0 || nameFile.compare(9, 3, vob) == 0) // расширение файла
+					if (nameFile.compare(9, 3, bup) == 0 || nameFile.compare(9, 3, ifo) == 0 || nameFile.compare(9, 3, vob) == 0) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 					{
 						return true;
 					}
 					
-					// Разбираем имя вида "VTS_03_1"
+					// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ "VTS_03_1"
 					static const string vts = "VTS";
 					if (nameFile[3] == '_' && nameFile.compare(0, 3, vts) == 0 && isdigit(nameFile[4]) && isdigit(nameFile[5]) && isdigit(nameFile[7]))
 					{

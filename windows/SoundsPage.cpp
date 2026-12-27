@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  * Copyright (C) 2001-2017 Jacek Sieka, j_s@telia.com
  *
  * This program is free software; you can redistribute it and/or modify
@@ -74,7 +74,7 @@ LRESULT Sounds::onInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/
 	const int ind = WinUtil::getIndexFromMap(m_SNDThemeList, SETTING(THEME_MANAGER_SOUNDS_THEME_NAME));
 	if (ind < 0)
 	{
-		ctrlSNDTheme.SetCurSel(0);  // Åñëè êîãäà-òî áûë âûáðàí ïàêåò, íî åãî óäàëèëè ôèçè÷åñêè, ñòàâèì ïî óìîë÷àíèþ
+		ctrlSNDTheme.SetCurSel(0);  // Ð•ÑÐ»Ð¸ ÐºÐ¾Ð³Ð´Ð°-Ñ‚Ð¾ Ð±Ñ‹Ð» Ð²Ñ‹Ð±Ñ€Ð°Ð½ Ð¿Ð°ÐºÐµÑ‚, Ð½Ð¾ ÐµÐ³Ð¾ ÑƒÐ´Ð°Ð»Ð¸Ð»Ð¸ Ñ„Ð¸Ð·Ð¸Ñ‡ÐµÑÐºÐ¸, ÑÑ‚Ð°Ð²Ð¸Ð¼ Ð¿Ð¾ ÑƒÐ¼Ð¾Ð»Ñ‡Ð°Ð½Ð¸ÑŽ
 	}
 	else
 		ctrlSNDTheme.SetCurSel(ind);
@@ -87,9 +87,7 @@ LRESULT Sounds::onInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/
 	CRect rc;
 	ctrlSounds.GetClientRect(rc);
 	SET_EXTENDENT_LIST_VIEW_STYLE(ctrlSounds);
-#ifdef USE_SET_LIST_COLOR_IN_SETTINGS
-	SET_LIST_COLOR_IN_SETTING(ctrlSounds);
-#endif
+SET_LIST_COLOR_IN_SETTING(ctrlSounds);
 	ctrlSounds.InsertColumn(0, CTSTRING(SETTINGS_SOUNDS), LVCFMT_LEFT, (rc.Width() / 3) * 1, 0);
 	ctrlSounds.InsertColumn(1, CTSTRING(FILENAME), LVCFMT_LEFT, (rc.Width() / 3) * 2, 1);
 	

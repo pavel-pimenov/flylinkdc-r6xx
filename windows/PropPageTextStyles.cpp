@@ -660,16 +660,14 @@ LRESULT PropPageTextStyles::onCtlColor(UINT /*uMsg*/, WPARAM wParam, LPARAM lPar
 		HANDLE h = GetProp(hWnd, _T("fillcolor"));
 		if (h != NULL)
 		{
+			bHandled = TRUE;
 			return (LRESULT)h;
 		}
-		// the value of the message must be a brush - the default one is used
+		bHandled = FALSE;
 		return 0;
 	}
 	else
 	{
-		// the message is not handled here: the chain to PropPage must not be
-		// interrupted, otherwise the page is not painted with the theme of the
-		// application
 		bHandled = FALSE;
 		return FALSE;
 	}

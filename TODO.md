@@ -1258,3 +1258,8 @@ lylinkdc_2022.vcxproj условно (конфигурация/флаг), не �
 ## 2026-12-27 - build Release|x64 + commit
 - [x] Release|x64 build via MSBuild (vcvars64 + MSBuild.exe) of FlyLinkDC_2022.sln; exit code 0; exe compiled\flylinkdc_x64.exe (valid PE, MZ header).
 - [x] Working tree changes (line endings, untracked vendor files, deletions) committed.
+## 2026-12-27 (Win10 dark theme)
+- [x] Main frame: re-apply dark theme to command bar/rebar/toolbars/status bar on create and on WM_FLY_THEME_CHANGED (Win10 repaint) (windows/MainFrm.cpp).
+- [x] SysListView32: force dark bk/text colors in dark mode; msctls_statusbar32: always subclass owner-draw in dark mode (windows/FlyThemeControls.h).
+- [x] Build: Release|x64 Build - W=0 E=0.
+- [ ] Verify on real Windows 10 22H2 (light system theme) and Windows 11 22H2+.

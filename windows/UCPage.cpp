@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (C) 2001-2017 Jacek Sieka, arnetheduck on gmail point com
  *
  * This program is free software; you can redistribute it and/or modify
@@ -49,9 +49,7 @@ LRESULT UCPage::onInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/
 	ctrlCommands.InsertColumn(1, CTSTRING(SETTINGS_COMMAND), LVCFMT_LEFT, rc.Width() * 2 / 4, 1);
 	ctrlCommands.InsertColumn(2, CTSTRING(HUB), LVCFMT_LEFT, rc.Width() / 4, 2);
 	SET_EXTENDENT_LIST_VIEW_STYLE(ctrlCommands);
-#ifdef USE_SET_LIST_COLOR_IN_SETTINGS
-	SET_LIST_COLOR_IN_SETTING(ctrlCommands);
-#endif
+SET_LIST_COLOR_IN_SETTING(ctrlCommands);
 	
 	// Do specialized reading here
 	UserCommand::List lst = FavoriteManager::getInstance()->getUserCommands();

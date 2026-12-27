@@ -18,6 +18,7 @@
 
 #include "stdafx.h"
 #include "PropPage.h"
+#include "FlyThemeControls.h"
 #include "../client/SettingsManager.h"
 
 SettingsManager * g_settings;
@@ -34,6 +35,7 @@ void PropPage::read(HWND page, Item const* items, ListItem* listItems /* = NULL 
 	m_check_read_write++;
 #endif
 	dcassert(page != NULL);
+	FlyTheme::applyDarkModeToWindow(page, SettingsManager::isDarkTheme());
 	
 	if (items != NULL)
 	{
@@ -107,6 +109,7 @@ void PropPage::read(HWND page, Item const* items, ListItem* listItems /* = NULL 
 			ctrl.SetCheckState(i, SettingsManager::getBool(SettingsManager::IntSetting(listItems[i].setting), true));
 		}
 		ctrl.SetColumnWidth(0, LVSCW_AUTOSIZE);
+		FlyTheme::applyDarkModeToWindow(ctrl.m_hWnd, SettingsManager::isDarkTheme());
 		ctrl.Detach();
 	}
 }
@@ -220,9 +223,7 @@ LRESULT PropPage::OnCtlColorDlg(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& b
 {
 	if (SettingsManager::isDarkTheme())
 	{
-		// the dark theme: the background of the dialog is dark and the text of
-		// the controls is light (the system color COLOR_WINDOWTEXT is black and
-		// it is not readable on the dark background)
+		bHandled = TRUE;
 		return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
 	}
 	if (BOOLSETTING(SETTINGS_WINDOW_COLORIZE))
@@ -237,29 +238,28 @@ LRESULT PropPage::OnCtlColorDlg(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& b
 			m_dialogBrushColor = Colors::g_bgColor;
 			m_hDialogBrush = CreateSolidBrush(m_dialogBrushColor);
 		}
+		bHandled = TRUE;
 		return LRESULT(m_hDialogBrush);
 	}
-	else
-	{
-		return 0;
-	}
+	bHandled = FALSE;
+	return 0;
 }
 LRESULT PropPage::OnCtlColorStatic(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
 	if (SettingsManager::isDarkTheme())
 	{
+		bHandled = TRUE;
 		return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
 	}
 	if (BOOLSETTING(SETTINGS_WINDOW_COLORIZE))
 	{
 		HDC hdc = (HDC)wParam;
 		SetBkMode(hdc, TRANSPARENT);
+		bHandled = TRUE;
 		return LRESULT(m_hDialogBrush);
 	}
-	else
-	{
-		return 0;
-	}
+	bHandled = FALSE;
+	return 0;
 }
 /*
 LRESULT PropPage::OnEraseBackground(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)

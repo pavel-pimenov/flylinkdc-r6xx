@@ -363,7 +363,7 @@ void Colors::getUserColor(bool p_is_op, const UserPtr& user, COLORREF &fg, COLOR
 {
 	bool l_is_favorites = false;
 #ifdef FLYLINKDC_USE_DETECT_CHEATING
-	if (p_is_op && onlineUser) // Возможно фикс https://crash-server.com/Problem.aspx?ClientID=guest&ProblemID=38000
+	if (p_is_op && onlineUser) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ https://crash-server.com/Problem.aspx?ClientID=guest&ProblemID=38000
 	{
 	
 		const auto fc = onlineUser->getIdentity().getFakeCard();
@@ -614,10 +614,10 @@ void FlagImage::init()
 {
 	m_flagImageCount = ResourceLoader::LoadImageList(IDR_FLAGS, m_images, 25, 16);
 	dcassert(m_flagImageCount);
-	dcassert(m_images.GetImageCount() <= 255); // Чтобы не превысить 8 бит
+	dcassert(m_images.GetImageCount() <= 255); // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ 8 пїЅпїЅпїЅ
 	
 #ifdef FLYLINKDC_USE_CUSTOM_LOCATIONS
-	if (!CompatibilityManager::isWine()) // под линуксом пока падаем http://flylinkdc.blogspot.com/2010/08/customlocationsbmp-wine.html
+	if (!CompatibilityManager::isWine()) // пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ http://flylinkdc.blogspot.com/2010/08/customlocationsbmp-wine.html
 	{
 		CBitmap UserLocations;
 		if (UserLocations.m_hBitmap = (HBITMAP)::LoadImage(NULL, Text::toT(Util::getConfigPath(
@@ -662,7 +662,7 @@ void WinUtil::init(HWND hWnd)
 	file.AppendMenu(MF_STRING, IDC_OPEN_MY_LIST, CTSTRING(MENU_OPEN_OWN_LIST));
 	file.AppendMenu(MF_STRING, IDC_REFRESH_FILE_LIST, CTSTRING(MENU_REFRESH_FILE_LIST));
 	file.AppendMenu(MF_STRING, IDC_MATCH_ALL, CTSTRING(MENU_OPEN_MATCH_ALL));
-//	file.AppendMenu(MF_STRING, IDC_FLYLINK_DISCOVER, _T("Flylink Discover…"));
+//	file.AppendMenu(MF_STRING, IDC_FLYLINK_DISCOVER, _T("Flylink DiscoverпїЅ"));
 	file.AppendMenu(MF_STRING, IDC_REFRESH_FILE_LIST_PURGE, CTSTRING(MENU_REFRESH_FILE_LIST_PURGE));
 #ifdef USE_REBUILD_MEDIAINFO
 	file.AppendMenu(MF_STRING, IDC_REFRESH_MEDIAINFO, CTSTRING(MENU_REFRESH_MEDIAINFO));
@@ -1101,7 +1101,7 @@ void WinUtil::uninit()
 	g_trackerImage.uninit();
 	g_userStateImage.uninit();
 	g_genderImage.uninit();
-	g_ISPImage.uninit(); // TODO - позже
+	g_ISPImage.uninit(); // TODO - пїЅпїЅпїЅпїЅпїЅ
 	g_TransferTreeImage.uninit();
 	g_flagImage.uninit();
 #ifdef SCALOLAZ_MEDIAVIDEO_ICO
@@ -1269,7 +1269,7 @@ void WinUtil::splitTokens(int* p_array, const string& p_tokens, int p_maxItems) 
 	}
 }
 
-bool WinUtil::getUCParams(HWND parent, const UserCommand& uc, StringMap& sm) // TODO убрать parent
+bool WinUtil::getUCParams(HWND parent, const UserCommand& uc, StringMap& sm) // TODO пїЅпїЅпїЅпїЅпїЅпїЅ parent
 {
 	string::size_type i = 0;
 	StringMap done;
@@ -1465,7 +1465,7 @@ bool WinUtil::checkCommand(tstring& cmd, tstring& param, tstring& message, tstri
 		{
 			SET_SETTING(SLOTS, j);
 			status = TSTRING(SLOTS_SET);
-			ClientManager::infoUpdated(); // Не звать если не меняется SLOTS_SET
+			ClientManager::infoUpdated(); // пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ SLOTS_SET
 		}
 		else
 		{
@@ -2474,10 +2474,10 @@ void WinUtil::saveHeaderOrder(CListViewCtrl& ctrl, SettingsManager::StrSetting o
 string FileImage::getVirusIconIndex(const string& aFileName, int& p_icon_index)
 {
 	p_icon_index = 0;
-	auto x = Text::toLower(Util::getFileExtWithoutDot(aFileName)); //TODO часто зовем
+	auto x = Text::toLower(Util::getFileExtWithoutDot(aFileName)); //TODO пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 	if (x.compare(0, 3, "exe", 3) == 0)
 	{
-		// Проверка на двойные расширения
+		// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 		string xx = Util::getFileName(aFileName);
 		xx = Text::toLower(Util::getFileDoubleExtWithoutDot(xx));
 		bool is_virus = (aFileName.size() > 13 && stricmp(aFileName.c_str() + aFileName.size() - 11, " dvdrip.exe") == 0);
@@ -2495,7 +2495,7 @@ string FileImage::getVirusIconIndex(const string& aFileName, int& p_icon_index)
 				p_icon_index = g_virus_exe_icon_index;
 				return x;
 			}
-			// Проверим медиа-расширение.exe
+			// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ-пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.exe
 			const auto i = xx.rfind('.');
 			dcassert(i != string::npos);
 			if (i != string::npos)
@@ -2928,7 +2928,7 @@ bool WinUtil::setListCtrlWatermark(HWND hListCtrl, UINT nID, COLORREF clr, int w
 				{
 					::SetBkColor(dst_hdc, clr);
 					RECT rc = { 0, 0, width, height };
-					::ExtTextOut(dst_hdc, 0, 0, ETO_OPAQUE, &rc, NULL, 0, NULL); // TODO - тут выводится пустота?
+					::ExtTextOut(dst_hdc, 0, 0, ETO_OPAQUE, &rc, NULL, 0, NULL); // TODO - пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ?
 				}
 #endif // FLYLINKDC_SUPPORT_WIN_XP
 				// Draw the icon into the compatible DC
@@ -3169,7 +3169,7 @@ TCHAR WinUtil::CharTranscode(const TCHAR msg)
 {
 
 	static const TCHAR Lat[] = L"`qwertyuiop[]asdfghjkl;'zxcvbnm,./~!@#$%^&*()_+|QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>?";
-	static const TCHAR Rus[] = L"ёйцукенгшщзхъфывапролджэячсмитьбю.Ё!\"№;%:?*()_+/ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ,";
+	static const TCHAR Rus[] = L"пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.пїЅ!\"пїЅ;%:?*()_+/пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ,";
 	for (size_t i = 0; i < _countof(Lat); i++)
 	{
 		if (msg == Lat[i])
@@ -3267,7 +3267,7 @@ void WinUtil::SetBBCodeForCEdit(CEdit& ctrlMessage, WORD wID)
 	tstring endString = s.substr(nEndSel, s.length() - nEndSel);
 	setString = startString;
 	
-	if ((nEndSel - nStartSel) > 0) //Что-то выделено, обрамляем тэгом, курсор ставим в конце
+	if ((nEndSel - nStartSel) > 0) //пїЅпїЅпїЅ-пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ
 	{
 		setString += startTag;
 		setString += middleString;
@@ -3280,7 +3280,7 @@ void WinUtil::SetBBCodeForCEdit(CEdit& ctrlMessage, WORD wID)
 			ctrlMessage.SetSel(newPosition, newPosition);
 		}
 	}
-	else    // Ничего не выбрано, ставим тэги, курсор между ними
+	else    // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 	{
 		setString += startTag;
 		const int newPosition = setString.length();
@@ -3300,7 +3300,7 @@ BOOL
 WinUtil::FillRichEditFromString(HWND hwndEditControl, const string& rtfFile)
 {
 	// https://crash-server.com/DumpGroup.aspx?ClientID=guest&DumpGroupID=88785
-	// Посомтреть дампы и починить
+	// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	// TODO please refactoring this function to use unicode!
 	if (hwndEditControl == NULL)
 		return FALSE;
@@ -3783,7 +3783,7 @@ bool WinUtil::isUseExplorerTheme()
 
 void WinUtil::SetWindowThemeExplorer(HWND p_hWnd)
 {
-	if (isUseExplorerTheme())
+	if (isUseExplorerTheme() && !SettingsManager::isDarkTheme())
 	{
 		SetWindowTheme(p_hWnd, L"explorer", NULL);
 	}

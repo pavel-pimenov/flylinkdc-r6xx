@@ -173,6 +173,8 @@ LRESULT TransferView::onCreate(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam
 	ctrlTransfers.setFlickerFree(Colors::g_bgBrush);
 	
 	ctrlTransfers.SetImageList(m_arrows, LVSIL_SMALL);
+	FlyTheme::applyDarkModeToWindow(ctrlTransfers.m_hWnd, SettingsManager::isDarkTheme());
+	FlyTheme::applyDarkModeToWindow(m_hWnd, SettingsManager::isDarkTheme());
 	
 	m_PassiveModeButton.Create(m_hWnd,
 	                           rcDefault,
@@ -514,10 +516,10 @@ LRESULT TransferView::onContextMenu(UINT /*uMsg*/, WPARAM wParam, LPARAM lParam,
 				}
 				activatePreviewItems(transferMenu);
 				transferMenu.SetMenuDefaultItem(IDC_PRIVATE_MESSAGE);
-			} // Конец менюшке от DC++
+			} // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ DC++
 			else
 			{
-				// Менюшка от торрента
+				// пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				transferMenu.AppendMenu(MF_POPUP, (UINT_PTR)(HMENU)m_copyTorrentMenu, CTSTRING(COPY));
 				transferMenu.AppendMenu(MF_STRING, IDC_PAUSE_TORRENT, CTSTRING(PAUSE_TORRENT));
 				transferMenu.AppendMenu(MF_STRING, IDC_RESUME_TORRENT, CTSTRING(RESUME));
@@ -621,7 +623,7 @@ LRESULT TransferView::onForce(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl
 
 void TransferView::ItemInfo::removeAll()
 {
-	// Не удаляются отдачи через контекстное меню
+	// пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 	if (m_hits <= 1)
 	{
 		QueueManager::getInstance()->removeSource(m_hintedUser, QueueItem::Source::FLAG_REMOVED);
@@ -634,7 +636,7 @@ void TransferView::ItemInfo::removeAll()
 
 LRESULT TransferView::onCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHandled)
 {
-	// TODO - навтыкать профайлерные макросы и узнать что чаще зовется
+	// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 	CRect rc;
 	NMLVCUSTOMDRAW* cd = (NMLVCUSTOMDRAW*)pnmh;
 	
@@ -645,7 +647,7 @@ LRESULT TransferView::onCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHandled)
 			
 		case CDDS_ITEMPREPAINT:
 		{
-			// TODO - расчитать разово тут общие вещи для строки и сохранить в ItemInfo
+			// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ ItemInfo
 			return CDRF_NOTIFYSUBITEMDRAW;
 		}
 		case CDDS_SUBITEM | CDDS_ITEMPREPAINT:
@@ -864,7 +866,7 @@ LRESULT TransferView::onCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHandled)
 									speedmark = ThrottleManager::getInstance()->getDownloadLimitInKBytes() / 5;
 								}
 							}
-							if (!l_ii->m_is_torrent) // TODO - показывать скорость и для торрентов
+							if (!l_ii->m_is_torrent) // TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 							{
 								CImageList & l_images = HLS_S(hls > 30) || HLS_L(hls) < 70 ? m_speedImages : m_speedImagesBW;
 								
@@ -922,7 +924,7 @@ LRESULT TransferView::onCustomDraw(int /*idCtrl*/, LPNMHDR pnmh, BOOL& bHandled)
 				}
 				else
 				{
-					// Отрисуем статусы отличные от RUNNING!
+					// пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ RUNNING!
 					if (l_ii->m_is_force_passive)
 					{
 						l_stat +=  WSTRING(FORCE_PASSIVE_MODE);
@@ -1206,7 +1208,7 @@ TransferView::ItemInfo* TransferView::findItem(const UpdateInfo& ui, int& pos) c
 					dcassert(ii->m_sha1.is_all_zeros());
 					dcassert(ui.m_sha1.is_all_zeros());
 				}
-				const auto& children = ctrlTransfers.findChildren(ii->getGroupCond()); // TODO - ссылка?
+				const auto& children = ctrlTransfers.findChildren(ii->getGroupCond()); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅ?
 				for (auto k = children.cbegin(); k != children.cend(); ++k)
 				{
 					ItemInfo* jj = *k;
@@ -1465,7 +1467,7 @@ LRESULT TransferView::onSpeaker(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 #ifdef FLYLINKDC_USE_DEBUG_TRANSFERS
 									LogManager::message("SKIP missing token TRANSFER_UPDATE_ITEM  ui.token = " + ui.m_token);
 #endif
-									//UpdateInfo* l_remove_ui = new UpdateInfo(HintedUser(), true); // Костыль
+									//UpdateInfo* l_remove_ui = new UpdateInfo(HintedUser(), true); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 									//l_remove_ui->setToken(ui.m_token);
 									//m_tasks.add(TRANSFER_REMOVE_TOKEN_ITEM, l_remove_ui);
 									break;
@@ -1477,7 +1479,7 @@ LRESULT TransferView::onSpeaker(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 							/* parent item must be updated with correct info about whole file */
 							if (ui.status == ItemInfo::STATUS_RUNNING && parent->m_status == ItemInfo::STATUS_RUNNING && parent->m_hits == -1)
 							{
-								// - пропадает из прогресса - не врубать
+								// - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ - пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 								// TODO - ui.updateMask &= ~UpdateInfo::MASK_TOKEN;
 								ui.updateMask &= ~UpdateInfo::MASK_SIZE;
 								if (ui.m_is_torrent == false)
@@ -1539,8 +1541,8 @@ LRESULT TransferView::onSpeaker(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 					}
 #endif
 					// dcassert(0);
-					//if(!ui.m_token.empty() || ui.m_is_torrent == true) // Дублируются
-					//if (ui.m_is_torrent == true && !ui.m_sha1.is_all_zeros() || (!ui.m_token.empty() && ui.m_is_torrent == false)) // Лучший вариант
+					//if(!ui.m_token.empty() || ui.m_is_torrent == true) // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+					//if (ui.m_is_torrent == true && !ui.m_sha1.is_all_zeros() || (!ui.m_token.empty() && ui.m_is_torrent == false)) // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 					{
 						onSpeakerAddItem(ui);
 						// https://github.com/pavel-pimenov/flylinkdc-r5xx/issues/1674
@@ -1762,7 +1764,7 @@ void TransferView::updateItem(int ii, uint32_t updateMask)
 		ctrlTransfers.updateItem(ii, COLUMN_USER);
 	}
 }
-// TODO - паблик
+// TODO - пїЅпїЅпїЅпїЅпїЅпїЅ
 /*
 static HintedUser getHintedUser(const UserPtr& p_user)
 {
@@ -1953,7 +1955,7 @@ const tstring TransferView::ItemInfo::getText(uint8_t col) const
 		case COLUMN_HUB:
 			if (m_is_torrent)
 			{
-				// TODO - показать тут трэккеры
+				// TODO - пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 			}
 			else
 			{
@@ -2222,7 +2224,7 @@ void TransferView::on(DownloadManagerListener::TorrentEvent, const DownloadArray
 	}
 }
 
-// TODO - убрать тики для массива
+// TODO - пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 void TransferView::on(DownloadManagerListener::Tick, const DownloadArray& dl) noexcept
 {
 	if (!ClientManager::isBeforeShutdown())
@@ -2319,7 +2321,7 @@ void TransferView::onTransferComplete(const Transfer* aTransfer, const bool down
 		ui->setStatusString(download ? TSTRING(DOWNLOAD_FINISHED_IDLE) : TSTRING(UPLOAD_FINISHED_IDLE));
 		const auto l_token = aTransfer->getConnectionQueueToken();
 		dcassert(!l_token.empty());
-		// TODO если делать то залипает
+		// TODO пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 		ui->setToken(l_token);
 		if (!download && aTransfer->getType() != Transfer::TYPE_TREE)
 		{
@@ -2678,7 +2680,7 @@ void TransferView::on(DownloadManagerListener::SelectTorrent, const libtorrent::
 		{
 			const tstring l_dir = l_dlg.m_dir;
 			DownloadManager::getInstance()->set_file_priority(p_sha1, l_dlg.m_files,
-			                                                  l_dlg.m_selected_files, Text::fromT(l_dir)); // TODO - убрать m_selected_files
+			                                                  l_dlg.m_selected_files, Text::fromT(l_dir)); // TODO - пїЅпїЅпїЅпїЅпїЅпїЅ m_selected_files
 			DownloadManager::getInstance()->fire_added_torrent(p_sha1);
 		}
 		else

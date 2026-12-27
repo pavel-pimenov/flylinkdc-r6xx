@@ -1,4 +1,4 @@
-/*
+ï»¿/*
  * Copyright (C) 2001-2017 Jacek Sieka, arnetheduck on gmail point com
  *
  * This program is free software; you can redistribute it and/or modify
@@ -62,9 +62,7 @@ LRESULT SharePage::onInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPara
 	
 	ctrlDirectories.Attach(GetDlgItem(IDC_DIRECTORIES));
 	SET_EXTENDENT_LIST_VIEW_STYLE(ctrlDirectories);
-#ifdef USE_SET_LIST_COLOR_IN_SETTINGS
-	SET_LIST_COLOR_IN_SETTING(ctrlDirectories);
-#endif
+SET_LIST_COLOR_IN_SETTING(ctrlDirectories);
 	
 	ctrlTotal.Attach(GetDlgItem(IDC_TOTAL));
 	
@@ -97,7 +95,7 @@ LRESULT SharePage::onDropFiles(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, 
 	
 	for (UINT i = 0; i < nrFiles; ++i)
 	{
-		// TODO äîáàâèòü ïîääåðæêó äëèííûõ ïóòåé
+		// TODO Ð´Ð¾Ð±Ð°Ð²Ð¸Ñ‚ÑŒ Ð¿Ð¾Ð´Ð´ÐµÑ€Ð¶ÐºÑƒ Ð´Ð»Ð¸Ð½Ð½Ñ‹Ñ… Ð¿ÑƒÑ‚ÐµÐ¹
 		if (DragQueryFile(drop, i, buf, FULL_MAX_PATH))
 		{
 			if (PathIsDirectory(buf))

@@ -21,6 +21,7 @@
 #include "../client/SettingsManager.h"
 #include "AVIPreviewPage.h"
 #include "PreviewDlg.h"
+#include "FlyThemeControls.h"
 
 PropPage::TextItem AVIPreview::texts[] =
 {
@@ -55,6 +56,7 @@ LRESULT AVIPreview::onInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lPar
 	{
 		addEntry(*i, cnt++);
 	}
+	FlyTheme::applyDarkModeToWindow(m_hWnd, SettingsManager::isDarkTheme());
 	checkMenu();
 	return 0;
 }

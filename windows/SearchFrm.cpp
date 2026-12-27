@@ -2904,12 +2904,13 @@ void SearchFrame::runUserCommand(UserCommand & uc)
 	}
 }
 
-LRESULT SearchFrame::onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& /*bHandled*/)
+LRESULT SearchFrame::onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
 	const HWND hWnd = (HWND)lParam;
 	const HDC hDC = (HDC)wParam;
 	if (SettingsManager::isDarkTheme())
 	{
+		bHandled = TRUE;
 		return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
 	}
 	if (hWnd == searchLabel.m_hWnd || hWnd == sizeLabel.m_hWnd || hWnd == optionLabel.m_hWnd || hWnd == typeLabel.m_hWnd

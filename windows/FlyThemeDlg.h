@@ -142,13 +142,13 @@ class CFlyThemeDlg
 
 		LRESULT onCtlColor(UINT p_uMsg, WPARAM p_wParam, LPARAM p_lParam, BOOL& p_bHandled)
 		{
+			applyThemeIfNeeded(getDialogHwnd(p_uMsg, p_lParam));
 			if (!SettingsManager::isDarkTheme())
 			{
-				applyThemeIfNeeded(getDialogHwnd(p_uMsg, p_lParam));
 				p_bHandled = FALSE;
 				return 0;
 			}
-			applyThemeIfNeeded(getDialogHwnd(p_uMsg, p_lParam));
+			p_bHandled = TRUE;
 			return FlyTheme::handleCtlColor(p_uMsg, p_wParam, p_lParam);
 		}
 

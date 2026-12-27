@@ -19,6 +19,7 @@
 #include "stdafx.h"
 
 #include "DefaultClickPage.h"
+#include "FlyThemeControls.h"
 
 PropPage::TextItem DefaultClickPage::texts[] =
 {
@@ -40,6 +41,7 @@ PropPage::TextItem DefaultClickPage::texts[] =
 LRESULT DefaultClickPage::onInitDialog(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
 	PropPage::translate((HWND)(*this), texts);
+	FlyTheme::applyDarkModeToWindow(m_hWnd, SettingsManager::isDarkTheme());
 //	PropPage::read(*this, items);
 
 	// Do specialized reading here

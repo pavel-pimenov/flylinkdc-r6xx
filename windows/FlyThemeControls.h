@@ -195,33 +195,168 @@ namespace FlyTheme
 		::GetClientRect(p_hWnd, &l_client);
 
 		const LONG l_style = ::GetWindowLong(p_hWnd, GWL_STYLE);
+		const LONG l_type = l_style & BS_TYPEMASK;
 		const bool l_disabled = !::IsWindowEnabled(p_hWnd);
-		const bool l_pushed = (::SendMessage(p_hWnd, BM_GETSTATE, 0, 0) & BST_PUSHED) != 0;
-		const bool l_default = (l_style & BS_TYPEMASK) == BS_DEFPUSHBUTTON;
+		const UINT l_state = static_cast<UINT>(::SendMessage(p_hWnd, BM_GETSTATE, 0, 0));
+		const bool l_pushed = (l_state & BST_PUSHED) != 0;
+		const bool l_checked = (l_state & BST_CHECKED) != 0;
+		const bool l_hot = (l_state & BST_HOT) != 0;
+		const bool l_default = l_type == BS_DEFPUSHBUTTON;
 
-		const HBRUSH l_bg = ::CreateSolidBrush(l_pushed ? getChromePressedColor() : getChromeBgColor());
+		const HBRUSH l_bg = getDialogBrush();
 		::FillRect(l_dc, &l_client, l_bg);
-		::DeleteObject(l_bg);
-
-		const HBRUSH l_border = ::CreateSolidBrush(l_default ? RGB(0, 120, 215) : getChromeBorderColor());
-		::FrameRect(l_dc, &l_client, l_border);
-		::DeleteObject(l_border);
 
 		const HFONT l_font = reinterpret_cast<HFONT>(::SendMessage(p_hWnd, WM_GETFONT, 0, 0));
 		const HGDIOBJ l_oldFont = l_font ? ::SelectObject(l_dc, l_font) : nullptr;
 		::SetBkMode(l_dc, TRANSPARENT);
-		::SetTextColor(l_dc, l_disabled ? getDisabledTextColor() : getChromeTextColor());
+		::SetTextColor(l_dc, l_disabled ? getDisabledTextColor() : getDialogTextColor());
 
 		wchar_t l_text[512] = { 0 };
 		::GetWindowText(p_hWnd, l_text, _countof(l_text));
-		RECT l_textRect = l_client;
-		::DrawTextW(l_dc, l_text, -1, &l_textRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
-		if (::GetFocus() == p_hWnd)
+		if (l_type == BS_PUSHBUTTON || l_type == BS_DEFPUSHBUTTON)
 		{
-			RECT l_focus = l_client;
-			::InflateRect(&l_focus, -4, -4);
-			::DrawFocusRect(l_dc, &l_focus);
+			const bool l_isChecked = (l_style & BS_PUSHLIKE) ? l_checked : l_pushed;
+			COLORREF l_faceColor = getChromeBgColor();
+			if (l_pushed) l_faceColor = getChromePressedColor();
+			else if (l_isChecked) l_faceColor = getChromeHoverColor();
+			else if (l_hot) l_faceColor = getChromeHoverColor();
+			const HBRUSH l_face = ::CreateSolidBrush(l_faceColor);
+			::FillRect(l_dc, &l_client, l_face);
+			::DeleteObject(l_face);
+			const HBRUSH l_border = ::CreateSolidBrush(l_default ? RGB(0, 120, 215) : (l_isChecked ? RGB(90, 170, 255) : getChromeBorderColor()));
+			::FrameRect(l_dc, &l_client, l_border);
+			::DeleteObject(l_border);
+			const HICON l_icon = reinterpret_cast<HICON>(::SendMessage(p_hWnd, BM_GETIMAGE, IMAGE_ICON, 0));
+			const HBITMAP l_bitmap = reinterpret_cast<HBITMAP>(::SendMessage(p_hWnd, BM_GETIMAGE, IMAGE_BITMAP, 0));
+			if (l_icon)
+			{
+				int l_cx = 16;
+				int l_cy = 16;
+				ICONINFO l_ii = {};
+				if (::GetIconInfo(l_icon, &l_ii))
+				{
+					BITMAP l_bm = {};
+					if (l_ii.hbmColor && ::GetObject(l_ii.hbmColor, sizeof(l_bm), &l_bm))
+					{
+						l_cx = l_bm.bmWidth;
+						l_cy = l_bm.bmHeight;
+					}
+					if (l_ii.hbmMask) ::DeleteObject(l_ii.hbmMask);
+					if (l_ii.hbmColor) ::DeleteObject(l_ii.hbmColor);
+				}
+				const int l_x = l_client.left + ((l_client.right - l_client.left) - l_cx) / 2;
+				const int l_y = l_client.top + ((l_client.bottom - l_client.top) - l_cy) / 2;
+				::DrawIconEx(l_dc, l_x, l_y, l_icon, l_cx, l_cy, 0, nullptr, DI_NORMAL);
+			}
+			else if (l_bitmap)
+			{
+				BITMAP l_bm = {};
+				::GetObject(l_bitmap, sizeof(l_bm), &l_bm);
+				HDC l_mem = ::CreateCompatibleDC(l_dc);
+				const HGDIOBJ l_oldBmp = ::SelectObject(l_mem, l_bitmap);
+				const int l_x = l_client.left + ((l_client.right - l_client.left) - l_bm.bmWidth) / 2;
+				const int l_y = l_client.top + ((l_client.bottom - l_client.top) - l_bm.bmHeight) / 2;
+				::BitBlt(l_dc, l_x, l_y, l_bm.bmWidth, l_bm.bmHeight, l_mem, 0, 0, SRCCOPY);
+				::SelectObject(l_mem, l_oldBmp);
+				::DeleteDC(l_mem);
+			}
+			else
+			{
+				RECT l_textRect = l_client;
+				::DrawTextW(l_dc, l_text, -1, &l_textRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+			}
+			if (::GetFocus() == p_hWnd)
+			{
+				RECT l_focus = l_client;
+				::InflateRect(&l_focus, -4, -4);
+				::DrawFocusRect(l_dc, &l_focus);
+			}
+		}
+		else if (l_type == BS_CHECKBOX || l_type == BS_AUTOCHECKBOX || l_type == BS_3STATE || l_type == BS_AUTO3STATE)
+		{
+			const int l_box = 13;
+			RECT l_boxRc = { l_client.left, l_client.top + (l_client.bottom - l_client.top - l_box) / 2, l_client.left + l_box, 0 };
+			l_boxRc.bottom = l_boxRc.top + l_box;
+			const HBRUSH l_boxBrush = ::CreateSolidBrush(getChromeBgColor());
+			::FillRect(l_dc, &l_boxRc, l_boxBrush);
+			::DeleteObject(l_boxBrush);
+			const HBRUSH l_border = ::CreateSolidBrush(getChromeBorderColor());
+			::FrameRect(l_dc, &l_boxRc, l_border);
+			::DeleteObject(l_border);
+			if (l_checked || (l_state & BST_INDETERMINATE))
+			{
+				RECT l_mark = l_boxRc;
+				::InflateRect(&l_mark, -3, -3);
+				const HBRUSH l_markBrush = ::CreateSolidBrush((l_state & BST_INDETERMINATE) ? getDisabledTextColor() : RGB(90, 170, 255));
+				::FillRect(l_dc, &l_mark, l_markBrush);
+				::DeleteObject(l_markBrush);
+			}
+			RECT l_textRect = l_client;
+			l_textRect.left = l_boxRc.right + 6;
+			::DrawTextW(l_dc, l_text, -1, &l_textRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+			if (::GetFocus() == p_hWnd)
+			{
+				RECT l_focus = l_textRect;
+				::DrawTextW(l_dc, l_text, -1, &l_focus, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_CALCRECT);
+				::InflateRect(&l_focus, 2, 0);
+				::DrawFocusRect(l_dc, &l_focus);
+			}
+		}
+		else if (l_type == BS_RADIOBUTTON || l_type == BS_AUTORADIOBUTTON)
+		{
+			const int l_box = 12;
+			RECT l_boxRc = { l_client.left, l_client.top + (l_client.bottom - l_client.top - l_box) / 2, l_client.left + l_box, 0 };
+			l_boxRc.bottom = l_boxRc.top + l_box;
+			const HBRUSH l_boxBrush = ::CreateSolidBrush(getChromeBgColor());
+			const HGDIOBJ l_oldBrush = ::SelectObject(l_dc, l_boxBrush);
+			const HPEN l_pen = ::CreatePen(PS_SOLID, 1, getChromeBorderColor());
+			const HGDIOBJ l_oldPen = ::SelectObject(l_dc, l_pen);
+			::Ellipse(l_dc, l_boxRc.left, l_boxRc.top, l_boxRc.right, l_boxRc.bottom);
+			::SelectObject(l_dc, l_oldPen);
+			::DeleteObject(l_pen);
+			::SelectObject(l_dc, l_oldBrush);
+			::DeleteObject(l_boxBrush);
+			if (l_checked)
+			{
+				RECT l_mark = l_boxRc;
+				::InflateRect(&l_mark, -3, -3);
+				const HBRUSH l_markBrush = ::CreateSolidBrush(RGB(90, 170, 255));
+				const HGDIOBJ l_oldB = ::SelectObject(l_dc, l_markBrush);
+				const HGDIOBJ l_oldP = ::SelectObject(l_dc, ::GetStockObject(NULL_PEN));
+				::Ellipse(l_dc, l_mark.left, l_mark.top, l_mark.right, l_mark.bottom);
+				::SelectObject(l_dc, l_oldP);
+				::SelectObject(l_dc, l_oldB);
+				::DeleteObject(l_markBrush);
+			}
+			RECT l_textRect = l_client;
+			l_textRect.left = l_boxRc.right + 6;
+			::DrawTextW(l_dc, l_text, -1, &l_textRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+			if (::GetFocus() == p_hWnd)
+			{
+				RECT l_focus = l_textRect;
+				::DrawTextW(l_dc, l_text, -1, &l_focus, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_CALCRECT);
+				::InflateRect(&l_focus, 2, 0);
+				::DrawFocusRect(l_dc, &l_focus);
+			}
+		}
+		else if (l_type == BS_GROUPBOX)
+		{
+			RECT l_box = l_client;
+			SIZE l_textSize = { 0 };
+			::GetTextExtentPoint32(l_dc, l_text, static_cast<int>(wcslen(l_text)), &l_textSize);
+			l_box.top += l_textSize.cy / 2;
+			const HBRUSH l_border = ::CreateSolidBrush(getChromeBorderColor());
+			::FrameRect(l_dc, &l_box, l_border);
+			::DeleteObject(l_border);
+			RECT l_textRect = { l_client.left + 8, l_client.top, l_client.left + 12 + l_textSize.cx, l_client.top + l_textSize.cy };
+			::FillRect(l_dc, &l_textRect, l_bg);
+			::DrawTextW(l_dc, l_text, -1, &l_textRect, DT_LEFT | DT_SINGLELINE);
+		}
+		else
+		{
+			RECT l_textRect = l_client;
+			::DrawTextW(l_dc, l_text, -1, &l_textRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 		}
 
 		if (l_oldFont)
@@ -311,15 +446,34 @@ namespace FlyTheme
 		const HFONT l_font = reinterpret_cast<HFONT>(::SendMessage(p_hWnd, WM_GETFONT, 0, 0));
 		const HGDIOBJ l_oldFont = l_font ? ::SelectObject(l_dc, l_font) : nullptr;
 
+		const auto drawPart = [&](int p_index, RECT p_part)
+		{
+			if (p_index > 0)
+			{
+				const HBRUSH l_border = ::CreateSolidBrush(getChromeBorderColor());
+				RECT l_line = { p_part.left, p_part.top + 2, p_part.left + 1, p_part.bottom - 2 };
+				::FillRect(l_dc, &l_line, l_border);
+				::DeleteObject(l_border);
+			}
+			p_part.left += 4;
+			p_part.right -= 2;
+			const HICON l_icon = reinterpret_cast<HICON>(::SendMessage(p_hWnd, SB_GETICON, p_index, 0));
+			if (l_icon)
+			{
+				const int l_iconSize = 16;
+				const int l_y = p_part.top + ((p_part.bottom - p_part.top) - l_iconSize) / 2;
+				::DrawIconEx(l_dc, p_part.left, l_y, l_icon, l_iconSize, l_iconSize, 0, nullptr, DI_NORMAL);
+				p_part.left += l_iconSize + 4;
+			}
+			wchar_t l_text[512] = { 0 };
+			::SendMessage(p_hWnd, SB_GETTEXT, p_index, reinterpret_cast<LPARAM>(l_text));
+			::DrawTextW(l_dc, l_text, -1, &p_part, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+		};
+
 		const int l_parts = static_cast<int>(::SendMessage(p_hWnd, SB_GETPARTS, 0, 0));
 		if (l_parts <= 1)
 		{
-			wchar_t l_text[512] = { 0 };
-			::SendMessage(p_hWnd, SB_GETTEXT, 0, reinterpret_cast<LPARAM>(l_text));
-			RECT l_textRect = l_client;
-			l_textRect.left += 2;
-			l_textRect.right -= 2;
-			::DrawTextW(l_dc, l_text, -1, &l_textRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+			drawPart(0, l_client);
 		}
 		else
 		{
@@ -330,11 +484,7 @@ namespace FlyTheme
 				{
 					continue;
 				}
-				wchar_t l_text[512] = { 0 };
-				::SendMessage(p_hWnd, SB_GETTEXT, i, reinterpret_cast<LPARAM>(l_text));
-				l_part.left += 2;
-				l_part.right -= 2;
-				::DrawTextW(l_dc, l_text, -1, &l_part, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+				drawPart(i, l_part);
 			}
 		}
 
@@ -373,6 +523,115 @@ namespace FlyTheme
 	{
 		setWindowTheme(p_hWnd, L"");
 		::SetWindowSubclass(p_hWnd, darkStatusBarSubclassProc, 1, 0);
+		::InvalidateRect(p_hWnd, nullptr, TRUE);
+	}
+
+	inline void paintDarkTabControl(HWND p_hWnd)
+	{
+		PAINTSTRUCT l_ps = { 0 };
+		HDC l_dc = ::BeginPaint(p_hWnd, &l_ps);
+		RECT l_client = { 0 };
+		::GetClientRect(p_hWnd, &l_client);
+		::FillRect(l_dc, &l_client, getDialogBrush());
+
+		const HFONT l_font = reinterpret_cast<HFONT>(::SendMessage(p_hWnd, WM_GETFONT, 0, 0));
+		const HGDIOBJ l_oldFont = l_font ? ::SelectObject(l_dc, l_font) : nullptr;
+		::SetBkMode(l_dc, TRANSPARENT);
+
+		const int l_count = TabCtrl_GetItemCount(p_hWnd);
+		const int l_sel = TabCtrl_GetCurSel(p_hWnd);
+		for (int i = 0; i < l_count; ++i)
+		{
+			RECT l_item = { 0 };
+			if (!TabCtrl_GetItemRect(p_hWnd, i, &l_item))
+			{
+				continue;
+			}
+			const bool l_selected = (i == l_sel);
+			RECT l_fill = l_item;
+			if (l_selected)
+			{
+				::InflateRect(&l_fill, 0, 2);
+			}
+			const HBRUSH l_bg = ::CreateSolidBrush(l_selected ? getChromeHoverColor() : getDialogBgColor());
+			::FillRect(l_dc, &l_fill, l_bg);
+			::DeleteObject(l_bg);
+			const HBRUSH l_border = ::CreateSolidBrush(getChromeBorderColor());
+			::FrameRect(l_dc, &l_fill, l_border);
+			::DeleteObject(l_border);
+
+			wchar_t l_text[256] = { 0 };
+			TCITEM l_tci = { 0 };
+			l_tci.mask = TCIF_TEXT;
+			l_tci.pszText = l_text;
+			l_tci.cchTextMax = _countof(l_text);
+			TabCtrl_GetItem(p_hWnd, i, &l_tci);
+			::SetTextColor(l_dc, getDialogTextColor());
+			::DrawTextW(l_dc, l_text, -1, &l_item, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+		}
+
+		if (l_oldFont)
+		{
+			::SelectObject(l_dc, l_oldFont);
+		}
+		::EndPaint(p_hWnd, &l_ps);
+	}
+
+	inline LRESULT CALLBACK darkTabSubclassProc(HWND p_hWnd, UINT p_uMsg, WPARAM p_wParam, LPARAM p_lParam,
+	                                            UINT_PTR p_uIdSubclass, DWORD_PTR /*p_dwRefData*/)
+	{
+		if (p_uMsg == WM_NCDESTROY)
+		{
+			::RemoveWindowSubclass(p_hWnd, darkTabSubclassProc, p_uIdSubclass);
+			return ::DefSubclassProc(p_hWnd, p_uMsg, p_wParam, p_lParam);
+		}
+		if (!SettingsManager::isDarkTheme())
+		{
+			return ::DefSubclassProc(p_hWnd, p_uMsg, p_wParam, p_lParam);
+		}
+		if (p_uMsg == WM_ERASEBKGND)
+		{
+			return 1;
+		}
+		if (p_uMsg == WM_PAINT)
+		{
+			paintDarkTabControl(p_hWnd);
+			return 0;
+		}
+		return ::DefSubclassProc(p_hWnd, p_uMsg, p_wParam, p_lParam);
+	}
+
+	inline void subclassDarkTabControl(HWND p_hWnd)
+	{
+		::SetWindowSubclass(p_hWnd, darkTabSubclassProc, 1, 0);
+		::InvalidateRect(p_hWnd, nullptr, TRUE);
+	}
+
+	inline LRESULT CALLBACK darkListViewSubclassProc(HWND p_hWnd, UINT p_uMsg, WPARAM p_wParam, LPARAM p_lParam,
+	                                                 UINT_PTR p_uIdSubclass, DWORD_PTR /*p_dwRefData*/)
+	{
+		if (p_uMsg == WM_NCDESTROY)
+		{
+			::RemoveWindowSubclass(p_hWnd, darkListViewSubclassProc, p_uIdSubclass);
+			return ::DefSubclassProc(p_hWnd, p_uMsg, p_wParam, p_lParam);
+		}
+		if (!SettingsManager::isDarkTheme())
+		{
+			return ::DefSubclassProc(p_hWnd, p_uMsg, p_wParam, p_lParam);
+		}
+		if (p_uMsg == WM_ERASEBKGND)
+		{
+			RECT l_rc = { 0 };
+			::GetClientRect(p_hWnd, &l_rc);
+			::FillRect(reinterpret_cast<HDC>(p_wParam), &l_rc, getDialogBrush());
+			return 1;
+		}
+		return ::DefSubclassProc(p_hWnd, p_uMsg, p_wParam, p_lParam);
+	}
+
+	inline void subclassDarkListView(HWND p_hWnd)
+	{
+		::SetWindowSubclass(p_hWnd, darkListViewSubclassProc, 3, 0);
 		::InvalidateRect(p_hWnd, nullptr, TRUE);
 	}
 
@@ -610,17 +869,32 @@ namespace FlyTheme
 
 		if (wcscmp(l_class, L"SysTreeView32") == 0)
 		{
-			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
+			allowDarkModeForWindow(p_hWnd, p_dark);
+			setWindowTheme(p_hWnd, p_dark ? L"DarkMode_Explorer" : nullptr);
 			::SendMessage(p_hWnd, TVM_SETBKCOLOR, 0,
 			              p_dark ? static_cast<LPARAM>(getDialogBgColor()) : static_cast<LPARAM>(::GetSysColor(COLOR_WINDOW)));
 			::SendMessage(p_hWnd, TVM_SETTEXTCOLOR, 0,
 			              p_dark ? static_cast<LPARAM>(getDialogTextColor()) : static_cast<LPARAM>(::GetSysColor(COLOR_WINDOWTEXT)));
+			::InvalidateRect(p_hWnd, nullptr, TRUE);
 			return;
 		}
 
 		if (wcscmp(l_class, L"Edit") == 0 || wcscmp(l_class, L"ListBox") == 0)
 		{
-			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
+			setWindowTheme(p_hWnd, p_dark ? L"DarkMode_Explorer" : nullptr);
+			return;
+		}
+
+		if (wcscmp(l_class, L"Static") == 0)
+		{
+			const LONG l_style = ::GetWindowLong(p_hWnd, GWL_STYLE);
+			const LONG l_type = l_style & SS_TYPEMASK;
+			const bool l_hasImage = (l_type == SS_ICON || l_type == SS_BITMAP || l_type == SS_ENHMETAFILE ||
+			                         l_type == SS_OWNERDRAW || (l_style & SS_BITMAP) == SS_BITMAP);
+			if (!l_hasImage)
+			{
+				setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
+			}
 			return;
 		}
 
@@ -639,35 +913,66 @@ namespace FlyTheme
 			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
 			const LONG l_style = ::GetWindowLong(p_hWnd, GWL_STYLE);
 			const LONG l_type = l_style & BS_TYPEMASK;
-			// a button with an icon or a bitmap is painted by the OS: the
-			// custom drawing of the text would hide the image
-			if ((l_type == BS_PUSHBUTTON || l_type == BS_DEFPUSHBUTTON) &&
-			        (l_style & (BS_BITMAP | BS_ICON)) == 0)
+			const bool l_ownerDraw = l_type == BS_OWNERDRAW;
+			const bool l_hasImage = (l_style & (BS_BITMAP | BS_ICON)) != 0;
+			const bool l_supported = (l_type == BS_PUSHBUTTON || l_type == BS_DEFPUSHBUTTON ||
+			                          l_type == BS_CHECKBOX || l_type == BS_AUTOCHECKBOX ||
+			                          l_type == BS_3STATE || l_type == BS_AUTO3STATE ||
+			                          l_type == BS_RADIOBUTTON || l_type == BS_AUTORADIOBUTTON ||
+			                          l_type == BS_GROUPBOX);
+			const bool l_canOwnerDrawImagePush = l_hasImage && (l_type == BS_PUSHBUTTON || l_type == BS_DEFPUSHBUTTON);
+			if (!l_ownerDraw && l_supported && (!l_hasImage || l_canOwnerDrawImagePush))
 			{
 				subclassDarkButton(p_hWnd);
 			}
+			::InvalidateRect(p_hWnd, nullptr, TRUE);
 			return;
 		}
 
 		if (wcscmp(l_class, L"SysListView32") == 0)
 		{
-			if (p_dark)
+			allowDarkModeForWindow(p_hWnd, p_dark);
+			setWindowTheme(p_hWnd, p_dark ? L"DarkMode_Explorer" : L"Explorer");
+			::SendMessage(p_hWnd, LVM_SETBKCOLOR, 0,
+			              p_dark ? static_cast<LPARAM>(getDialogBgColor()) : static_cast<LPARAM>(::GetSysColor(COLOR_WINDOW)));
+			::SendMessage(p_hWnd, LVM_SETTEXTBKCOLOR, 0,
+			              p_dark ? static_cast<LPARAM>(getDialogBgColor()) : static_cast<LPARAM>(::GetSysColor(COLOR_WINDOW)));
+			::SendMessage(p_hWnd, LVM_SETTEXTCOLOR, 0,
+			              p_dark ? static_cast<LPARAM>(getDialogTextColor()) : static_cast<LPARAM>(::GetSysColor(COLOR_WINDOWTEXT)));
+			const HWND l_header = reinterpret_cast<HWND>(::SendMessage(p_hWnd, LVM_GETHEADER, 0, 0));
+			if (l_header)
 			{
-				const HWND l_header = reinterpret_cast<HWND>(::SendMessage(p_hWnd, LVM_GETHEADER, 0, 0));
-				if (l_header)
+				allowDarkModeForWindow(l_header, p_dark);
+				setWindowTheme(l_header, p_dark ? L"DarkMode_Explorer" : L"Explorer");
+				if (p_dark)
 				{
 					subclassDarkHeader(l_header);
 				}
 			}
+			if (p_dark)
+			{
+				subclassDarkListView(p_hWnd);
+			}
+			::InvalidateRect(p_hWnd, nullptr, TRUE);
 			return;
 		}
 
 		if (wcscmp(l_class, L"SysHeader32") == 0)
 		{
+			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
 			if (p_dark)
 			{
 				subclassDarkHeader(p_hWnd);
 			}
+			::InvalidateRect(p_hWnd, nullptr, TRUE);
+			return;
+		}
+
+		if (wcscmp(l_class, L"ScrollBar") == 0)
+		{
+			allowDarkModeForWindow(p_hWnd, p_dark);
+			setWindowTheme(p_hWnd, p_dark ? L"DarkMode_Explorer" : nullptr);
+			::InvalidateRect(p_hWnd, nullptr, TRUE);
 			return;
 		}
 
@@ -696,6 +1001,8 @@ namespace FlyTheme
 		if (wcscmp(l_class, L"msctls_statusbar32") == 0)
 		{
 			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
+			::SendMessage(p_hWnd, SB_SETBKCOLOR, 0,
+			              p_dark ? static_cast<LPARAM>(getDialogBgColor()) : static_cast<LPARAM>(CLR_DEFAULT));
 			if (p_dark)
 			{
 				subclassDarkStatusBar(p_hWnd);
@@ -714,8 +1021,40 @@ namespace FlyTheme
 
 		if (isRichEditClass(l_class))
 		{
+			allowDarkModeForWindow(p_hWnd, p_dark);
+			setWindowTheme(p_hWnd, p_dark ? L"DarkMode_Explorer" : nullptr);
 			::SendMessage(p_hWnd, EM_SETBKGNDCOLOR, 0,
 			              p_dark ? static_cast<LPARAM>(getDialogBgColor()) : static_cast<LPARAM>(::GetSysColor(COLOR_WINDOW)));
+			return;
+		}
+
+		if (wcscmp(l_class, L"msctls_progress32") == 0)
+		{
+			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
+			::SendMessage(p_hWnd, PBM_SETBKCOLOR, 0,
+			              p_dark ? static_cast<LPARAM>(getDialogBgColor()) : static_cast<LPARAM>(CLR_DEFAULT));
+			::SendMessage(p_hWnd, PBM_SETBARCOLOR, 0,
+			              p_dark ? static_cast<LPARAM>(RGB(0, 120, 215)) : static_cast<LPARAM>(CLR_DEFAULT));
+			return;
+		}
+
+		if (wcscmp(l_class, L"msctls_trackbar32") == 0 || wcscmp(l_class, L"msctls_updown32") == 0)
+		{
+			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
+			return;
+		}
+
+		if (wcscmp(l_class, L"SysTabControl32") == 0)
+		{
+			setWindowTheme(p_hWnd, p_dark ? L"" : nullptr);
+			if (p_dark)
+			{
+				subclassDarkTabControl(p_hWnd);
+			}
+			else
+			{
+				::InvalidateRect(p_hWnd, nullptr, TRUE);
+			}
 			return;
 		}
 	}

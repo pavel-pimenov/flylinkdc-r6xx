@@ -276,16 +276,19 @@ LRESULT ExListViewCtrl::onChar(UINT /*msg*/, WPARAM /*wParam*/, LPARAM /*lParam*
 }
 bool ExListViewCtrl::isRedraw()
 {
+	const bool l_dark = SettingsManager::isDarkTheme();
+	const COLORREF l_bg = l_dark ? RGB(36, 38, 40) : Colors::g_bgColor;
+	const COLORREF l_fg = l_dark ? RGB(224, 224, 225) : Colors::g_textColor;
 	bool refresh = false;
-	if (GetBkColor() != Colors::g_bgColor)
+	if (GetBkColor() != l_bg)
 	{
-		SetBkColor(Colors::g_bgColor);
-		SetTextBkColor(Colors::g_bgColor);
+		SetBkColor(l_bg);
+		SetTextBkColor(l_bg);
 		refresh = true;
 	}
-	if (GetTextColor() != Colors::g_textColor)
+	if (GetTextColor() != l_fg)
 	{
-		SetTextColor(Colors::g_textColor);
+		SetTextColor(l_fg);
 		refresh = true;
 	}
 	return refresh;

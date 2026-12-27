@@ -401,6 +401,7 @@ void HubFrame::updateColumnsInfo(const FavoriteHubEntry *p_fhe)
 			m_ctrlUsers->setAscending(BOOLSETTING(HUBFRAME_COLUMNS_SORT_ASC));
 		}
 		m_ctrlUsers->SetImageList(g_userImage.getIconList(), LVSIL_SMALL);
+		FlyTheme::applyDarkModeToWindow(m_ctrlUsers->m_hWnd, SettingsManager::isDarkTheme());
 		m_Theme = GetWindowTheme(m_ctrlUsers->m_hWnd);
 		initShowJoins(p_fhe);
 	}

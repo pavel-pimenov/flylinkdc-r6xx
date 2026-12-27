@@ -33,6 +33,7 @@
 
 #include "TypedListViewCtrl.h"
 #include "UCHandler.h"
+#include "FlyThemeDlg.h"
 
 class TransferView : public CWindowImpl<TransferView>, private DownloadManagerListener,
 	private UploadManagerListener,
@@ -56,6 +57,10 @@ class TransferView : public CWindowImpl<TransferView>, private DownloadManagerLi
 		typedef UCHandler<TransferView> ucBase;
 		
 		BEGIN_MSG_MAP(TransferView)
+		MESSAGE_HANDLER(WM_CTLCOLORDLG, onCtlColor)
+		MESSAGE_HANDLER(WM_CTLCOLORSTATIC, onCtlColor)
+		MESSAGE_HANDLER(WM_CTLCOLORBTN, onCtlColor)
+		MESSAGE_HANDLER(WM_ERASEBKGND, onEraseBkgnd)
 		NOTIFY_HANDLER(IDC_TRANSFERS, LVN_GETDISPINFO, ctrlTransfers.onGetDispInfo)
 		NOTIFY_HANDLER(IDC_TRANSFERS, LVN_COLUMNCLICK, ctrlTransfers.onColumnClick)
 		NOTIFY_HANDLER(IDC_TRANSFERS, LVN_GETINFOTIP, ctrlTransfers.onInfoTip)
@@ -194,6 +199,27 @@ class TransferView : public CWindowImpl<TransferView>, private DownloadManagerLi
 		
 		LRESULT onRemoveAll(WORD /*wNotifyCode*/, WORD /*wID*/, HWND /*hWndCtl*/, BOOL& /*bHandled*/);
 		
+		LRESULT onCtlColor(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
+		{
+			if (!SettingsManager::isDarkTheme())
+			{
+				bHandled = FALSE;
+				return 0;
+			}
+			bHandled = TRUE;
+			return FlyTheme::handleCtlColor(uMsg, wParam, lParam);
+		}
+		LRESULT onEraseBkgnd(UINT /*uMsg*/, WPARAM wParam, LPARAM /*lParam*/, BOOL& /*bHandled*/)
+		{
+			if (!SettingsManager::isDarkTheme())
+			{
+				return 0;
+			}
+			RECT rc;
+			GetClientRect(&rc);
+			::FillRect(reinterpret_cast<HDC>(wParam), &rc, FlyTheme::getDialogBrush());
+			return 1;
+		}
 		LRESULT onDestroy(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 		{
 			ctrlTransfers.DeleteAndClearAllItems();
@@ -668,7 +694,7 @@ class TransferView : public CWindowImpl<TransferView>, private DownloadManagerLi
 					updateMask |= MASK_IP;
 				}
 			}
-			tstring m_ip; // TODO - зачем тут tstring?
+			tstring m_ip; // TODO - пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ tstring?
 		};
 		void onSpeakerAddItem(const UpdateInfo& ui);
 		void parseQueueItemUpdateInfo(UpdateInfo* p_ui, const QueueItemPtr& p_queueItem);
