@@ -1257,4 +1257,11 @@ lylinkdc_2022.vcxproj условно (конфигурация/флаг), не �
 - [ ] Коммит синка Zenlib/mediainfl + проектных файлов (по запросу пользователя).
 ## 2026-12-27 - build Release|x64 + commit
 - [x] Release|x64 build via MSBuild (vcvars64 + MSBuild.exe) of FlyLinkDC_2022.sln; exit code 0; exe compiled\flylinkdc_x64.exe (valid PE, MZ header).
-- [x] Working tree changes (line endings, untracked vendor files, deletions) committed.
+- [x] Working tree changes (line endings, untracked vendor files, deletions) committed.## 2026-12-27 wx simplified client (hub chat + search + torrent download)
+- [x] Switched to wxWidget; dark-theme fixes committed/pushed (57c57150).
+- [ ] Build wx mini-client (flylinkdc_wx_core) with real core startup.
+- [ ] Hub chat: connect via ClientManager, show incoming chat, send message, basic user list.
+- [ ] Search: send ADC/NMDC search, show results, double-click download.
+- [ ] Torrent/magnet download: open magnet/.torrent, add to queue/libtorrent, show in transfers.
+- [ ] Keep UI minimal (no settings/media/extra windows).
+- [ ] Deferred: dark-theme Win10 "Sounds/Providers" gray listview remains.
