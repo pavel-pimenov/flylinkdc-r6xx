@@ -1,4 +1,5 @@
-﻿#include "wxHashProgressFrame.h"
+#include "../client/stdinc.h"
+#include "wxHashProgressFrame.h"
 enum { ID_HASH_TIMER = wxID_HIGHEST + 700 };
 wxBEGIN_EVENT_TABLE(wxHashProgressFrame, wxPanel)
 	EVT_TIMER(ID_HASH_TIMER, wxHashProgressFrame::onTimer)

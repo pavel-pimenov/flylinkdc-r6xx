@@ -1,4 +1,5 @@
-﻿#include "wxSettingsDialog.h"
+#include "../client/stdinc.h"
+#include "wxSettingsDialog.h"
 #include <wx/statline.h>
 
 enum { ID_SETTINGS_TREE = wxID_HIGHEST + 400 };

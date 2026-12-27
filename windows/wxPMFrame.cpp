@@ -1,4 +1,5 @@
-﻿#include "wxPMFrame.h"
+#include "../client/stdinc.h"
+#include "wxPMFrame.h"
 enum { ID_PM_INPUT = wxID_HIGHEST + 500 };
 wxBEGIN_EVENT_TABLE(wxPMFrame, wxPanel)
 	EVT_TEXT_ENTER(ID_PM_INPUT, wxPMFrame::onInputEnter)

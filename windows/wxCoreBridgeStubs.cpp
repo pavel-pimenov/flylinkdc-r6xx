@@ -1,4 +1,5 @@
-﻿class SimpleXML;
+#include "../client/stdinc.h"
+class SimpleXML;
 class SettingsManager;
 
 int g_RAM_WorkingSetSize = 0;

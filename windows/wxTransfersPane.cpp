@@ -1,4 +1,5 @@
-﻿#include "wxTransfersPane.h"
+#include "../client/stdinc.h"
+#include "wxTransfersPane.h"
 #include <wx/listctrl.h>
 
 wxTransfersPane::wxTransfersPane(wxWindow* p_parent)

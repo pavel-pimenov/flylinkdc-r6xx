@@ -1,4 +1,5 @@
-﻿#include "wxADLSearchFrame.h"
+#include "../client/stdinc.h"
+#include "wxADLSearchFrame.h"
 #include <wx/listctrl.h>
 wxADLSearchFrame::wxADLSearchFrame(wxWindow* p_parent) : wxPanel(p_parent, wxID_ANY)
 {

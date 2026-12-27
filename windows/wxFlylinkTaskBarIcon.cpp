@@ -1,4 +1,5 @@
-﻿#include "wxFlylinkTaskBarIcon.h"
+#include "../client/stdinc.h"
+#include "wxFlylinkTaskBarIcon.h"
 #include "wxMainFrame.h"
 #include <wx/artprov.h>
 

@@ -1,4 +1,5 @@
-﻿#include "wxCDMDebugFrame.h"
+#include "../client/stdinc.h"
+#include "wxCDMDebugFrame.h"
 wxCDMDebugFrame::wxCDMDebugFrame(wxWindow* p_parent) : wxPanel(p_parent, wxID_ANY)
 {
 	wxBoxSizer* l_pSizer = new wxBoxSizer(wxVERTICAL);

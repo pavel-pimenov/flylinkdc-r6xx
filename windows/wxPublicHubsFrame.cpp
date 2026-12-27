@@ -1,4 +1,5 @@
-﻿#include "wxPublicHubsFrame.h"
+#include "../client/stdinc.h"
+#include "wxPublicHubsFrame.h"
 wxPublicHubsFrame::wxPublicHubsFrame(wxWindow* p_parent) : wxPanel(p_parent, wxID_ANY)
 {
 	wxBoxSizer* l_pSizer = new wxBoxSizer(wxVERTICAL);

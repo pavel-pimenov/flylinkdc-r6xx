@@ -1,4 +1,5 @@
-﻿#include "wxQueueFrame.h"
+#include "../client/stdinc.h"
+#include "wxQueueFrame.h"
 
 wxQueueFrame::wxQueueFrame(wxWindow* p_parent)
 	: wxPanel(p_parent, wxID_ANY)

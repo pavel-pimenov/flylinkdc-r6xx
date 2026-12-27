@@ -1,4 +1,5 @@
-﻿#include "wxWaitingUsersFrame.h"
+#include "../client/stdinc.h"
+#include "wxWaitingUsersFrame.h"
 #include <wx/splitter.h>
 wxWaitingUsersFrame::wxWaitingUsersFrame(wxWindow* p_parent) : wxPanel(p_parent, wxID_ANY)
 {

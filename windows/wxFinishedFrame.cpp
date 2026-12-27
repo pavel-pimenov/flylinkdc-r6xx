@@ -1,4 +1,5 @@
-﻿#include "wxFinishedFrame.h"
+#include "../client/stdinc.h"
+#include "wxFinishedFrame.h"
 wxFinishedFrame::wxFinishedFrame(wxWindow* p_parent, bool p_isUploads) : wxPanel(p_parent, wxID_ANY)
 {
 	wxBoxSizer* l_pSizer = new wxBoxSizer(wxVERTICAL);
