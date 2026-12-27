@@ -1,4 +1,5 @@
-﻿#include "wxMainFrame.h"
+#include "../client/stdinc.h"
+#include "wxMainFrame.h"
 #include "wxFavHubsFrame.h"
 #include "wxSearchFrame.h"
 #include "wxHubFrame.h"

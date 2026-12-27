@@ -37,6 +37,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <PreprocessorDefinitions>NDEBUG;_WINDOWS;__WXMSW__;wxNO_RC_MANIFEST;FLYLINKDC_USE_WX;FLYLINKDC_WITH_CORE;WIN32;_UNICODE;UNICODE;BOOST_ALL_NO_LIB;BOOST_USE_WINDOWS_H;_HAS_STD_BYTE=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ForcedIncludeFiles>$(ProjectDir)client\\stdinc.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <ConformanceMode>false</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -50,7 +51,7 @@
       <OptimizeReferences>true</OptimizeReferences>
       <AdditionalLibraryDirectories>$(SolutionDir)vc17\$(Platform)\$(Configuration)\client;$(SolutionDir)vc17\$(Platform)\$(Configuration)\boost;$(SolutionDir)vc17\$(Platform)\$(Configuration)\bzip2;$(SolutionDir)vc17\$(Platform)\$(Configuration)\LevelDB;$(SolutionDir)vc17\$(Platform)\$(Configuration)\libtorrent;$(SolutionDir)vc17\$(Platform)\$(Configuration)\lua;$(SolutionDir)vc17\$(Platform)\$(Configuration)\mediainfolib;$(SolutionDir)vc17\$(Platform)\$(Configuration)\Zenlib;$(SolutionDir)vc17\$(Platform)\$(Configuration)\zlib-ng;$(SolutionDir)vc17\$(Platform)\$(Configuration)\openssl;$(SolutionDir)vc17\$(Platform)\$(Configuration)\GdiOle;$(WXWIDGETS_DIR)\lib\vc_x64_lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>client.lib;boost.lib;bzip2.lib;LevelDB.lib;libtorrent.lib;lua.lib;MediaInfoLib.lib;ZenLib.lib;zlib-ng.lib;openssl.lib;GdiOle.lib;wxmsw39u_aui.lib;wxmsw39u_core.lib;wxbase39u.lib;wxbase39u_net.lib;wxbase39u_xml.lib;wxpng.lib;wxzlib.lib;wxjpeg.lib;wxtiff.lib;wxregexu.lib;wxexpat.lib;wxscintilla.lib;wxlexilla.lib;wxwebp.lib;comctl32.lib;rpcrt4.lib;winmm.lib;advapi32.lib;wsock32.lib;ws2_32.lib;version.lib;oleacc.lib;uxtheme.lib;shlwapi.lib;ole32.lib;oleaut32.lib;uuid.lib;gdiplus.lib;msimg32.lib;wininet.lib;iphlpapi.lib;crypt32.lib;dbghelp.lib;powrprof.lib;Iphlpapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <AdditionalOptions>/IGNORE:4099 /FORCE:MULTIPLE %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/IGNORE:4099 %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>

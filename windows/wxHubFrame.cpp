@@ -1,5 +1,8 @@
-﻿#include "wxHubFrame.h"
+#include "../client/stdinc.h"
+#include "wxHubFrame.h"
 #include "wxPMFrame.h"
+#include "../client/Util.h"
+#include "../client/Text.h"
 #include <wx/notebook.h>
 #include <wx/aui/auibook.h>
 
@@ -23,8 +26,7 @@ wxHubFrame::wxHubFrame(wxWindow* p_parent, const wxString& p_address)
 	wxSplitterWindow* l_pSplit = new wxSplitterWindow(this, wxID_ANY);
 	wxPanel* l_pLeft = new wxPanel(l_pSplit);
 	wxBoxSizer* l_pLeftSizer = new wxBoxSizer(wxVERTICAL);
-	m_pChat = new wxTextCtrl(l_pLeft, wxID_ANY,
-		"*** Welcome to " + m_address + "\n*** wxWidgets port: hub connection not wired yet.\n",
+	m_pChat = new wxTextCtrl(l_pLeft, wxID_ANY, wxEmptyString,
 		wxDefaultPosition, wxDefaultSize, wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
 	m_pInput = new wxTextCtrl(l_pLeft, ID_HUB_INPUT, "", wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
 	l_pLeftSizer->Add(m_pChat, 1, wxEXPAND);
@@ -36,13 +38,8 @@ wxHubFrame::wxHubFrame(wxWindow* p_parent, const wxString& p_address)
 	m_pFilter = new wxTextCtrl(l_pRight, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, 0);
 	m_pFilter->SetHint("Filter users...");
 	m_pUsers = new wxListCtrl(l_pRight, ID_HUB_USERS, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
-	m_pUsers->InsertColumn(0, "Nick", wxLIST_FORMAT_LEFT, 140);
-	m_pUsers->InsertColumn(1, "Shared", wxLIST_FORMAT_RIGHT, 80);
-	m_pUsers->InsertColumn(2, "Description", wxLIST_FORMAT_LEFT, 180);
-	// Stub users for UI testing
-	long i = m_pUsers->InsertItem(0, "example-user");
-	m_pUsers->SetItem(i, 1, "123 GiB");
-	m_pUsers->SetItem(i, 2, "stub user (double-click opens PM)");
+	m_pUsers->InsertColumn(0, "Nick", wxLIST_FORMAT_LEFT, 160);
+	m_pUsers->InsertColumn(1, "Shared", wxLIST_FORMAT_RIGHT, 90);
 	l_pRightSizer->Add(m_pFilter, 0, wxEXPAND | wxBOTTOM, 4);
 	l_pRightSizer->Add(m_pUsers, 1, wxEXPAND);
 	l_pRight->SetSizer(l_pRightSizer);
@@ -50,15 +47,123 @@ wxHubFrame::wxHubFrame(wxWindow* p_parent, const wxString& p_address)
 	l_pSplit->SplitVertically(l_pLeft, l_pRight, -260);
 	l_pSizer->Add(l_pSplit, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 4);
 	SetSizer(l_pSizer);
+
+	connectHub();
+}
+
+wxHubFrame::~wxHubFrame()
+{
+	if (m_pClient)
+	{
+		m_pClient->removeListener(this);
+		ClientManager::getInstance()->putClient(m_pClient);
+		m_pClient = nullptr;
+	}
+}
+
+void wxHubFrame::connectHub()
+{
+	try
+	{
+		m_pClient = ClientManager::getInstance()->getClient(Text::fromT(m_address.ToStdWstring()), true);
+		if (m_pClient)
+		{
+			m_pClient->addListener(this);
+			appendLine("*** Connecting to " + m_address + " ...");
+			m_pClient->connect();
+		}
+		else
+		{
+			appendLine("*** Failed to create hub client");
+		}
+	}
+	catch (const std::exception& e)
+	{
+		appendLine(wxString::Format("*** Connect error: %s", e.what()));
+	}
+}
+
+void wxHubFrame::appendLine(const wxString& p_line)
+{
+	if (!m_pChat) return;
+	auto l_call = [this, p_line]() { if (m_pChat) m_pChat->AppendText(p_line + "\n"); };
+	if (wxThread::IsMain()) l_call();
+	else CallAfter(l_call);
+}
+
+void wxHubFrame::on(Connecting, const Client*) noexcept
+{
+	appendLine("*** Connecting...");
+}
+void wxHubFrame::on(Connected, const Client*) noexcept
+{
+	m_connected = true;
+	appendLine("*** Connected");
+	CallAfter([this]() { updateUsers(); });
+}
+void wxHubFrame::on(ClientFailed, const Client*, const string& p_reason) noexcept
+{
+	m_connected = false;
+	appendLine("*** Connection failed: " + wxString::FromUTF8(p_reason.c_str()));
+}
+void wxHubFrame::on(Message, const Client*, std::unique_ptr<ChatMessage>& p_message) noexcept
+{
+	if (!p_message) return;
+	wxString l_from = p_message->m_from ? wxString::FromUTF8(p_message->m_from->getIdentity().getNick().c_str()) : wxString("?");
+	wxString l_text = wxString::FromUTF8(p_message->m_text.c_str());
+	appendLine("<" + l_from + "> " + l_text);
+}
+void wxHubFrame::on(StatusMessage, const Client*, const string& p_message, int) noexcept
+{
+	appendLine("*** " + wxString::FromUTF8(p_message.c_str()));
+}
+void wxHubFrame::on(UsersUpdated, const Client*, const OnlineUserList&) noexcept
+{
+	CallAfter([this]() { updateUsers(); });
+}
+void wxHubFrame::on(UserRemoved, const Client*, const OnlineUserPtr&) noexcept
+{
+	CallAfter([this]() { updateUsers(); });
+}
+
+void wxHubFrame::updateUsers()
+{
+	if (!m_pUsers || !m_pClient) return;
+	m_pUsers->Freeze();
+	m_pUsers->DeleteAllItems();
+	OnlineUserList l_users;
+	m_pClient->getUserList(l_users);
+	long l_idx = 0;
+	for (const auto& ou : l_users)
+	{
+		const auto& id = ou->getIdentity();
+		long i = m_pUsers->InsertItem(l_idx++, wxString::FromUTF8(id.getNick().c_str()));
+		m_pUsers->SetItem(i, 1, wxString::FromUTF8(Util::formatBytes(id.getBytesShared()).c_str()));
+	}
+	m_pUsers->Thaw();
 }
 
 void wxHubFrame::onInputEnter(wxCommandEvent& /*p_event*/)
 {
 	const wxString l_text = m_pInput->GetValue();
-	if (l_text.empty())
+	if (l_text.empty() || !m_pClient || !m_connected)
 		return;
-	m_pChat->AppendText("<you> " + l_text + "\n");
-	m_pInput->Clear();
+	try
+	{
+		m_pClient->hubMessage(Text::fromT(l_text.ToStdWstring()));
+		m_pChat->AppendText("<me> " + l_text + "\n");
+		m_pInput->Clear();
+	}
+	catch (const std::exception& e)
+	{
+		appendLine(wxString::Format("*** Send error: %s", e.what()));
+	}
+}
+
+void wxHubFrame::onSend(wxCommandEvent& /*p_event*/)
+{
+	wxCommandEvent l_evt;
+	onInputEnter(l_evt);
 }
 
 void wxHubFrame::onUserActivated(wxListEvent& p_event)
@@ -72,13 +177,4 @@ void wxHubFrame::onUserActivated(wxListEvent& p_event)
 	{
 		l_pBook->AddPage(new wxPMFrame(l_pBook, l_nick), "PM: " + l_nick, true);
 	}
-}
-
-void wxHubFrame::onSend(wxCommandEvent& /*p_event*/)
-{
-	const wxString l_text = m_pInput->GetValue();
-	if (l_text.empty())
-		return;
-	m_pChat->AppendText("<you> " + l_text + "\n");
-	m_pInput->Clear();
 }
