@@ -34,6 +34,7 @@ namespace FsUtils
 #define FsUtils_CreateFile CreateFileA
 #endif
 
+#ifdef _WIN32
 class CFsTypeDetector
 {
 	public:
@@ -71,6 +72,15 @@ class CFsTypeDetector
 		tCACHE m_cache;
 		HWND m_hWnd;
 };
+#else
+class CFsTypeDetector
+{
+	public:
+		explicit CFsTypeDetector(void* = nullptr) {}
+		bool IsStreamSupported(const char*) { return false; }
+		void SetNotifyWnd(void*) {}
+};
+#endif
 #endif
 
 } // FsUtils

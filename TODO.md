@@ -38,7 +38,12 @@
 - [x] `client/Text.cpp`: POSIX-ветки `acpToWide/wideToAcp/utf8ToWide/wideToUtf8` (UTF-8) без Win32 MultiByteToWideChar.
 - [x] Доп. защиты Win32 include: `idna/punycode.{h,cpp}`, `HashManager.cpp` (winioctl), `WildcardsReg.h`, `cperformance.h`, `debug.cpp`, `CompatibilityManager.cpp` (ImageHlp/psapi/iphlpapi/direct), `WinFirewall.cpp` (comutil/comdef). `compiler_flylinkdc.h` сделан безопасным для GCC (прагмы/typedef под _MSC_VER).
 - [x] `client/Socket.cpp`: _snprintf/SD_BOTH/getDefaultGateWay под POSIX.
-- [ ] Дальнейшие: `Client.h`/`SettingsManager`/`Util.cpp` (Reg*/SHGetFolderPath/GetModuleFileName), `HashManager.cpp` (Win32 IO), `CFlylinkDBManager.cpp` (Win32), довести `client/File.cpp` POSIX (setTimeStamp, точный wildcard, symlink/hidden, findFiles семантика), собрать больше core .cpp под Linux.
+- [x] `client/FsUtils.h/.cpp`: Win32-only реализация под guard; на POSIX заглушка.
+- [x] `client/Util.h`: `SysPaths` enum доступен на всех платформах (нужен для кроссплатформенного кода).
+- [x] `client/Util.cpp`: POSIX-guard для seed/locale/init sys paths/getModuleFileName (частично; файл целиком ещё не компилируется на Linux).
+- [x] `client/CFlyThread.h`: `m_stateCv` сделан mutable для const `is_active()`.
+- [x] Probe (g++ -fsyntax-only, Linux): проходят `BaseUtil.cpp`, `TimerManager.cpp`, `Text.cpp`, `File.cpp`, `Socket.cpp`, `Exception.cpp`, `CFlyThread.cpp`, `SimpleXML.cpp`.
+- [ ] Дальнейшие: `Client.h`/`SettingsManager`/`Util.cpp` (Reg*/SHGetFolderPath/GetModuleFileName/Win32 API), `HashManager.cpp` (Win32 IO), `CFlylinkDBManager.cpp` (Win32), довести `client/File.cpp` POSIX (setTimeStamp, точный wildcard, symlink/hidden, findFiles семантика), собрать больше core .cpp под Linux.
 - [x] Аудит оставшихся Win32-зависимостей в `client/` (subagent): список файлов с незащищёнными Windows include (`idna/punycode.{h,cpp}`, `HashManager.cpp` <winioctl.h>, `CompatibilityManager.cpp` (ImageHlp/psapi/iphlpapi/direct), `FlyFeatures/CProgressDlg.h`, `FlyFeatures/WinFirewall.cpp`, `WildcardsReg.h`, `cperformance.h`, `debug.cpp`), API-вызовов (FindFirstFileEx/RegOpenKeyEx/SHGetFolderPath/InternetOpen/GetModuleFileName/GetProcessMemoryInfo и др.) и порядок работ (Util.h wininet -> httplib, затем file I/O -> std::filesystem, registry -> конфиг, остальное по файлам).
 - [ ] Собрать ядро `client` нативно под Linux (CMake) и подключить к `wx-linux` (реальный чат/поиск в wx-окнах).
 ## wxWidget branch (портирование на wxWidgets)

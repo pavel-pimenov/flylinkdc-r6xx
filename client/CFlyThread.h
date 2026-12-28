@@ -98,7 +98,7 @@ class Thread : public BaseThread
 #ifdef _DEBUG
 				if (p_is_log)
 				{
-					dcdebug("waitLockState");  // TODO в дебаге сделать лог для вывода инфы о конкуренции
+					dcdebug("waitLockState");  // TODO пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 				}
 #endif
 			}
@@ -207,7 +207,7 @@ class CFlyStopThread
 
 	private:
 		mutable std::mutex m_stateMutex;
-		std::condition_variable m_stateCv;
+		mutable std::condition_variable m_stateCv;
 		std::thread m_thread;
 		bool m_isFinished;
 		bool m_isStarted;

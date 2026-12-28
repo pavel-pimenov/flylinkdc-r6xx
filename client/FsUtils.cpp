@@ -1,3 +1,4 @@
+#ifdef _WIN32
 #include "stdinc.h"
 #include "FsUtils.h"
 
@@ -192,3 +193,4 @@ LRESULT CFsTypeDetector::OnDeviceChange(LPARAM lParam, WPARAM wParam)
 
 
 } // namespace FsUtils
+#endif // _WIN32

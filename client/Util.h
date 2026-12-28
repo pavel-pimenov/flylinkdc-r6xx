@@ -1102,7 +1102,6 @@ class Util : public BaseUtil
 	public:
 		enum SysPaths
 		{
-#ifdef _WIN32
 			WINDOWS,
 			PROGRAM_FILESX86,
 			PROGRAM_FILES,
@@ -1110,7 +1109,6 @@ class Util : public BaseUtil
 			LOCAL_APPDATA,
 			COMMON_APPDATA,
 			PERSONAL,
-#endif
 			SYS_PATH_LAST
 		};
 	private:

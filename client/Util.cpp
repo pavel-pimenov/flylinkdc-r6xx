@@ -193,9 +193,18 @@ const tstring Util::getModuleFileName()
 	static tstring g_module_file_name;
 	if (g_module_file_name.empty())
 	{
+#ifdef _WIN32
 		LocalArray<TCHAR, MAX_PATH> l_buf;
 		const DWORD x = GetModuleFileName(NULL, l_buf.data(), MAX_PATH);
 		g_module_file_name = tstring(l_buf.data(), x);
+#else
+		char l_buf[PATH_MAX] = {0};
+		const ssize_t l_len = ::readlink("/proc/self/exe", l_buf, sizeof(l_buf) - 1);
+		if (l_len > 0)
+			g_module_file_name = Text::toT(string(l_buf, l_len));
+		else
+			g_module_file_name = _T("flylinkdc");
+#endif
 	}
 	return g_module_file_name;
 }
@@ -210,11 +219,16 @@ void Util::initialize()
 	// the seed must not be predictable: the time of the second is not enough
 	// (the identity of the client and the tokens of the connections are generated
 	// from this generator)
+#ifdef _WIN32
 	sgenrand((unsigned long)time(NULL) ^ ((unsigned long)GetCurrentThreadId() << 16) ^ (unsigned long)GetTickCount());
+#else
+	sgenrand((unsigned long)time(NULL) ^ (unsigned long)GetTickCount());
+#endif
 	
 #if (_MSC_VER >= 1400)
 	_set_invalid_parameter_handler(reinterpret_cast<_invalid_parameter_handler>(invalidParameterHandler));
 #endif
+#ifdef _WIN32
 	static TCHAR g_sep[2] = _T(",");
 	static wchar_t g_Dummy[16] = { 0 };
 	g_nf.lpDecimalSep = g_sep;
@@ -222,8 +236,12 @@ void Util::initialize()
 	g_nf.Grouping = _wtoi(g_Dummy);
 	GetLocaleInfo(LOCALE_USER_DEFAULT, LOCALE_STHOUSAND, g_Dummy, 16);
 	g_nf.lpThousandSep = g_Dummy;
+#else
+	// POSIX: keep defaults
+#endif
 	
 	g_paths[PATH_EXE] = Util::getModuleCustomFileName("");
+#ifdef _WIN32
 	LocalArray<TCHAR, MAX_PATH> l_buf;
 #define SYS_WIN_PATH_INIT(path) \
 	if(::SHGetFolderPath(NULL, CSIDL_##path, NULL, SHGFP_TYPE_CURRENT, l_buf.data()) == S_OK) \
@@ -252,6 +270,17 @@ void Util::initialize()
 	SYS_WIN_PATH_INIT(PERSONAL);
 	
 #undef SYS_WIN_PATH_INIT
+#else
+	const char* l_home = getenv("HOME");
+	const string l_homeDir = l_home ? string(l_home) + "/" : string("./");
+	g_sysPaths[WINDOWS] = string();
+	g_sysPaths[PROGRAM_FILESX86] = string();
+	g_sysPaths[PROGRAM_FILES] = string();
+	g_sysPaths[APPDATA] = l_homeDir + ".config/";
+	g_sysPaths[LOCAL_APPDATA] = g_sysPaths[APPDATA];
+	g_sysPaths[COMMON_APPDATA] = g_sysPaths[APPDATA];
+	g_sysPaths[PERSONAL] = l_homeDir;
+#endif
 	// Global config path is FlylinkDC++ executable path...
 #ifdef _DEBUG2 // ��������� ������ �������
 	//g_paths[PATH_EXE] = "C:\\Program Files (x86)\\f\\";
