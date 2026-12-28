@@ -24,11 +24,15 @@
 
 #define FLYLINKDC_USE_DISK_SPACE_INFO
 
+#ifdef _WIN32
 #include <ImageHlp.h>
+#endif
 
 #define PSAPI_VERSION 1
 
+#ifdef _WIN32
 #include <psapi.h>
+#endif
 #if _MSC_VER >= 1700
 #include <atlbase.h>
 #include <atlapp.h>
@@ -40,8 +44,12 @@
 #include "ShareManager.h"
 #include "../client/FlyFeatures/flyServer.h"
 
+#ifdef _WIN32
 #include <iphlpapi.h>
+#endif
+#ifdef _WIN32
 #include <direct.h>
+#endif
 
 #pragma comment(lib, "Imagehlp.lib")
 

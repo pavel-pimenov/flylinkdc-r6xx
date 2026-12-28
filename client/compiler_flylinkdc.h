@@ -33,11 +33,14 @@
 #define BOOST_ALL_NO_LIB
 #endif
 
+#ifdef _WIN32
 #ifndef BOOST_USE_WINDOWS_H
 #define BOOST_USE_WINDOWS_H
 #endif
+#endif
 
 
+#if defined(_MSC_VER) || defined(__INTEL_COMPILER)
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 # pragma warning(disable: 4996)
 # pragma warning(disable: 4481) // nonstandard extension used: override specifier 'override'
@@ -148,6 +151,7 @@ typedef unsigned __int64 uint64_t;
 # pragma warning(disable: 2407)
 # pragma warning(disable: 367)
 #endif
+#endif // _MSC_VER || __INTEL_COMPILER
 
 #define FLYLINKDC_USE_TORRENT
 

@@ -1,5 +1,7 @@
 #include "stdinc.h"
+#ifdef _WIN32
 #include <tchar.h>
+#endif
 
 #ifdef _WIN32
 void DumpDebugMessage(const TCHAR *filename, const char *msg, size_t msgSize, bool appendNL)

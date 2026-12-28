@@ -201,6 +201,7 @@ const string& acpToUtf8(const string& str, string& tmp, const string& fromCharse
 	return wideToUtf8(acpToWide(str, wtmp, fromCharset), tmp);
 }
 
+#ifdef _WIN32
 const wstring& acpToWide(const string& str, wstring& tgt, const string& fromCharset) noexcept
 {
 	if (str.empty())
@@ -226,7 +227,32 @@ const wstring& acpToWide(const string& str, wstring& tgt, const string& fromChar
 	tgt.resize(size);
 	return tgt;
 }
+#else
+const wstring& acpToWide(const string& str, wstring& tgt, const string& /*fromCharset*/) noexcept
+{
+	// On POSIX, ACP is treated as UTF-8 (system locale is typically UTF-8).
+	if (str.empty())
+		return BaseUtil::emptyStringT;
+	tgt.clear();
+	tgt.reserve(str.length() + 1);
+	const char* l_end = &str[0] + str.length();
+	for (const char* l_p = &str[0]; l_p < l_end;)
+	{
+		wchar_t l_c = 0;
+		const int l_n = utf8ToWc(l_p, l_c);
+		if (l_n < 0)
+		{
+			tgt.clear();
+			return tgt;
+		}
+		tgt.push_back(l_c);
+		l_p += l_n;
+	}
+	return tgt;
+}
+#endif
 
+#ifdef _WIN32
 const string& wideToUtf8(const wstring& str, string& tgt) noexcept
 {
 	if (str.empty())
@@ -248,7 +274,20 @@ const string& wideToUtf8(const wstring& str, string& tgt) noexcept
 	tgt.resize(size);
 	return tgt;
 }
+#else
+const string& wideToUtf8(const wstring& str, string& tgt) noexcept
+{
+	if (str.empty())
+		return BaseUtil::emptyString;
+	tgt.clear();
+	tgt.reserve(str.length() * 2 + 1);
+	for (const auto& l_c : str)
+		wcToUtf8(l_c, tgt);
+	return tgt;
+}
+#endif
 
+#ifdef _WIN32
 const string& wideToAcp(const wstring& str, string& tgt, const string& toCharset) noexcept
 {
 	if (str.empty())
@@ -273,6 +312,13 @@ const string& wideToAcp(const wstring& str, string& tgt, const string& toCharset
 	
 	return tgt;
 }
+#else
+const string& wideToAcp(const wstring& str, string& tgt, const string& /*toCharset*/) noexcept
+{
+	// On POSIX, ACP is treated as UTF-8 (system locale is typically UTF-8).
+	return wideToUtf8(str, tgt);
+}
+#endif
 bool validateUtf8(const string& p_str, size_t p_pos /* = 0 */) noexcept
 {
 	while (p_pos < p_str.length())
@@ -292,6 +338,7 @@ const string& utf8ToAcp(const string& str, string& tmp, const string& toCharset)
 	return wideToAcp(utf8ToWide(str, wtmp), tmp, toCharset);
 }
 
+#ifdef _WIN32
 const wstring& utf8ToWide(const string& str, wstring& tgt) noexcept
 {
 	if (str.empty())
@@ -315,6 +362,29 @@ const wstring& utf8ToWide(const string& str, wstring& tgt) noexcept
 	tgt.resize(size);
 	return tgt;
 }
+#else
+const wstring& utf8ToWide(const string& str, wstring& tgt) noexcept
+{
+	if (str.empty())
+		return BaseUtil::emptyStringT;
+	tgt.clear();
+	tgt.reserve(str.length() + 1);
+	const char* l_end = &str[0] + str.length();
+	for (const char* l_p = &str[0]; l_p < l_end;)
+	{
+		wchar_t l_c = 0;
+		const int l_n = utf8ToWc(l_p, l_c);
+		if (l_n < 0)
+		{
+			tgt.clear();
+			return tgt;
+		}
+		tgt.push_back(l_c);
+		l_p += l_n;
+	}
+	return tgt;
+}
+#endif
 
 const wstring& toLower(const wstring& str, wstring& tmp) noexcept
 {

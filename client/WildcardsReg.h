@@ -13,7 +13,9 @@
 #define WILDCARDS_VERSIONS_ESSENTIAL_ALGORITHM_ESS__H
 
 #include "typedefs.h"
+#ifdef _WIN32
 #include <tchar.h>
+#endif
 
 namespace net
 {

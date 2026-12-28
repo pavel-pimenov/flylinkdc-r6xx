@@ -37,8 +37,9 @@ typedef SOCKET socket_t;
 #define INVALID_SOCKET (-1)
 #define SOCKET_ERROR (-1)
 typedef int socket_t;
-#define closesocket(s) ::close(s)
-#define ioctlsocket(s, cmd, argp) ::ioctl(s, cmd, argp)
+#define closesocket(s) close(s)
+#include <sys/ioctl.h>
+#define ioctlsocket(s, cmd, argp) ioctl(s, cmd, argp)
 #define WSAEWOULDBLOCK EWOULDBLOCK
 #define WSAEADDRNOTAVAIL EADDRNOTAVAIL
 #define WSAEINPROGRESS EINPROGRESS
@@ -47,6 +48,9 @@ typedef int socket_t;
 #define WSAETIMEDOUT ETIMEDOUT
 #define WSAECONNRESET ECONNRESET
 #define WSAEINTR EINTR
+#ifndef SD_BOTH
+#define SD_BOTH SHUT_RDWR
+#endif
 #endif
 
 #include "Util.h"

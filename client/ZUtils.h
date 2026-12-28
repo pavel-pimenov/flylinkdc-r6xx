@@ -69,11 +69,11 @@ class UnZFilter
 class CRC32Filter
 {
 	public:
-		CRC32Filter() : crc(crc32(0, NULL, 0)) { }
+		CRC32Filter() : crc((uint32_t)zng_crc32(0, NULL, 0)) { }
 		// TODO 64-bits?
 		void operator()(const void* buf, size_t len)
 		{
-			crc = crc32(crc, (const Bytef*)buf, (uInt)len);
+			crc = (uint32_t)zng_crc32(crc, (const unsigned char*)buf, (unsigned int)len);
 		}
 		uint32_t getValue() const
 		{

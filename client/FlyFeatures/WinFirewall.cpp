@@ -18,8 +18,12 @@
 
 #include "stdinc.h"
 #include "WinFirewall.h"
+#ifdef _WIN32
 #include <comutil.h>
+#endif
+#ifdef _WIN32
 #include <comdef.h>
+#endif
 
 namespace
 {

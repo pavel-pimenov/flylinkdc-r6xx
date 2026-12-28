@@ -109,8 +109,6 @@
 # define _REENTRANT 1
 #endif
 
-#ifdef _MSC_VER
 #include "compiler_flylinkdc.h"
-#endif
 
 #endif // DCPLUSPLUS_DCPP_COMPILER_H

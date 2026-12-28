@@ -22,7 +22,9 @@
 #include "CompatibilityManager.h"
 #include "ShareManager.h"
 #include "../client/FlyFeatures/flyServer.h"
+#ifdef _WIN32
 #include <winioctl.h>
+#endif
 #include <mutex>
 #include <map>
 

@@ -29,6 +29,7 @@
 #endif
 
 
+#ifdef _WIN32
 const FileFindIter FileFindIter::end;
 
 void File::init(const tstring& aFileName, int access, int mode, bool isAbsolutePath)
@@ -775,3 +776,287 @@ FILE* dcpp_fopen(const char* filename, const char* mode)
 {
 	return _wfopen(Text::toT(filename).c_str(), Text::toT(mode).c_str());
 }
+
+#else // !_WIN32
+
+#include <dirent.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <filesystem>
+#include <system_error>
+#include <chrono>
+
+void File::init(const tstring& p_fileName, int p_access, int p_mode, bool /*p_isAbsolutePath*/)
+{
+	int l_flags = 0;
+	const bool l_read = (p_access & READ) == READ;
+	const bool l_write = (p_access & WRITE) == WRITE;
+	if (l_read && l_write) l_flags = O_RDWR;
+	else if (l_write) l_flags = O_WRONLY;
+	else l_flags = O_RDONLY;
+	if (p_mode & CREATE) l_flags |= O_CREAT;
+	if (p_mode & TRUNCATE) l_flags |= O_TRUNC;
+	const string l_path = Text::fromT(p_fileName);
+	m_fd = ::open(l_path.c_str(), l_flags, 0644);
+	if (m_fd < 0)
+		throw FileException(BaseUtil::translateError(errno) + ": " + l_path);
+}
+
+bool File::isOpen() const noexcept { return m_fd >= 0; }
+void File::close() noexcept { if (m_fd >= 0) { ::close(m_fd); m_fd = -1; } }
+
+int64_t File::getSize() const noexcept
+{
+	struct stat l_st; if (m_fd < 0 || ::fstat(m_fd, &l_st) != 0) return -1; return l_st.st_size;
+}
+void File::setSize(int64_t p_newSize)
+{
+	if (m_fd < 0 || ::ftruncate(m_fd, p_newSize) != 0) throw FileException(BaseUtil::translateError(errno));
+}
+int64_t File::getPos() const noexcept { return m_fd < 0 ? -1 : ::lseek(m_fd, 0, SEEK_CUR); }
+void File::setPos(int64_t p_pos) { if (m_fd < 0 || ::lseek(m_fd, p_pos, SEEK_SET) == (off_t)-1) throw FileException(BaseUtil::translateError(errno)); }
+int64_t File::setEndPos(int64_t p_pos) { const int64_t l_res = ::lseek(m_fd, p_pos, SEEK_END); if (l_res == (off_t)-1) throw FileException(BaseUtil::translateError(errno)); return l_res; }
+void File::movePos(int64_t p_pos) { if (m_fd < 0 || ::lseek(m_fd, p_pos, SEEK_CUR) == (off_t)-1) throw FileException(BaseUtil::translateError(errno)); }
+void File::setEOF() { const int64_t l_pos = getPos(); if (l_pos >= 0) setSize(l_pos); }
+
+size_t File::read(void* p_buf, size_t& p_len)
+{
+	if (m_fd < 0) throw FileException("File not open");
+	const ssize_t l_read = ::read(m_fd, p_buf, p_len);
+	if (l_read < 0) throw FileException(BaseUtil::translateError(errno));
+	p_len = static_cast<size_t>(l_read);
+	return p_len;
+}
+size_t File::write(const void* p_buf, size_t p_len)
+{
+	if (m_fd < 0) throw FileException("File not open");
+	const ssize_t l_written = ::write(m_fd, p_buf, p_len);
+	if (l_written < 0) throw FileException(BaseUtil::translateError(errno));
+	if (static_cast<size_t>(l_written) != p_len) throw FileException("Incomplete write");
+	return static_cast<size_t>(l_written);
+}
+size_t File::flushBuffers(bool /*p_force*/) { if (m_fd >= 0) ::fsync(m_fd); return 0; }
+
+int64_t File::getLastWriteTime() const noexcept
+{
+	struct stat l_st; if (m_fd < 0 || ::fstat(m_fd, &l_st) != 0) return 0; return static_cast<int64_t>(l_st.st_mtime);
+}
+
+uint64_t File::convertTime(uint64_t p_time) { return p_time; }
+
+void File::copyFile(const tstring& p_src, const tstring& p_target)
+{
+	std::error_code l_ec;
+	std::filesystem::copy_file(Text::fromT(p_src), Text::fromT(p_target), std::filesystem::copy_options::overwrite_existing, l_ec);
+	if (l_ec) throw FileException(l_ec.message());
+}
+bool File::renameFile(const tstring& p_source, const tstring& p_target)
+{
+	std::error_code l_ec; std::filesystem::rename(Text::fromT(p_source), Text::fromT(p_target), l_ec); return !l_ec;
+}
+bool File::deleteFileT(const tstring& p_fileName) noexcept
+{
+	std::error_code l_ec; return std::filesystem::remove(Text::fromT(p_fileName), l_ec);
+}
+
+int64_t File::getSize(const tstring& p_fileName) noexcept
+{
+	std::error_code l_ec; const auto l_size = std::filesystem::file_size(Text::fromT(p_fileName), l_ec); return l_ec ? -1 : static_cast<int64_t>(l_size);
+}
+int64_t File::getTimeStamp(const string& p_fileName)
+{
+	std::error_code l_ec; const auto l_time = std::filesystem::last_write_time(p_fileName, l_ec); if (l_ec) return 0;
+	return std::chrono::duration_cast<std::chrono::seconds>(l_time.time_since_epoch()).count();
+}
+void File::setTimeStamp(const string& /*p_fileName*/, const uint64_t /*p_stamp*/) { /* TODO POSIX */ }
+
+bool File::isExist(const tstring& p_fileName) noexcept
+{
+	std::error_code l_ec; return std::filesystem::exists(Text::fromT(p_fileName), l_ec);
+}
+bool File::isExist(const tstring& p_filename, int64_t& p_outFileSize, int64_t& p_outFiletime, bool& p_is_link)
+{
+	std::error_code l_ec;
+	const auto l_status = std::filesystem::symlink_status(Text::fromT(p_filename), l_ec);
+	if (l_ec || !std::filesystem::exists(l_status)) return false;
+	p_is_link = std::filesystem::is_symlink(l_status);
+	p_outFileSize = p_is_link ? 0 : static_cast<int64_t>(std::filesystem::file_size(Text::fromT(p_filename), l_ec));
+	const auto l_time = std::filesystem::last_write_time(Text::fromT(p_filename), l_ec);
+	p_outFiletime = l_ec ? 0 : std::chrono::duration_cast<std::chrono::seconds>(l_time.time_since_epoch()).count();
+	return true;
+}
+
+void File::ensureDirectory(const tstring& p_dir)
+{
+	std::error_code l_ec; std::filesystem::create_directories(Text::fromT(p_dir), l_ec);
+}
+void File::addTrailingSlash(string& p_path)
+{
+	if (!p_path.empty() && p_path.back() != '/' && p_path.back() != '\\') p_path += '/';
+}
+
+string File::formatPath(const string& p_path, bool /*p_is_force_unc*/)
+{
+	return p_path;
+}
+tstring File::formatPath(const tstring& p_path, bool /*p_is_force_unc*/)
+{
+	return p_path;
+}
+
+string File::read(size_t p_len)
+{
+	string l_s(p_len, 0); size_t l_x = read(&l_s[0], p_len); if (l_x != p_len) l_s.resize(l_x); return l_s;
+}
+string File::read()
+{
+	const int64_t l_sz = getSize(); if (l_sz < 0) return string(); return read(static_cast<size_t>(l_sz));
+}
+
+StringList File::findFiles(const string& p_path, const string& p_pattern, bool p_append_path /* = true */)
+{
+	StringList l_ret;
+	std::error_code l_ec;
+	for (const auto& l_entry : std::filesystem::directory_iterator(p_path, l_ec))
+	{
+		if (l_ec) break;
+		if (l_entry.is_directory(l_ec)) continue;
+		const string l_name = l_entry.path().filename().string();
+		if ((p_pattern == "*" || p_pattern.empty() || l_name.find(p_pattern) != string::npos))
+			l_ret.push_back(p_append_path ? (p_path + l_name) : l_name);
+	}
+	return l_ret;
+}
+void File::deleteFiles(const string& p_path, const string& p_pattern)
+{
+	std::error_code l_ec;
+	for (const auto& l_entry : std::filesystem::directory_iterator(p_path, l_ec))
+	{
+		if (l_ec) break;
+		if (l_entry.is_regular_file(l_ec))
+		{
+			const string l_name = l_entry.path().filename().string();
+			if ((p_pattern == "*" || p_pattern.empty() || l_name.find(p_pattern) != string::npos))
+				std::filesystem::remove(l_entry.path(), l_ec);
+		}
+	}
+}
+uint64_t File::calcFilesSize(const string& p_path, const string& p_pattern)
+{
+	uint64_t l_res = 0;
+	std::error_code l_ec;
+	for (const auto& l_entry : std::filesystem::directory_iterator(p_path, l_ec))
+	{
+		if (l_ec) break;
+		if (l_entry.is_regular_file(l_ec))
+		{
+			const string l_name = l_entry.path().filename().string();
+			if ((p_pattern == "*" || p_pattern.empty() || l_name.find(p_pattern) != string::npos))
+				l_res += static_cast<uint64_t>(l_entry.file_size(l_ec));
+		}
+	}
+	return l_res;
+}
+uint64_t File::currentTime()
+{
+	using namespace std::chrono;
+	return static_cast<uint64_t>(duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
+}
+
+#ifdef _DEBUG
+string File::getRealPath() const { return string(); }
+#endif
+
+#ifndef _CONSOLE
+size_t File::bz2CompressFile(const wstring& /*p_file*/, const wstring& /*p_file_bz2*/) { return 0; }
+#endif
+
+FileFindIter::~FileFindIter()
+{
+	auto* l_dir = static_cast<DIR*>(m_handle);
+	if (l_dir) closedir(l_dir);
+}
+
+void FileFindIter::init(const tstring& p_path)
+{
+	string l_path = Text::fromT(p_path);
+	while (!l_path.empty() && (l_path.back() == '*' || l_path.back() == '/' || l_path.back() == '\\'))
+		l_path.pop_back();
+	if (l_path.empty()) l_path = ".";
+	m_basePath = l_path;
+	DIR* l_dir = opendir(l_path.c_str());
+	m_handle = l_dir;
+	if (!l_dir) return;
+	for (;;)
+	{
+		dirent* l_ent = readdir(l_dir);
+		if (!l_ent) { closedir(l_dir); m_handle = nullptr; return; }
+		if (strcmp(l_ent->d_name, ".") == 0 || strcmp(l_ent->d_name, "..") == 0) continue;
+		m_data.m_fileName = l_ent->d_name;
+		struct stat l_st;
+		const string l_full = m_basePath + "/" + l_ent->d_name;
+		if (::stat(l_full.c_str(), &l_st) == 0)
+		{
+			m_data.m_isDirectory = S_ISDIR(l_st.st_mode);
+			m_data.m_size = l_st.st_size;
+			m_data.m_lastWriteTime = static_cast<int64_t>(l_st.st_mtime);
+			m_data.m_isLink = S_ISLNK(l_st.st_mode);
+		}
+		else
+		{
+			m_data.m_isDirectory = (l_ent->d_type == DT_DIR);
+			m_data.m_size = 0; m_data.m_lastWriteTime = 0; m_data.m_isLink = (l_ent->d_type == DT_LNK);
+		}
+		m_data.m_isHidden = !m_data.m_fileName.empty() && m_data.m_fileName[0] == '.';
+		return;
+	}
+}
+
+FileFindIter& FileFindIter::operator++()
+{
+	auto* l_dir = static_cast<DIR*>(m_handle);
+	if (!l_dir) return *this;
+	dirent* l_ent = readdir(l_dir);
+	while (l_ent && (strcmp(l_ent->d_name, ".") == 0 || strcmp(l_ent->d_name, "..") == 0))
+		l_ent = readdir(l_dir);
+	if (!l_ent) { closedir(l_dir); m_handle = nullptr; return *this; }
+	m_data.m_fileName = l_ent->d_name;
+	struct stat l_st;
+	const string l_full = m_basePath + "/" + l_ent->d_name;
+	if (::stat(l_full.c_str(), &l_st) == 0)
+	{
+		m_data.m_isDirectory = S_ISDIR(l_st.st_mode);
+		m_data.m_size = l_st.st_size;
+		m_data.m_lastWriteTime = static_cast<int64_t>(l_st.st_mtime);
+		m_data.m_isLink = S_ISLNK(l_st.st_mode);
+	}
+	else
+	{
+		m_data.m_isDirectory = (l_ent->d_type == DT_DIR);
+		m_data.m_size = 0; m_data.m_lastWriteTime = 0; m_data.m_isLink = (l_ent->d_type == DT_LNK);
+	}
+	m_data.m_isHidden = !m_data.m_fileName.empty() && m_data.m_fileName[0] == '.';
+	return *this;
+}
+
+bool FileFindIter::operator!=(const FileFindIter& p_rhs) const { return m_handle != p_rhs.m_handle; }
+
+FileFindIter::DirData::DirData() {}
+
+string FileFindIter::DirData::getFileName() const { return m_fileName; }
+bool FileFindIter::DirData::isDirectory() const { return m_isDirectory; }
+bool FileFindIter::DirData::isHidden() const { return m_isHidden; }
+bool FileFindIter::DirData::isLink() const { return m_isLink; }
+int64_t FileFindIter::DirData::getSize() const { return m_size; }
+int64_t FileFindIter::DirData::getLastWriteTime() const { return m_lastWriteTime; }
+bool FileFindIter::DirData::isSystem() const { return false; }
+bool FileFindIter::DirData::isTemporary() const { return false; }
+bool FileFindIter::DirData::isVirtual() const { return false; }
+
+FILE* dcpp_fopen(const char* p_filename, const char* p_mode)
+{
+	return fopen(p_filename, p_mode);
+}
+
+#endif // _WIN32

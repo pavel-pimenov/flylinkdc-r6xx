@@ -12,7 +12,9 @@
 #define _PUNYCODE_H
 
 #include <stdlib.h>    /* size_t */
-#include <windows.h>   /* DWORD etc. */
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 typedef enum punycode_status {
         punycode_success,

@@ -99,7 +99,7 @@ string SocketException::errorToString(int aError) noexcept
 	{
 		char tmp[64];
 		tmp[0] = 0;
-		_snprintf(tmp, _countof(tmp), CSTRING(UNKNOWN_ERROR), aError);
+		snprintf(tmp, _countof(tmp), CSTRING(UNKNOWN_ERROR), aError);
 		tmp[_countof(tmp) - 1] = 0;
 		msg = tmp;
 	}
@@ -870,6 +870,7 @@ string Socket::resolve(const string& aDns)
 	}
 }
 //============================================================================
+#ifdef _WIN32
 string Socket::getDefaultGateWay(boost::logic::tribool& p_is_wifi_router)
 {
 	p_is_wifi_router = false;
@@ -924,6 +925,13 @@ string Socket::getDefaultGateWay(boost::logic::tribool& p_is_wifi_router)
 	return "";
 #endif
 }
+#else
+string Socket::getDefaultGateWay(boost::logic::tribool& p_is_wifi_router)
+{
+	p_is_wifi_router = boost::logic::indeterminate;
+	return string();
+}
+#endif
 //============================================================================
 bool Socket::getLocalIPPort(uint16_t& p_port, string& p_ip, bool p_is_calc_ip) const
 {

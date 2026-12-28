@@ -44,9 +44,15 @@ class File : public IOStream
 			WRITE = GENERIC_WRITE,
 			RW = READ | WRITE
 		};
+#ifdef _WIN32
 		File(): h(INVALID_HANDLE_VALUE)
 		{
 		}
+#else
+		File(): m_fd(-1)
+		{
+		}
+#endif
 		File(const tstring& aFileName, int access, int mode, bool isAbsolutePath = true)
 		{
 			init(aFileName, access, mode, isAbsolutePath);
@@ -57,10 +63,17 @@ class File : public IOStream
 		}
 		void init(const tstring& aFileName, int access, int mode, bool isAbsolutePath);
 		bool isOpen() const noexcept;
+#ifdef _WIN32
 		HANDLE getHandle() const
 		{
 			return h;
 		}
+#else
+		int getHandle() const
+		{
+			return m_fd;
+		}
+#endif
 		void close() noexcept;
 		int64_t getSize() const noexcept;
 		void setSize(int64_t newSize);
@@ -83,7 +96,11 @@ class File : public IOStream
 		int64_t getLastWriteTime()const noexcept;
 		
 		
+#ifdef _WIN32
 		static uint64_t convertTime(const FILETIME* f);
+#else
+		static uint64_t convertTime(uint64_t p_time);
+#endif
 		static void copyFile(const tstring& src, const tstring& target);
 		static void copyFile(const string& src, const string& target)
 		{
@@ -171,14 +188,24 @@ class File : public IOStream
 		static uint64_t currentTime();
 		
 	protected:
+#ifdef _WIN32
 		HANDLE h;
+#else
+		int m_fd;
+#endif
 };
 
 class FileFindIter
 {
 	private:
 		/** End iterator constructor */
-		FileFindIter() : m_handle(INVALID_HANDLE_VALUE)
+		FileFindIter() : m_handle(
+#ifdef _WIN32
+			INVALID_HANDLE_VALUE
+#else
+			nullptr
+#endif
+		)
 		{
 		}
 	public:
@@ -200,7 +227,9 @@ class FileFindIter
 		static const FileFindIter end;
 		
 		struct DirData
+#ifdef _WIN32
 			: public WIN32_FIND_DATA
+#endif
 		{
 			DirData();
 			
@@ -214,6 +243,15 @@ class FileFindIter
 			bool isTemporary() const;
 			bool isVirtual() const;
 			//bool isFileSizeCorrupted() const;
+
+#ifndef _WIN32
+			string m_fileName;
+			bool m_isDirectory = false;
+			bool m_isHidden = false;
+			bool m_isLink = false;
+			int64_t m_size = 0;
+			int64_t m_lastWriteTime = 0;
+#endif
 		};
 		
 		DirData& operator*()
@@ -234,7 +272,12 @@ class FileFindIter
 		}
 		
 	private:
+#ifdef _WIN32
 		HANDLE m_handle;
+#else
+		void* m_handle;
+		string m_basePath;
+#endif
 		void init(const tstring& path);
 		DirData m_data;
 };

@@ -14,7 +14,11 @@
 #include <limits.h>
 #include <string.h>
 #include <assert.h>
+#ifdef _WIN32
+#ifdef _WIN32
 #include <windows.h>
+#endif
+#endif
 
 #include "punycode.h"
 
