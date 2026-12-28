@@ -1,6 +1,23 @@
 ﻿
 # TODO
 
+## 2026-12-28 (продолжение) — OpenSSL 3 + сборка ядра и wx-клиента с ядром на macOS и Linux
+- [x] `git push origin wxWidget` — коммит `cf18970e` (Linux-порт + macOS mini + vendored `sockpp/`) на GitHub.
+- [x] Порт ядра и wx-клиента с ядром на macOS arm64 (Apple clang, OpenSSL 3):
+  - [x] Syntax-probe `client/*.cpp` **82/82 PASS**; `flyServer.cpp`, `AutoUpdatePosix.cpp`, `xmlParser.cpp`, `sqlite3x_*`, `punycode.cpp` PASS; 19 wx-файлов core-клиента (`FLYLINKDC_WITH_CORE`) **19/19 PASS**; 18 остальных `wx*.cpp` без ядра **18/18 PASS**.
+  - [x] Исправлены `Util.cpp`, `ShareManager.cpp`, `CFlylinkDBManager.cpp` (POSIX guard'ы, переносимость `chdir`/`getcwd`, `FileFindIter`), `QueueItem.cpp`, `QueueManager.cpp`, `compiler.h` (`LI64_FMT`/`LU64_FMT` для LP64), `CFlyThread.h` (include `w.h`), `XMLParser` (POSIX `xfopen` для wide-путей + `fseeko`/`ftello`), `flyServer.cpp` (Win32 `MediaInfo`/`GetTextResource`/`psapi` под `_WIN32`), `wxFlylinkAppCore.cpp`, `wxHubFrame.h`, `wxSearchFrame.h`, `wxMainFrame.cpp`.
+  - [x] Новые переносимые POSIX-файлы: `client/FlyFeatures/AutoUpdatePosix.cpp`, `client/idna/idna_posix.cpp` (IDNA→Punycode через вендорный `punycode.cpp`, без Win32 NLS), `client/webrtc/rtc_base/synchronization/rw_lock_posix.{h,cc}` (pthread_rwlock для `RWLockWrapper`), `leveldb/util/env_posix_test_helper.h` (отсутствующий заголовок leveldb), `zlib-ng/gzread_mangle.h` + `zlib-ng/arch/arm/neon_intrins.h` (недостающие файлы из запиненного апстрима zlib-ng).
+  - [x] CMake: общий модуль `cmake/FlylinkPosixCore.cmake` (подключается из корневого `CMakeLists.txt` для APPLE/UNIX и из `wx-linux/CMakeLists.txt`): `flylinkdc_core` (со всеми 81 `client/*.cpp` без `FlyHttp.cpp` + `flyServer` + `sqlite3x` + `xmlParser` + `jsoncpp` + `maxminddb` + `idna_posix` + `rw_lock_posix` + генерируемый `cmake/generate_stringdefs.py` `StringDefs.cpp`), `flyhttp` (httplib 0.72 + `CPPHTTPLIB_OPENSSL_SUPPORT` + OpenSSL 3), статические вендорные `zlib-ng` (zng API + generic arch), `bzip2`, `leveldb` (POSIX), `lua` 5.5, `libtorrent` 2.1.3 (`TORRENT_SSL_PEERS`/`TORRENT_USE_OPENSSL`/`BOOST_ASIO_NO_DEPRECATED`), `boost_thread` (Boost 1.93 из репо).
+  - [x] Цели `flylinkdc_wx_core` (wx 3.2 + ядро), `flyhttp`, `flylinkdc_mini`, `flylinkdc_wx_mac_smoke` **собраны и слинкованы на macOS arm64**. Smoke-запуск `flylinkdc_wx_core`: ядро инициализируется и работает стабильно (12 сек без ошибок, штатное завершение по SIGTERM).
+- [~] Linux-сборка в Docker (Ubuntu 24.04 arm64, Colima, `g++` + OpenSSL 3 (`libssl-dev`) + wx 3.2):
+  - Проверка запущена для целей из `wx-linux/CMakeLists.txt` (`flyhttp_test`, `flylinkdc_wx`, `flylinkdc_wx_core`) и корневого `CMakeLists.txt` (`flylinkdc_wx_core`, `flylinkdc_mini`, `flylinkdc_wx_mac_smoke`).
+  - Итог: конфигурация CMake на Linux прошла (g++ 13.3, cmake 3.28, wx 3.2.4, OpenSSL 3.0.13), но сборка прервана OOM: `cc1plus` убит при компиляции `libtorrent/src/session_impl.cpp` на `-j 10` в VM Colima (4 CPU, 7.7 GB RAM, без swap). Это ограничение окружения, не ошибка кода.
+  - Что сделать на следующей машине: перезапустить сборку с меньшим параллелизмом (`-j 2`/`-j 1`, можно повторить упавшую цель) или на машине с большим объёмом RAM; после успешной сборки запустить `flyhttp_test`.
+- [~] Обновить вендорный OpenSSL до 3 в репозитории (`openssl/` для MSVC, pin OpenSSL 3.5.10 LTS, commit `777d7e2866af4d21e9b1080c696ba5422b953d4f`, конфиг `VC-WIN64A no-asm no-shared no-module no-capieng`):
+  - [x] Вендорный OpenSSL 3.5.10 собран на macOS (`libcrypto.a`/`libssl.a` PASS) и сконфигурирован для Win `VC-WIN64A` (сгенерированы конфиг-заголовки и `win-gen` списки `.obj`).
+  - [ ] Обновить `openssl/` файлы + `openssl/openssl_2022.vcxproj` (+ `.filters`) по спискам OpenSSL 3.5.10, обновить `vendor-update.py`, `vendor-manifests/openssl.txt`, `vendor-patches/openssl.patch` и сгенерированные заголовки (`opensslconf.h`, `configuration.h`, `bn_conf.h`, `dso_conf.h`, `param_names.h` и пр.). Не включать `OPENSSL_NO_DEPRECATED_3_0`.
+  - [ ] (Проверка Windows MSVC на реальной машине не выполнялась — проверяем корректность списков `.c`/`.h` и флагов конфигурации.)
+
 ## 2026-12-28 - Сессия: git pull origin/wxWidget (Linux-порт) + совмещение с локальными macOS-правками
 - [x] `git pull --ff-only` ветки `wxWidget` (`7b6f1f4a` -> `27786d25`, 7 коммитов с Linux): перед pull локальные незакоммиченные правки сохранены в stash и бэкап-патч, untracked (`sockpp/`, `docs/`, `wxMiniMain.cpp`, `wxMacSmoke.cpp`) не тронуты, после pull возвращены через `git stash pop`.
 - [x] Разрешены 5 merge-конфликтов (`HISTORY.md`, `TODO.md`, `client/stdinc.h`, `client/w.h`, `windows/wxFlylinkApp.cpp`):

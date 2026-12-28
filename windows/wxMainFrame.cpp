@@ -18,6 +18,7 @@
 #include "wxCDMDebugFrame.h"
 
 #ifdef FLYLINKDC_WITH_CORE
+#include "../client/stdinc.h"
 #include "../client/version.h"
 #include "../client/Util.h"
 #endif

@@ -35,13 +35,17 @@
 
 #include "../jsoncpp/include/json/json.h"
 #include "../MediaInfoLib/Source/MediaInfo/MediaInfo_Const.h"
+#ifdef _WIN32
 #include "../MediaInfoLib/Source/MediaInfo/MediaInfo.h"
 #include "../MediaInfoLib/Source/MediaInfo/MediaInfo_Config.h"
+#endif
 
 #include "../windows/resource.h"
 #include "../client/FavoriteManager.h"
 
+#ifdef _WIN32
 #include "ZenLib/ZtringListList.h"
+#endif
 
 #ifndef _DEBUG
 // #include "../doctor-dump/CrashRpt.h"
@@ -50,7 +54,7 @@
 #endif
 #include "libtorrent/hex.hpp"
 
-#ifdef FLYLINKDC_USE_GATHER_STATISTICS
+#if defined(FLYLINKDC_USE_GATHER_STATISTICS) && defined(_WIN32)
 #define PSAPI_VERSION 1
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
@@ -396,7 +400,13 @@ void CFlyServerConfig::loadConfig()
 			l_is_etc_config_online = false;
 			l_fly_server_log.step("Error download! Config will be loaded from internal resources");
 #endif //FLYLINKDC_USE_MEDIAINFO_SERVER
-			if (const auto l_size_res = Util::GetTextResource(IDR_FLY_SERVER_CONFIG, l_res_data))
+			#ifdef _WIN32
+			const auto l_size_res = Util::GetTextResource(IDR_FLY_SERVER_CONFIG, l_res_data);
+			#else
+			const DWORD l_size_res = 0;
+			const LPCSTR l_res_data = nullptr;
+			#endif
+			if (l_size_res)
 			{
 				l_data = string(l_res_data, l_size_res);
 			}
@@ -1544,6 +1554,7 @@ void CFlyServerAdapter::clear_tth_media_map()
 }
 void CFlyServerAdapter::post_message_for_update_mediainfo(const HWND p_hMediaWnd)
 {
+#ifdef _WIN32
 #ifdef _DEBUG
 	// TODO - ��������� ��������� ���� ::Sleep(10000);
 #endif
@@ -1593,6 +1604,9 @@ void CFlyServerAdapter::post_message_for_update_mediainfo(const HWND p_hMediaWnd
 		}
 	}
     CFlyServerAdapter::push_mediainfo_to_fly_server(); // ������� �� ����-������ ����� ���������, ������� ����� � ����
+#else
+	(void)p_hMediaWnd;
+#endif
 }
 //===================================================================================================================================
 void CFlyServerAdapter::push_mediainfo_to_fly_server()
@@ -1698,6 +1712,7 @@ bool CFlyServerJSON::login()
 }
 static void getDiskAndMemoryStat(Json::Value& p_info)
 {
+#ifdef _WIN32
 	initCIDPID(p_info);
 	p_info["OS"] = CompatibilityManager::getFormatedOsVersion();
 	p_info["CPUCount"] = CompatibilityManager::getProcessorsCount();
@@ -1789,6 +1804,11 @@ static void getDiskAndMemoryStat(Json::Value& p_info)
 		//  http://system-administrators.info/?p=1468
 		//  https://github.com/limlabs/stunclient
 	}
+#else
+	initCIDPID(p_info);
+	p_info["OS"] = "POSIX";
+	p_info["CPUCount"] = static_cast<int>(std::thread::hardware_concurrency());
+#endif
 }
 //======================================================================================================
 string CFlyServerJSON::postQueryTestPort(CFlyLog& p_log, const string& p_body, bool& p_is_send, bool& p_is_error)
@@ -2115,6 +2135,7 @@ bool CFlyServerJSON::pushStatistic(const bool p_is_sync_run)
 		{
 			l_info["is_synchronous_off"] = 1;
 		}
+#ifdef _WIN32
 		if (CompatibilityManager::g_is_teredo)
 		{
 			l_info["is_teredo"] = 1;
@@ -2123,6 +2144,7 @@ bool CFlyServerJSON::pushStatistic(const bool p_is_sync_run)
 		{
 			l_info["is_ipv6"] = 1;
 		}
+#endif
 		//
 		const auto l_ISP_URL = SETTING(ISP_RESOURCE_ROOT_URL);
 		if (!l_ISP_URL.empty())
@@ -2175,7 +2197,7 @@ bool CFlyServerJSON::pushStatistic(const bool p_is_sync_run)
 			// TODO l_stat_info["MaxUsers"] =
 			l_stat_info["DBQueueSources"] = CFlylinkDBManager::getCountQueueSources();
 			l_stat_info["DBQueueFiles"] = CFlylinkDBManager::getCountQueueFiles();
-			l_stat_info["FavUsers"] = FavoriteManager::getCountFavsUsers();
+			l_stat_info["FavUsers"] = static_cast<Json::UInt64>(FavoriteManager::getCountFavsUsers());
 			l_stat_info["Threads"] = Thread::getThreadsCount();
 		}
 		// ���������� �� �������� ������
@@ -2700,7 +2722,7 @@ bool CFlyServerJSON::sendAntivirusCounter(bool p_is_only_db_if_network_error)
 					l_file_array_item["virus_path"] = j->m_virus_path;
 				}
 				
-				l_file_array_item["time"] = j->m_time;
+				l_file_array_item["time"] = static_cast<Json::Int64>(j->m_time);
 			}
 			l_post_query = l_root.toStyledString();
 			bool l_is_send = false;
@@ -2747,7 +2769,7 @@ bool CFlyServerJSON::sendAntivirusCounter(bool p_is_only_db_if_network_error)
 				l_array_item["hub_url"] = i->m_hub_url;
 			}
 			l_array_item["virus_path"] = i->m_virus_path;
-			l_array_item["time"] = i->m_time;
+			l_array_item["time"] = static_cast<Json::Int64>(i->m_time);
 			
 			Json::Value& l_tth_array = l_array_item["TTH"];
 			int l_count_tth = 0;
@@ -3286,6 +3308,7 @@ string CFlyServerInfo::getMediaInfoAsText(const TTHValue& p_tth, int64_t p_file_
 string g_cur_mediainfo_file;
 string g_cur_mediainfo_file_tth;
 //=========================================================================================
+#ifdef _WIN32
 static void getExtMediaInfo(const string& p_file_ext_wo_dot,
                             int64_t p_size,
                             MediaInfoLib::MediaInfo& p_media_info_dll,
@@ -3377,6 +3400,7 @@ static void getExtMediaInfo(const string& p_file_ext_wo_dot,
 		}
 	}
 }
+#endif
 //=========================================================================================
 #endif // FLYLINKDC_USE_MEDIAINFO_SERVER
 /*
@@ -3399,6 +3423,7 @@ class CFlyCrashReportInformer
 //=========================================================================================
 bool getMediaInfo(const string& p_name, CFlyMediaInfo& p_media, int64_t p_size, const TTHValue& p_tth, bool p_force /* = false*/)
 {
+#ifdef _WIN32
 #ifndef _DEBUG
 	//extern crash_rpt::CrashRpt g_crashRpt;
 	//CFlyCrashReportInformer l_crash_info(L"MediainfoTTH",Text::toT(p_tth.toBase32()).c_str());
@@ -3613,7 +3638,11 @@ bool getMediaInfo(const string& p_name, CFlyMediaInfo& p_media, int64_t p_size, 
 		// the name of the file comes from the protocol - the buffer can be too small
 		// for it and the invalid parameter handler of the CRT would kill the client
 		_snprintf_s(l_buf, _countof(l_buf), _TRUNCATE, CSTRING(ERROR_MEDIAINFO_SCAN), p_name.c_str(), e.what());
+#ifdef _WIN32
 		::MessageBox(nullptr, Text::toT(l_buf).c_str(), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_ICONERROR);
+#else
+		LogManager::message(string(l_buf), true);
+#endif
 		return false;
 	}
 	catch (...)
@@ -3626,6 +3655,13 @@ bool getMediaInfo(const string& p_name, CFlyMediaInfo& p_media, int64_t p_size, 
 	}
 #ifndef _DEBUG
 //	g_crashRpt.RemoveUserInfoFromReport(l_doctor_dump_key);
+#endif#else
+	(void)p_name;
+	(void)p_media;
+	(void)p_size;
+	(void)p_tth;
+	(void)p_force;
+	return false;
 #endif
 }
 //=========================================================================================

@@ -54,9 +54,13 @@ bool wxFlylinkApp::OnInit()
 		g_fly_server_config.loadConfig();
 		TimerManager::newInstance();
 		ClientManager::newInstance();
+#ifdef _WIN32
 		CompatibilityManager::detectUncompatibleSoftware();
+#endif
 		ThrottleManager::getInstance()->startup();
+#ifdef _WIN32
 		CompatibilityManager::caclPhysMemoryStat();
+#endif
 		::startup(progress, nullptr, guiInit, nullptr);
 		try { ConnectivityManager::getInstance()->setup_connections(false); }
 		catch (const std::exception& e) { LogManager::message(std::string("ConnectivityManager setup failed: ") + e.what()); }

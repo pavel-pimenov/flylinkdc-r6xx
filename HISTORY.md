@@ -1,5 +1,30 @@
 ﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
 
+## 2026-12-28 - Полная сборка ядра и wx-клиента с ядром на macOS (OpenSSL 3), портабельные фиксы и CMake-модуль для POSIX
+- `cmake/FlylinkPosixCore.cmake` (новый, общий для macOS и Linux; подключён в корневом `CMakeLists.txt` и `wx-linux/CMakeLists.txt`): цели `flyhttp` (`httplib/httplib.cc` + `client/FlyHttp.cpp`, `CPPHTTPLIB_OPENSSL_SUPPORT`, OpenSSL 3 `find_package(OpenSSL 3 REQUIRED)`), `flylinkdc_core` и статические вендорные зависимости `flylinkdc_zlib` (`zlib-ng` без `ZLIB_COMPAT`, с `arch/generic` и `WITH_GZFILEOP`), `flylinkdc_bzip2`, `flylinkdc_leveldb` (`LEVELDB_PLATFORM_POSIX`), `flylinkdc_lua` (Lua 5.5 из `lua/`), `flylinkdc_libtorrent` (вендорный libtorrent 2.1.3, статически с `TORRENT_USE_OPENSSL`/`TORRENT_USE_LIBCRYPTO`/`BOOST_ASIO_NO_DEPRECATED`), `flylinkdc_boost_thread` (Boost 1.93 pthread/future из репо).
+- Цель `flylinkdc_wx_core` (19 файлов `windows/wx*.cpp` из `flylinkdc_wx_core.vcxproj`, `FLYLINKDC_USE_WX` + `FLYLINKDC_WITH_CORE`) собирается как в корневом CMake (через `wx-config`), так и в `wx-linux/CMakeLists.txt` (через `find_package(wxWidgets 3.2)`). В `wx-linux` glob исключает точки входа mini/smoke, добавлены `flyhttp_test` и опция `FLYLINK_BUILD_WX_CORE`.
+- `cmake/generate_stringdefs.py` (новый): POSIX-генератор `client/StringDefs.cpp` (`g_strings`/`g_names`) из `client/StringDefs.h` — аналог шага `MakeDefs.exe` в `client_2022.vcxproj`, вызывается через `add_custom_command` в build-каталог.
+- Доведены до компиляции под OpenSSL 3 на macOS оставшиеся файлы ядра (probe 82/82 `client/*.cpp`, 19/19 wx core, 18/18 wx non-core):
+  - `client/Util.cpp`: баланс скобок в `getBinaryDataFromInet*`, Win32 `getDownloadPath`/`playSound`/`GetTextResource`/`WriteTextResourceToFile` под `_WIN32`, POSIX `getTempPath` через `std::filesystem`.
+  - `client/ShareManager.cpp`: Win32 `MessageBox`/`PostMessage` под `_WIN32` (POSIX `g_is_auto_open_queue`).
+  - `client/CFlylinkDBManager.cpp` (переведён в UTF-8 BOM): POSIX `chdir`/`getcwd`, `FileFindIter` для `prepare_scan_folder`, `MessageBox`/`ShellExecute` под `_WIN32`.
+  - `client/QueueItem.cpp`, `client/QueueManager.cpp`: явный `int64_t` для времени (`time_t` = `long` на Darwin vs `int64_t` = `long long`).
+  - `client/compiler.h`: в ветку `SIZEOF_LONG == 8` добавлены отсутствующие `LI64_FMT`/`LU64_FMT` (чинит сборку wx с ядром на LP64).
+  - `client/CFlyThread.h`: добавлен `#include "w.h"` для типов `DWORD`/`THREAD_PRIORITY_*`/`InterlockedExchange`.
+  - `client/XMLParser/xmlParser.h/.cpp`: сохранён `FILEAPICSTR` (`const wchar_t*` при `_XML_FAST_UTF8_FILES_FOR_WINDOWS`), добавлена POSIX-перегрузка `xfopen` для широких путей (UTF-32→UTF-8) и `fseeko`/`ftello`.
+  - `client/FlyFeatures/flyServer.cpp`: инклюды `MediaInfo`/`ZenLib` и вызовы `getExtMediaInfo`/`getMediaInfo`, `GetTextResource`, `psapi.h`, `MessageBox`, Teredo/IPv6 Win32-функции обёрнуты в `_WIN32` (POSIX-заглушки для отсутствующих библиотек); `Json::Int64`/`Json::UInt64` касты. Глобальные флаги `FLYLINKDC_USE_MEDIAINFO_SERVER`/`GATHER_STATISTICS` не отключались.
+  - `client/File.cpp`: определение `FileFindIter::end` перенесено и в POSIX-ветку (раньше было только в `#ifdef _WIN32`).
+- Новые переносимые POSIX-модули (Windows-ветки не затронуты):
+  - `client/FlyFeatures/AutoUpdatePosix.cpp` — определение `AutoUpdate::g_exitOnUpdate` (на POSIX не нужен весь Win32 `AutoUpdate.cpp`).
+  - `client/idna/idna_posix.cpp` — `IDNA_init`/`IDNA_convert_to_ACE`/`IDNA_convert_from_ACE` для UTF-8 доменов через вендорный `punycode.cpp` (замена Win32 NLS `idna.cpp` на POSIX).
+  - `client/webrtc/rtc_base/synchronization/rw_lock_posix.{h,cc}` — `RWLockPosix` на `pthread_rwlock_t` (используется уже существующей POSIX-веткой `rw_lock_wrapper.cc`).
+- Восстановлены отсутствовавшие вендорные заголовки, необходимые для сборки:
+  - `leveldb/util/env_posix_test_helper.h` (объявление `EnvPosixTestHelper` из апстрима leveldb, инклюдится в `env_posix.cc`).
+  - `zlib-ng/gzread_mangle.h` (сгенерирован из `gzread_mangle.h.in` с дефолтным пустым `ZLIB_SYMBOL_PREFIX`) и `zlib-ng/arch/arm/neon_intrins.h` (из запиненного коммита `f18efb82...`); манифест `vendor-manifests/zlib-ng.txt` обновлён (`arch/arm/neon_intrins.h` + упоминание сгенерированного `gzread_mangle.h`).
+- `windows/wxFlylinkAppCore.cpp` (`detectUncompatibleSoftware`/`caclPhysMemoryStat` под `_WIN32`), `windows/wxHubFrame.h`/`wxSearchFrame.h`/`wxMainFrame.cpp` (подключение `client/stdinc.h` в ветке `FLYLINKDC_WITH_CORE`).
+- Проверка на macOS arm64: все цели CMake (`flylinkdc_wx_core`, `flylinkdc_core`, `flyhttp`, `flylinkdc_libtorrent` и др., `flylinkdc_mini`, `flylinkdc_wx_mac_smoke`) собраны и слинкованы с OpenSSL 3 (`/opt/local/libexec/openssl3`); `flylinkdc_wx_core` запущен и проработал 12 с без ошибок и падений.
+
+
 ## 2026-12-28 - Linux/POSIX порт ядра (продолжение): больше core .cpp компилируется на Linux
 - `client/FsUtils.h`: POSIX-стаб `CFsTypeDetector` дополнен `OnDeviceChange`/`SetNotifyWnd(HWND)`/хранением `m_hWnd` (совместимость с `HashManager.h` под `RIP_USE_STREAM_SUPPORT_DETECTION`), что разблокировало компиляцию зависимых файлов.
 - `client/DownloadManager.h`: `<agents.h>` (MSVC Concurrency Runtime) подключается только под `_MSC_VER`; на Linux макрос `FLYLKINKDC_USE_TORRENT_AGENTS_CONC_TIMER` не включается.

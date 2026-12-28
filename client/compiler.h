@@ -95,6 +95,8 @@
 # define _ULL(x) x##ul
 # define I64_FMT "%ld"
 # define U64_FMT "%lu"
+# define LI64_FMT L"%ld"
+# define LU64_FMT L"%lu"
 #else
 # define _LL(x) x##ll
 # define _ULL(x) x##ull

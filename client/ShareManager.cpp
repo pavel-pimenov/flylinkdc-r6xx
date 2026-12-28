@@ -662,10 +662,12 @@ void ShareManager::load(SimpleXML& aXml)
 					tstring l_message = TSTRING(RESTORE_LOST_SHARE);
 					l_message += Text::toT(l_message_lost_share);
 					g_lost_shares.erase(realPath);
+					#ifdef _WIN32
 					if (MessageBox(NULL, l_message.c_str(), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) == IDYES)
 					{
 						g_shares.insert(std::make_pair(realPath, CFlyBaseDirItem(vName, 0)));
 					}
+#endif
 				}
 			}
 		}
@@ -1705,10 +1707,14 @@ int ShareManager::run()
 			extern bool g_is_auto_open_queue;
 			if (LogManager::g_mainWnd)
 			{
+				#if defined(_WIN32)
 				if (!::PostMessage(LogManager::g_mainWnd, WM_COMMAND, IDC_QUEUE, 0))
 				{
 					g_is_auto_open_queue = true;
 				}
+				#else
+				g_is_auto_open_queue = true;
+				#endif
 			}
 			else
 			{

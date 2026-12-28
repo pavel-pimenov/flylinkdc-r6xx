@@ -501,6 +501,28 @@ static inline FILE *xfopen(XMLCSTR filename, XMLCSTR mode)
 {
 	return fopen(filename, mode);
 }
+#if defined(_XML_FAST_UTF8_FILES_FOR_WINDOWS) && !defined(_XMLWIDECHAR)
+static inline FILE *xfopen(FILEAPICSTR filename, FILEAPICSTR mode)
+{
+	if (!filename) return NULL;
+	size_t cap = wcslen(filename) * 4 + 1;
+	char *buf = (char*)malloc(cap);
+	if (!buf) return NULL;
+	size_t pos = 0;
+	for (const wchar_t *p = filename; *p; ++p)
+	{
+		unsigned int c = (unsigned int)(*p);
+		if (c < 0x80) { buf[pos++] = (char)c; }
+		else if (c < 0x800) { buf[pos++] = (char)(0xC0 | (c >> 6)); buf[pos++] = (char)(0x80 | (c & 0x3F)); }
+		else if (c < 0x10000) { buf[pos++] = (char)(0xE0 | (c >> 12)); buf[pos++] = (char)(0x80 | ((c >> 6) & 0x3F)); buf[pos++] = (char)(0x80 | (c & 0x3F)); }
+		else { buf[pos++] = (char)(0xF0 | (c >> 18)); buf[pos++] = (char)(0x80 | ((c >> 12) & 0x3F)); buf[pos++] = (char)(0x80 | ((c >> 6) & 0x3F)); buf[pos++] = (char)(0x80 | (c & 0x3F)); }
+	}
+	buf[pos] = 0;
+	FILE *f = (mode && mode[0] == L'r') ? fopen(buf, "rb") : fopen(buf, "wb");
+	free(buf);
+	return f;
+}
+#endif
 static inline int xstrlen(XMLCSTR c)
 {
 	return strlen(c);
@@ -2325,11 +2347,19 @@ XMLNode XMLNode::parseFile(FILEAPICSTR filename, XMLCSTR tag, XMLResults *pResul
 		if (pResults) pResults->error = eXMLErrorFileNotFound;
 		return emptyXMLNode;
 	}
+#ifdef _WIN32
 	_fseeki64(f, 0, SEEK_END);
+#else
+	fseeko(f, 0, SEEK_END);
+#endif
 	// the file size is kept in 64 bit until it is checked to fit into an int:
 	// a truncated value would lead to a negative malloc() size and to a NULL
 	// buffer that is dereferenced by fread() below
+#ifdef _WIN32
 	const int64_t l_fileSize = _ftelli64(f);
+#else
+	const int64_t l_fileSize = static_cast<int64_t>(ftello(f));
+#endif
 	if (l_fileSize <= 0 || l_fileSize > (int64_t)(0x7FFFFFFF - 4))
 	{
 		if (pResults) pResults->error = eXMLErrorEmpty;
@@ -2343,7 +2373,11 @@ XMLNode XMLNode::parseFile(FILEAPICSTR filename, XMLCSTR tag, XMLResults *pResul
 		fclose(f);
 		return emptyXMLNode;
 	}
+#ifdef _WIN32
 	_fseeki64(f, 0, SEEK_SET);
+#else
+	fseeko(f, 0, SEEK_SET);
+#endif
 	unsigned char *buf = (unsigned char*)malloc((size_t)l + 4);
 	if (buf == NULL)
 	{

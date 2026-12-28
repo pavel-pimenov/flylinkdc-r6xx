@@ -6,6 +6,7 @@
 #include <memory>
 #include <vector>
 #ifdef FLYLINKDC_WITH_CORE
+#include "../client/stdinc.h"
 #include "../client/SearchManagerListener.h"
 #include "../client/SearchResult.h"
 #include "../client/SearchQueue.h"

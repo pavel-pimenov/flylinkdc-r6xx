@@ -4,6 +4,7 @@
 #include <wx/listctrl.h>
 #include <wx/splitter.h>
 #ifdef FLYLINKDC_WITH_CORE
+#include "../client/stdinc.h"
 #include "../client/ClientListener.h"
 #include "../client/Client.h"
 #include "../client/ClientManager.h"

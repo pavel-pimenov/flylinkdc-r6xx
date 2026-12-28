@@ -972,6 +972,8 @@ string File::getRealPath() const { return string(); }
 size_t File::bz2CompressFile(const wstring& /*p_file*/, const wstring& /*p_file_bz2*/) { return 0; }
 #endif
 
+const FileFindIter FileFindIter::end;
+
 FileFindIter::~FileFindIter()
 {
 	auto* l_dir = static_cast<DIR*>(m_handle);

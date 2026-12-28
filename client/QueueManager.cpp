@@ -1191,7 +1191,7 @@ void QueueManager::add(int64_t p_FlyQueueID, const string& aTarget, int64_t aSiz
 			if (l_newItem)
 			{
 				int64_t l_existingFileSize;
-				time_t l_eistingFileTime;
+				int64_t l_eistingFileTime;
 				bool l_is_link;
 				if (File::isExist(l_target, l_existingFileSize, l_eistingFileTime, l_is_link))
 				{

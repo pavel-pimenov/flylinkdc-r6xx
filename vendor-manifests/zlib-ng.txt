@@ -1,5 +1,5 @@
 # zlib-ng library sources (curated subset: no tests/tools/CI/other arches).
-# Generated headers (zlib-ng.h, zconf-ng.h, zlib_name_mangling-ng.h) are
+# Generated headers (zlib-ng.h, zconf-ng.h, gzread_mangle.h, zlib_name_mangling-ng.h) are
 # kept separately; regenerate from the *.h.in templates after an update:
 #   cmake -G "Visual Studio 18 2026" -S zlib-ng -B <build> -DZLIB_COMPAT=OFF
 
@@ -77,3 +77,4 @@ arch/generic/generic_functions.h
 arch/generic/slide_hash_c.c
 arch/x86
 arch/shared
+arch/arm/neon_intrins.h

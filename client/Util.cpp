@@ -2917,8 +2917,8 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_
 		sumBytesRead += totalBytesRead;
 	}
 	return sumBytesRead;
-}
 #endif
+}
 
 uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vector<unsigned char>& p_data_out, LONG p_time_out /*=0*/, IDateReceiveReporter* p_reporter /* = NULL */)
 {
@@ -3076,8 +3076,8 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 	}
 	p_data_out.resize(totalBytesRead);
 	return totalBytesRead;
-}
 #endif
+}
 	
 bool Util::getTTH_MD5(const string& p_filename, size_t p_buffSize, unique_ptr<TigerTree>* p_tth, unique_ptr<MD5Calc>* p_md5 /* = 0 */, bool p_isAbsPath/* = true*/)
 {
@@ -3206,6 +3206,7 @@ string Util::getMagnetByPath(const string& aFile)
 	
 	return emptyString;
 }
+#ifdef _WIN32
 string Util::getDownloadPath(const string& def)
 {
 	typedef HRESULT(WINAPI * _SHGetKnownFolderPath)(GUID & rfid, DWORD dwFlags, HANDLE hToken, PWSTR * ppszPath);
@@ -3237,6 +3238,7 @@ string Util::getDownloadPath(const string& def)
 	
 	return def + "Downloads\\";
 }
+#endif
 	
 // From RSSManager.h
 string Util::ConvertFromHTMLSymbol(const string &htmlString, const string& findString, const string& changeString)
@@ -3334,6 +3336,7 @@ void Util::playSound(const string& p_sound, const bool p_beep /* = false */)
 //#ifdef _DEBUG
 //	LogManager::message(p_sound + (p_beep ? string(" p_beep = true") : string(" p_beep = false")));
 //#endif
+#ifdef _WIN32
 	if (!p_sound.empty())
 	{
 		PlaySound(Text::toT(p_sound).c_str(), NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
@@ -3342,6 +3345,7 @@ void Util::playSound(const string& p_sound, const bool p_beep /* = false */)
 	{
 		MessageBeep(MB_OK);
 	}
+#endif
 }
 StringList Util::splitSettingAndLower(const string& patternList)
 {
@@ -3380,6 +3384,7 @@ string Util::getWikiLink()
 }
 	
 	
+#ifdef _WIN32
 DWORD Util::GetTextResource(const int p_res, LPCSTR& p_data)
 {
 	HRSRC hResInfo = FindResource(nullptr, MAKEINTRESOURCE(p_res), RT_RCDATA);
@@ -3410,6 +3415,7 @@ void Util::WriteTextResourceToFile(const int p_res, const tstring& p_file)
 	}
 	dcassert(0);
 }
+#endif
 string Util::formatDigitalClockGMT(const time_t& p_t)
 {
 	return formatDigitalClock("%Y-%m-%d %H:%M:%S", p_t, true);
@@ -3424,6 +3430,7 @@ string Util::formatDigitalDate()
 }
 string Util::getTempPath()
 {
+#ifdef _WIN32
 	LocalArray<TCHAR, MAX_PATH> buf;
 	DWORD x = GetTempPath(MAX_PATH, buf.data());
 	// GetTempPath returns the required buffer size (including the terminating null)
@@ -3431,6 +3438,16 @@ string Util::getTempPath()
 	if (x >= MAX_PATH)
 		return BaseUtil::emptyString;
 	return Text::fromT(tstring(buf.data(), static_cast<size_t>(x))); // [!] PVS V106 Implicit type conversion second argument 'x' of function 'tstring' to memsize type. util.h 558
+#else
+	std::error_code l_ec;
+	const std::filesystem::path l_tmp = std::filesystem::temp_directory_path(l_ec);
+	if (l_ec || l_tmp.empty())
+		return BaseUtil::emptyString;
+	string l_ret = l_tmp.generic_string();
+	if (l_ret.back() != '/')
+		l_ret += '/';
+	return l_ret;
+#endif
 }
 bool Util::isTorrentFile(const tstring& file)
 {

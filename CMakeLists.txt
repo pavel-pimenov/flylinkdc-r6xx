@@ -143,6 +143,47 @@ if(APPLE OR (UNIX AND NOT IS_WINDOWS AND NOT CMAKE_CROSSCOMPILING))
     message(STATUS "MediaInfo: OFF (macOS/Linux minimal build)")
     message(STATUS "sockpp: static (vendored)")
     message(STATUS "libtorrent: ${FLYLINK_HAVE_LIBTORRENT}")
+
+    # Full core library + wxWidgets client with core (OpenSSL 3, vendored deps).
+    option(FLYLINK_BUILD_CORE_WX "Build core library and full wxWidgets client with core" ON)
+    if(FLYLINK_BUILD_CORE_WX)
+        include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/FlylinkPosixCore.cmake)
+
+        execute_process(
+            COMMAND ${WX_CONFIG_EXECUTABLE} --libs core,base,aui,adv,net,xml,richtext,html
+            OUTPUT_VARIABLE FLY_WX_CORE_LIBS
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+        )
+
+        set(FLY_WX_INCLUDE_DIRS "")
+        set(FLY_WX_COMPILE_OPTS "")
+        foreach(_flag ${WX_CXXFLAGS_LIST})
+            if(_flag MATCHES "^-I(.+)$")
+                list(APPEND FLY_WX_INCLUDE_DIRS "${CMAKE_MATCH_1}")
+            elseif(_flag MATCHES "^-D")
+                # UNICODE/_UNICODE and feature flags are set on the target.
+                if(NOT _flag MATCHES "^-D(UNICODE|_UNICODE)$")
+                    list(APPEND FLY_WX_COMPILE_OPTS "${_flag}")
+                endif()
+            else()
+                list(APPEND FLY_WX_COMPILE_OPTS "${_flag}")
+            endif()
+        endforeach()
+
+        add_executable(flylinkdc_wx_core ${FLYLINK_WX_CORE_SOURCES})
+        target_include_directories(flylinkdc_wx_core BEFORE PRIVATE
+            ${FLY_POSIX_ROOT}/client
+            ${CMAKE_CURRENT_SOURCE_DIR}/windows
+            ${FLY_WX_INCLUDE_DIRS}
+        )
+        target_compile_definitions(flylinkdc_wx_core PRIVATE FLYLINKDC_USE_WX FLYLINKDC_WITH_CORE)
+        target_compile_options(flylinkdc_wx_core PRIVATE ${FLY_WX_COMPILE_OPTS})
+        target_link_libraries(flylinkdc_wx_core PRIVATE flylinkdc_core)
+        if(FLY_WX_CORE_LIBS)
+            target_link_options(flylinkdc_wx_core PRIVATE "SHELL:${FLY_WX_CORE_LIBS}")
+        endif()
+    endif()
+
     return()
 endif()
 

@@ -1,7 +1,31 @@
-//-----------------------------------------------------------------------------
+п»ї//-----------------------------------------------------------------------------
 //(c) 2007-2023 pavel.pimenov@gmail.com
 //-----------------------------------------------------------------------------
 #include "stdinc.h"
+#ifndef _WIN32
+#include <unistd.h>
+namespace
+{
+	BOOL SetCurrentDirectory(LPCWSTR p_path)
+	{
+		return ::chdir(Text::fromT(p_path).c_str()) == 0 ? TRUE : FALSE;
+	}
+	DWORD GetCurrentDirectory(DWORD p_size, LPWSTR p_buf)
+	{
+		if (!p_buf || p_size == 0)
+			return 0;
+		std::vector<char> l_buf(p_size);
+		if (!::getcwd(l_buf.data(), p_size))
+			return 0;
+		const tstring l_str = Text::toT(l_buf.data());
+		if (l_str.size() + 1 > p_size)
+			return static_cast<DWORD>(l_str.size() + 1);
+		std::copy(l_str.begin(), l_str.end(), p_buf);
+		p_buf[l_str.size()] = 0;
+		return static_cast<DWORD>(l_str.size());
+	}
+}
+#endif
 #include <filesystem>
 #include <limits>
 #ifdef _WIN32
@@ -142,7 +166,7 @@ static void gf_trace_callback(void* p_udp, const char* p_sql)
 #else
 			params["thread_id"] = Util::toString((unsigned long)pthread_self());
 #endif
-			LOG_FORCE_FILE(TRACE_SQLITE, params); // Всегда в файл
+			LOG_FORCE_FILE(TRACE_SQLITE, params); // Р’СЃРµРіРґР° РІ С„Р°Р№Р»
 		}
 	}
 }
@@ -181,7 +205,7 @@ bool CFlylinkDBManager::safeAlter(const char* p_sql, bool p_is_all_log /*= false
 	}
 	catch (const database_error& e)
 	{
-		if (p_is_all_log == true || e.getError().find("duplicate column name:") == string::npos) // Логируем только неизвестные ошибки
+		if (p_is_all_log == true || e.getError().find("duplicate column name:") == string::npos) // Р›РѕРіРёСЂСѓРµРј С‚РѕР»СЊРєРѕ РЅРµРёР·РІРµСЃС‚РЅС‹Рµ РѕС€РёР±РєРё
 		{
 			LogManager::message("safeAlter: " + e.getError(), true);
 		}
@@ -266,28 +290,28 @@ void CFlylinkDBManager::errorDB(const string& p_txt)
 	bool l_is_db_error_open  = p_txt.find("unable to open database") != string::npos;
 	bool l_is_db_ro  = p_txt.find("attempt to write a readonly database") != string::npos;
 	
-	const tstring l_footer = _T("Если это не поможет пишите подробности на pavel.pimenov@gmail.com или ppa74@ya.ru\r\n")
-	                         _T("помогу разобраться с ошибкой и исправить код флайлинка так,\r\n")
-	                         _T("чтобы аналогичной проблемы не возникало у других пользователей.\r\n")
-	                         _T("скопировать сообщение с этого окна можно нажатием клавиш Ctrl+C\r\n")
-	                         _T("Спасибо за понимание.\r\n\r\n");
+	const tstring l_footer = _T("Р•СЃР»Рё СЌС‚Рѕ РЅРµ РїРѕРјРѕР¶РµС‚ РїРёС€РёС‚Рµ РїРѕРґСЂРѕР±РЅРѕСЃС‚Рё РЅР° pavel.pimenov@gmail.com РёР»Рё ppa74@ya.ru\r\n")
+	                         _T("РїРѕРјРѕРіСѓ СЂР°Р·РѕР±СЂР°С‚СЊСЃСЏ СЃ РѕС€РёР±РєРѕР№ Рё РёСЃРїСЂР°РІРёС‚СЊ РєРѕРґ С„Р»Р°Р№Р»РёРЅРєР° С‚Р°Рє,\r\n")
+	                         _T("С‡С‚РѕР±С‹ Р°РЅР°Р»РѕРіРёС‡РЅРѕР№ РїСЂРѕР±Р»РµРјС‹ РЅРµ РІРѕР·РЅРёРєР°Р»Рѕ Сѓ РґСЂСѓРіРёС… РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№.\r\n")
+	                         _T("СЃРєРѕРїРёСЂРѕРІР°С‚СЊ СЃРѕРѕР±С‰РµРЅРёРµ СЃ СЌС‚РѕРіРѕ РѕРєРЅР° РјРѕР¶РЅРѕ РЅР°Р¶Р°С‚РёРµРј РєР»Р°РІРёС€ Ctrl+C\r\n")
+	                         _T("РЎРїР°СЃРёР±Рѕ Р·Р° РїРѕРЅРёРјР°РЅРёРµ.\r\n\r\n");
 	                         
 	if (l_is_db_ro)
 	{
 		l_message += l_rnrn;
 		l_message += l_rnrn;
 		l_russian_error +=
-		    _T("База данных находится в каталоге защищенном от записи, или под защитой UAC\r\n")
-		    _T("Варианты исправления ситуации:\r\n")
-		    _T(" 1. Установите программу в каталог отличный от C:\\Programm Files*\r\n")
-		    _T("    например D:\\FlylinkDC\r\n")
-		    _T(" 2. Удалите каталог C:\\Programm Files\\FlylinkDC++\\Settings\r\n")
-		    _T("    после перезапуска программа создаст настройки в своем профиле\r\n")
-		    _T("    где UAC не будет мешать работе\r\n");
+		    _T("Р‘Р°Р·Р° РґР°РЅРЅС‹С… РЅР°С…РѕРґРёС‚СЃСЏ РІ РєР°С‚Р°Р»РѕРіРµ Р·Р°С‰РёС‰РµРЅРЅРѕРј РѕС‚ Р·Р°РїРёСЃРё, РёР»Рё РїРѕРґ Р·Р°С‰РёС‚РѕР№ UAC\r\n")
+		    _T("Р’Р°СЂРёР°РЅС‚С‹ РёСЃРїСЂР°РІР»РµРЅРёСЏ СЃРёС‚СѓР°С†РёРё:\r\n")
+		    _T(" 1. РЈСЃС‚Р°РЅРѕРІРёС‚Рµ РїСЂРѕРіСЂР°РјРјСѓ РІ РєР°С‚Р°Р»РѕРі РѕС‚Р»РёС‡РЅС‹Р№ РѕС‚ C:\\Programm Files*\r\n")
+		    _T("    РЅР°РїСЂРёРјРµСЂ D:\\FlylinkDC\r\n")
+		    _T(" 2. РЈРґР°Р»РёС‚Рµ РєР°С‚Р°Р»РѕРі C:\\Programm Files\\FlylinkDC++\\Settings\r\n")
+		    _T("    РїРѕСЃР»Рµ РїРµСЂРµР·Р°РїСѓСЃРєР° РїСЂРѕРіСЂР°РјРјР° СЃРѕР·РґР°СЃС‚ РЅР°СЃС‚СЂРѕР№РєРё РІ СЃРІРѕРµРј РїСЂРѕС„РёР»Рµ\r\n")
+		    _T("    РіРґРµ UAC РЅРµ Р±СѓРґРµС‚ РјРµС€Р°С‚СЊ СЂР°Р±РѕС‚Рµ\r\n");
 		l_russian_error += l_footer;
 		l_is_force_exit = true;
 	}
-	if (l_is_db_malformed || l_is_db_error_open)   // TODO - пополнять эти ошибки из автоапдейта?
+	if (l_is_db_malformed || l_is_db_error_open)   // TODO - РїРѕРїРѕР»РЅСЏС‚СЊ СЌС‚Рё РѕС€РёР±РєРё РёР· Р°РІС‚РѕР°РїРґРµР№С‚Р°?
 	{
 		l_message += l_rnrn;
 		l_message += l_rnrn;
@@ -295,18 +319,18 @@ void CFlylinkDBManager::errorDB(const string& p_txt)
 		l_message += l_rnrn;
 		l_message += l_rnrn;
 		l_russian_error +=
-		    _T("База данных разрушена!\r\n")
-		    _T("возможно компьютер выключили не корректно\r\n")
-		    _T("или он завис с синим экраном\r\n\r\n")
-		    _T("Не волнуйтесь... Для исправления ситуации выполните следующее:\r\n")
-		    _T(" 1. Закройте FlylinkDC++\r\n")
-		    _T(" 2. Удалите указанные выше файлы (*.sqlite)\r\n")
-		    _T("    (если желаете провести детальный анализ причин разрушения\r\n")
-		    _T("    предварительно сохраните файлы в другом месте\r\n")
-		    _T("    упакуйте их архиватором и вышлите на почту ppa74@ya.ru\r\n")
-		    _T(" 4. Запустите FlylnkDC++ повторно\r\n")
-		    _T(" 5. Программа автоматически создаст новые версии файлов,\r\n")
-		    _T("    и в фоновом режиме выполнит повторное хеширование шары.\r\n");
+		    _T("Р‘Р°Р·Р° РґР°РЅРЅС‹С… СЂР°Р·СЂСѓС€РµРЅР°!\r\n")
+		    _T("РІРѕР·РјРѕР¶РЅРѕ РєРѕРјРїСЊСЋС‚РµСЂ РІС‹РєР»СЋС‡РёР»Рё РЅРµ РєРѕСЂСЂРµРєС‚РЅРѕ\r\n")
+		    _T("РёР»Рё РѕРЅ Р·Р°РІРёСЃ СЃ СЃРёРЅРёРј СЌРєСЂР°РЅРѕРј\r\n\r\n")
+		    _T("РќРµ РІРѕР»РЅСѓР№С‚РµСЃСЊ... Р”Р»СЏ РёСЃРїСЂР°РІР»РµРЅРёСЏ СЃРёС‚СѓР°С†РёРё РІС‹РїРѕР»РЅРёС‚Рµ СЃР»РµРґСѓСЋС‰РµРµ:\r\n")
+		    _T(" 1. Р—Р°РєСЂРѕР№С‚Рµ FlylinkDC++\r\n")
+		    _T(" 2. РЈРґР°Р»РёС‚Рµ СѓРєР°Р·Р°РЅРЅС‹Рµ РІС‹С€Рµ С„Р°Р№Р»С‹ (*.sqlite)\r\n")
+		    _T("    (РµСЃР»Рё Р¶РµР»Р°РµС‚Рµ РїСЂРѕРІРµСЃС‚Рё РґРµС‚Р°Р»СЊРЅС‹Р№ Р°РЅР°Р»РёР· РїСЂРёС‡РёРЅ СЂР°Р·СЂСѓС€РµРЅРёСЏ\r\n")
+		    _T("    РїСЂРµРґРІР°СЂРёС‚РµР»СЊРЅРѕ СЃРѕС…СЂР°РЅРёС‚Рµ С„Р°Р№Р»С‹ РІ РґСЂСѓРіРѕРј РјРµСЃС‚Рµ\r\n")
+		    _T("    СѓРїР°РєСѓР№С‚Рµ РёС… Р°СЂС…РёРІР°С‚РѕСЂРѕРј Рё РІС‹С€Р»РёС‚Рµ РЅР° РїРѕС‡С‚Сѓ ppa74@ya.ru\r\n")
+		    _T(" 4. Р—Р°РїСѓСЃС‚РёС‚Рµ FlylnkDC++ РїРѕРІС‚РѕСЂРЅРѕ\r\n")
+		    _T(" 5. РџСЂРѕРіСЂР°РјРјР° Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё СЃРѕР·РґР°СЃС‚ РЅРѕРІС‹Рµ РІРµСЂСЃРёРё С„Р°Р№Р»РѕРІ,\r\n")
+		    _T("    Рё РІ С„РѕРЅРѕРІРѕРј СЂРµР¶РёРјРµ РІС‹РїРѕР»РЅРёС‚ РїРѕРІС‚РѕСЂРЅРѕРµ С…РµС€РёСЂРѕРІР°РЅРёРµ С€Р°СЂС‹.\r\n");
 		l_russian_error += l_footer;
 		l_is_force_exit = true;
 	}
@@ -318,13 +342,13 @@ void CFlylinkDBManager::errorDB(const string& p_txt)
 	{
 		l_message += l_rnrn;
 		l_message += l_rnrn;
-		l_russian_error = _T("У вас переполнился жесткий диск!\r\n")
-		                  _T("удалите лишние данные и освободите место для работы приложения!\r\n");
+		l_russian_error = _T("РЈ РІР°СЃ РїРµСЂРµРїРѕР»РЅРёР»СЃСЏ Р¶РµСЃС‚РєРёР№ РґРёСЃРє!\r\n")
+		                  _T("СѓРґР°Р»РёС‚Рµ Р»РёС€РЅРёРµ РґР°РЅРЅС‹Рµ Рё РѕСЃРІРѕР±РѕРґРёС‚Рµ РјРµСЃС‚Рѕ РґР»СЏ СЂР°Р±РѕС‚С‹ РїСЂРёР»РѕР¶РµРЅРёСЏ!\r\n");
 		l_russian_error += l_footer;
 		l_is_force_exit = true;
 	}
 	Util::setRegistryValueString(FLYLINKDC_REGISTRY_SQLITE_ERROR, Text::toT(l_error));
-	LogManager::message(p_txt, true); // Всегда логируем в файл (т.к. база может быть битой)
+	LogManager::message(p_txt, true); // Р’СЃРµРіРґР° Р»РѕРіРёСЂСѓРµРј РІ С„Р°Р№Р» (С‚.Рє. Р±Р°Р·Р° РјРѕР¶РµС‚ Р±С‹С‚СЊ Р±РёС‚РѕР№)
 	static int g_MessageBox = 0; // TODO - fix copy-paste
 	{
 		CFlyBusy l_busy(g_MessageBox);
@@ -337,7 +361,9 @@ void CFlylinkDBManager::errorDB(const string& p_txt)
 			// status line of the client.
 			if (l_is_force_exit && p_txt.find("not an error") == string::npos)
 			{
+#ifdef _WIN32
 				MessageBox(NULL, (l_russian_error + Text::toT(l_message)).c_str(), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_OK | MB_ICONERROR | MB_TOPMOST);
+#endif
 			}
 		}
 	}
@@ -353,14 +379,16 @@ void CFlylinkDBManager::errorDB(const string& p_txt)
 			Text::replace_all(l_body, _T("\r"), _T("%0D"));
 			Text::replace_all(l_body, _T("\n"), _T("%0A"));
 			tstring l_shell = _T("mailto:pavel.pimenov@gmail.com?subject=FlylinkDC++ bug-report&body=") + l_body;
+#ifdef _WIN32
 			::ShellExecute(0, _T("Open"), l_shell.c_str(), _T(""), _T(""), SW_NORMAL);
-			// exit(1); // exit нелья - падаем  https://drdump.com/Bug.aspx?ProblemID=261050
+#endif
+			// exit(1); // exit РЅРµР»СЊСЏ - РїР°РґР°РµРј  https://drdump.com/Bug.aspx?ProblemID=261050
 			//
 		}
 	}
 	if (!l_is_send)
 	{
-		// TODO - скинуть ошибку в файл и не грузить crash-server логическими ошибками
+		// TODO - СЃРєРёРЅСѓС‚СЊ РѕС€РёР±РєСѓ РІ С„Р°Р№Р» Рё РЅРµ РіСЂСѓР·РёС‚СЊ crash-server Р»РѕРіРёС‡РµСЃРєРёРјРё РѕС€РёР±РєР°РјРё
 		// https://www.crash-server.com/Problem.aspx?ClientID=guest&ProblemID=51924
 		//throw database_error(l_error.c_str());
 	}
@@ -375,7 +403,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 #ifdef _DEBUG
 	m_is_load_global_ratio = false;
 #endif
-	m_count_json_stat = 1; // Первый раз думаем, что в таблице что-то есть
+	m_count_json_stat = 1; // РџРµСЂРІС‹Р№ СЂР°Р· РґСѓРјР°РµРј, С‡С‚Рѕ РІ С‚Р°Р±Р»РёС†Рµ С‡С‚Рѕ-С‚Рѕ РµСЃС‚СЊ
 #ifdef FLYLINKDC_USE_CUSTOM_LOCATIONS
 	m_count_fly_location_ip_record = -1;
 #endif
@@ -456,7 +484,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 				sqlite3_busy_handler(m_flySQLiteDB.get_db(), gf_busy_handler, this);
 				// m_flySQLiteDB.setbusytimeout(1000);
 				// TODO - sqlite3_busy_handler
-				// Пример реализации обработчика -
+				// РџСЂРёРјРµСЂ СЂРµР°Р»РёР·Р°С†РёРё РѕР±СЂР°Р±РѕС‚С‡РёРєР° -
 				// https://github.com/iso9660/linux-sdk/blob/d819f98a72776fced31131b1bc22a4bcb4c492bb/SDKLinux/LFC/Data/sqlite3db.cpp
 				// https://crash-server.com/Problem.aspx?ClientID=guest&ProblemID=17660
 				if (BOOLSETTING(LOG_SQLITE_TRACE) || g_EnableSQLtrace)
@@ -480,12 +508,12 @@ CFlylinkDBManager::CFlylinkDBManager()
 #endif
 				
 #ifdef FLYLINKDC_USE_LEVELDB
-				// Тут обязательно полный путь. иначе при смене рабочего каталога levelDB не сомжет открыть базу.
+				// РўСѓС‚ РѕР±СЏР·Р°С‚РµР»СЊРЅРѕ РїРѕР»РЅС‹Р№ РїСѓС‚СЊ. РёРЅР°С‡Рµ РїСЂРё СЃРјРµРЅРµ СЂР°Р±РѕС‡РµРіРѕ РєР°С‚Р°Р»РѕРіР° levelDB РЅРµ СЃРѕРјР¶РµС‚ РѕС‚РєСЂС‹С‚СЊ Р±Р°Р·Сѓ.
 				const string l_full_path_level_db = Text::fromUtf8(Util::getConfigPath() + "tth-history.leveldb");
 				
 				bool l_is_destroy = false;
 				m_TTHLevelDB.open_level_db(l_full_path_level_db, l_is_destroy);
-//				g_TTHLevelDBSize = File::calcFilesSize(l_full_path_level_db, "\\*.*"); // TODO убрать сканирование второе
+//				g_TTHLevelDBSize = File::calcFilesSize(l_full_path_level_db, "\\*.*"); // TODO СѓР±СЂР°С‚СЊ СЃРєР°РЅРёСЂРѕРІР°РЅРёРµ РІС‚РѕСЂРѕРµ
 				/*
 				#ifdef _DEBUG
 				                for (int h = 0; h < 100000; ++h)
@@ -564,13 +592,13 @@ CFlylinkDBManager::CFlylinkDBManager()
 		// MEDIA_DB
 		m_flySQLiteDB.executenonquery("CREATE TABLE IF NOT EXISTS media_db.fly_server_cache(tth char(24) PRIMARY KEY NOT NULL, fly_audio text,fly_audio_br text,fly_video text,fly_xy text);");
 		m_flySQLiteDB.executenonquery(
-		    "CREATE TABLE IF NOT EXISTS media_db.fly_media(" // id integer primary key autoincrement, TODO - id в этой табличке нам не нужна...
+		    "CREATE TABLE IF NOT EXISTS media_db.fly_media(" // id integer primary key autoincrement, TODO - id РІ СЌС‚РѕР№ С‚Р°Р±Р»РёС‡РєРµ РЅР°Рј РЅРµ РЅСѓР¶РЅР°...
 		    "tth_id integer not null,"
 		    "stream_type integer not null,"
 		    "channel integer not null,"
 		    "param text not null,"
 		    "value text not null);");
-		// TODO - потестить как sqlite выбирает план
+		// TODO - РїРѕС‚РµСЃС‚РёС‚СЊ РєР°Рє sqlite РІС‹Р±РёСЂР°РµС‚ РїР»Р°РЅ
 		// l_flySQLiteDB_Mediainfo.executenonquery("CREATE INDEX IF NOT EXISTS media_db.i_fly_media_tth_id ON fly_media(tth_id);");
 		m_flySQLiteDB.executenonquery("CREATE UNIQUE INDEX IF NOT EXISTS media_db.iu_fly_media_param ON fly_media(tth_id,stream_type,channel,param);");
 		
@@ -678,7 +706,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 		}
 		m_flySQLiteDB.executenonquery(
 		    "CREATE TABLE IF NOT EXISTS fly_queue(id integer PRIMARY KEY NOT NULL,"
-		    "Target text not null,"  // убрал UNIQUE для исключения перестройки индекса (уникальность поддерживается мапой)
+		    "Target text not null,"  // СѓР±СЂР°Р» UNIQUE РґР»СЏ РёСЃРєР»СЋС‡РµРЅРёСЏ РїРµСЂРµСЃС‚СЂРѕР№РєРё РёРЅРґРµРєСЃР° (СѓРЅРёРєР°Р»СЊРЅРѕСЃС‚СЊ РїРѕРґРґРµСЂР¶РёРІР°РµС‚СЃСЏ РјР°РїРѕР№)
 		    "Size int64 not null,"
 		    "Priority integer not null,"
 		    "Sections text,"
@@ -728,7 +756,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 		    "CREATE TABLE IF NOT EXISTS stat_db.fly_statistic(id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,stat_value_json text not null,stat_time int64, flush_time int64, type text);");
 		safeAlter("ALTER TABLE stat_db.fly_statistic add column type text");
 		
-		// Таблицы - мертвые
+		// РўР°Р±Р»РёС†С‹ - РјРµСЂС‚РІС‹Рµ
 		m_flySQLiteDB.executenonquery("CREATE TABLE IF NOT EXISTS fly_last_ip(id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,"
 		                              "dic_nick integer not null, dic_hub integer not null,dic_ip integer not null);");
 		if (!safeAlter("CREATE UNIQUE INDEX IF NOT EXISTS iu_fly_last_ip ON fly_last_ip(dic_nick,dic_hub);"))
@@ -743,7 +771,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 			safeAlter("delete from fly_last_ip_nick_hub where rowid not in (select max(rowid) from fly_last_ip_nick_hub group by nick,dic_hub)");
 			CFlyServerJSON::pushError(8, "error CREATE UNIQUE INDEX IF NOT EXISTS iu_fly_last_ip_nick_hub ON fly_last_ip_nick_hub(nick,dic_hub)");
 		}
-		// Она не используются в версиях r502 но для отката назад нужны
+		// РћРЅР° РЅРµ РёСЃРїРѕР»СЊР·СѓСЋС‚СЃСЏ РІ РІРµСЂСЃРёСЏС… r502 РЅРѕ РґР»СЏ РѕС‚РєР°С‚Р° РЅР°Р·Р°Рґ РЅСѓР¶РЅС‹
 		
 #ifdef FLYLINKDC_USE_COLLECT_STAT
 		m_flySQLiteDB.executenonquery(
@@ -763,7 +791,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 			safeAlter("ALTER TABLE fly_file add column media_video text");
 			if (safeAlter("ALTER TABLE fly_file add column media_audio text"))
 			{
-				// получилось добавить колонку - значит стартанули первый раз - удалим все записи для перехеша с помощью либы
+				// РїРѕР»СѓС‡РёР»РѕСЃСЊ РґРѕР±Р°РІРёС‚СЊ РєРѕР»РѕРЅРєСѓ - Р·РЅР°С‡РёС‚ СЃС‚Р°СЂС‚Р°РЅСѓР»Рё РїРµСЂРІС‹Р№ СЂР°Р· - СѓРґР°Р»РёРј РІСЃРµ Р·Р°РїРёСЃРё РґР»СЏ РїРµСЂРµС…РµС€Р° СЃ РїРѕРјРѕС‰СЊСЋ Р»РёР±С‹
 				const string l_where = "delete from fly_file where " + g_fly_server_config.DBDelete();
 				m_flySQLiteDB.executenonquery(l_where);
 			}
@@ -775,7 +803,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 		}
 		m_flySQLiteDB.executenonquery("CREATE TABLE IF NOT EXISTS user_db.user_info("
 		                              "nick text not null, dic_hub integer not null, last_ip integer, message_count integer);");
-		m_flySQLiteDB.executenonquery("DROP INDEX IF EXISTS user_db.iu_user_info;"); //старый индекс был (nick,dic_hub)
+		m_flySQLiteDB.executenonquery("DROP INDEX IF EXISTS user_db.iu_user_info;"); //СЃС‚Р°СЂС‹Р№ РёРЅРґРµРєСЃ Р±С‹Р» (nick,dic_hub)
 		m_flySQLiteDB.executenonquery("CREATE UNIQUE INDEX IF NOT EXISTS user_db.iu_user_info_hub_nick ON user_info(dic_hub,nick);");
 		
 		m_flySQLiteDB.executenonquery("CREATE TABLE IF NOT EXISTS transfer_db.fly_transfer_file("
@@ -811,7 +839,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 		}
 		if (l_db_user_version < 2)
 		{
-			// Удаляю уже на уровне конвертора файла.
+			// РЈРґР°Р»СЏСЋ СѓР¶Рµ РЅР° СѓСЂРѕРІРЅРµ РєРѕРЅРІРµСЂС‚РѕСЂР° С„Р°Р№Р»Р°.
 			m_flySQLiteDB.executenonquery("PRAGMA user_version=2");
 		}
 		if (l_db_user_version < 3)
@@ -833,11 +861,11 @@ CFlylinkDBManager::CFlylinkDBManager()
 			m_flySQLiteDB.executenonquery("PRAGMA user_version=5");
 		}
 		
-		// TODO - грохнуть поля  fly_queue в и перетащить базу в другие файлы.
+		// TODO - РіСЂРѕС…РЅСѓС‚СЊ РїРѕР»СЏ  fly_queue РІ Рё РїРµСЂРµС‚Р°С‰РёС‚СЊ Р±Р°Р·Сѓ РІ РґСЂСѓРіРёРµ С„Р°Р№Р»С‹.
 		
 		/*
 		{
-		    // Конвертим ip в бинарный формат
+		    // РљРѕРЅРІРµСЂС‚РёРј ip РІ Р±РёРЅР°СЂРЅС‹Р№ С„РѕСЂРјР°С‚
 		    std::unique_ptr<sqlite3_command> l_src_sql(new sqlite3_command(m_flySQLiteDB,
 		                                                                    "select nick,dic_hub,ip from fly_last_ip_nick_hub"));
 		    try
@@ -863,7 +891,7 @@ CFlylinkDBManager::CFlylinkDBManager()
 		    }
 		    catch (const database_error& e)
 		    {
-		        // Гасим ошибки БД при конвертации
+		        // Р“Р°СЃРёРј РѕС€РёР±РєРё Р‘Р” РїСЂРё РєРѕРЅРІРµСЂС‚Р°С†РёРё
 		        LogManager::message("[SQLite] Error convert user_db.user_info = " + e.getError());
 		    }
 		}
@@ -907,7 +935,7 @@ void CFlylinkDBManager::load_all_hub_into_cacheL()
 #ifdef FLYLINKDC_USE_MEDIAINFO_SERVER
 void CFlylinkDBManager::merge_mediainfo_ext(const int64_t l_tth_id, const CFlyMediaInfo& p_media, bool p_delete_old_info)
 {
-	if (p_delete_old_info) // TODO - никогда не работает почему-то
+	if (p_delete_old_info) // TODO - РЅРёРєРѕРіРґР° РЅРµ СЂР°Р±РѕС‚Р°РµС‚ РїРѕС‡РµРјСѓ-С‚Рѕ
 	{
 		m_delete_mediainfo.init(m_flySQLiteDB, "delete from media_db.fly_media where tth_id=? ");
 		m_delete_mediainfo->bind(1, l_tth_id);
@@ -921,9 +949,9 @@ void CFlylinkDBManager::merge_mediainfo_ext(const int64_t l_tth_id, const CFlyMe
 		sqlite3_command* l_sql = m_insert_mediainfo.get_sql();
 		for (auto i = p_media.m_ext_array.cbegin(); i != p_media.m_ext_array.cend(); ++i)
 		{
-			if (i->m_is_delete == false) // Это параметр временный и его писать в базу не нужно
-				// TODO - пересмотреть алгоритм и при генерации массива удалять лишнии записи.
-				// убрав лишний флаг-мембер в ExtItem
+			if (i->m_is_delete == false) // Р­С‚Рѕ РїР°СЂР°РјРµС‚СЂ РІСЂРµРјРµРЅРЅС‹Р№ Рё РµРіРѕ РїРёСЃР°С‚СЊ РІ Р±Р°Р·Сѓ РЅРµ РЅСѓР¶РЅРѕ
+				// TODO - РїРµСЂРµСЃРјРѕС‚СЂРµС‚СЊ Р°Р»РіРѕСЂРёС‚Рј Рё РїСЂРё РіРµРЅРµСЂР°С†РёРё РјР°СЃСЃРёРІР° СѓРґР°Р»СЏС‚СЊ Р»РёС€РЅРёРё Р·Р°РїРёСЃРё.
+				// СѓР±СЂР°РІ Р»РёС€РЅРёР№ С„Р»Р°Рі-РјРµРјР±РµСЂ РІ ExtItem
 			{
 				l_sql->bind(1, l_tth_id);
 				l_sql->bind(2, i->m_stream_type);
@@ -943,21 +971,21 @@ bool CFlylinkDBManager::load_media_info(const TTHValue& p_tth, CFlyMediaInfo& p_
 		const int64_t l_tth_id = get_tth_idL(p_tth);
 		if (l_tth_id)
 		{
-			// Читаем базовую инфу (TODO - если есть в памяти попробовать забрать из нее)
+			// Р§РёС‚Р°РµРј Р±Р°Р·РѕРІСѓСЋ РёРЅС„Сѓ (TODO - РµСЃР»Рё РµСЃС‚СЊ РІ РїР°РјСЏС‚Рё РїРѕРїСЂРѕР±РѕРІР°С‚СЊ Р·Р°Р±СЂР°С‚СЊ РёР· РЅРµРµ)
 			m_load_mediainfo_base.init(m_flySQLiteDB,
 			                           "select bitrate,media_x,media_y,media_video,media_audio from fly_file where tth_id=? limit 1");
 			m_load_mediainfo_base->bind(1, l_tth_id);
 			sqlite3_reader l_q_base = m_load_mediainfo_base->executereader();
-			if (l_q_base.read()) // забираем всегда одну запись. (limit = 1) в шаре может быть несколько одинаковых файлов в разных каталогах.
+			if (l_q_base.read()) // Р·Р°Р±РёСЂР°РµРј РІСЃРµРіРґР° РѕРґРЅСѓ Р·Р°РїРёСЃСЊ. (limit = 1) РІ С€Р°СЂРµ РјРѕР¶РµС‚ Р±С‹С‚СЊ РЅРµСЃРєРѕР»СЊРєРѕ РѕРґРёРЅР°РєРѕРІС‹С… С„Р°Р№Р»РѕРІ РІ СЂР°Р·РЅС‹С… РєР°С‚Р°Р»РѕРіР°С….
 			{
 				p_media_info.m_bitrate = l_q_base.getint(0);
 				p_media_info.m_mediaX = l_q_base.getint(1);
 				p_media_info.m_mediaY = l_q_base.getint(2);
 				p_media_info.m_video = l_q_base.getstring(3);
 				p_media_info.m_audio = l_q_base.getstring(4);
-				// p_media_info.calcEscape(); // Тут это не нужно
+				// p_media_info.calcEscape(); // РўСѓС‚ СЌС‚Рѕ РЅРµ РЅСѓР¶РЅРѕ
 			}
-			if (p_media_info.isMedia()) // Если есть базовая информация - попытаемся забрать дополнительную.
+			if (p_media_info.isMedia()) // Р•СЃР»Рё РµСЃС‚СЊ Р±Р°Р·РѕРІР°СЏ РёРЅС„РѕСЂРјР°С†РёСЏ - РїРѕРїС‹С‚Р°РµРјСЃСЏ Р·Р°Р±СЂР°С‚СЊ РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅСѓСЋ.
 			{
 				if (!p_only_inform)
 				{
@@ -1090,7 +1118,7 @@ void CFlylinkDBManager::convert_fly_hash_block_crate_unicque_tthL(CFlyLogFile& p
 	catch (const database_error& e)
 	{
 		CFlyServerJSON::pushError(3, "Error CREATE UNIQUE INDEX IF NOT EXISTS iu_fly_hash_block_tth ON fly_hash_block(tth). Error = " + e.getError());
-		// Удаляем дубли! но я не знаю откуда они могут взяться :(
+		// РЈРґР°Р»СЏРµРј РґСѓР±Р»Рё! РЅРѕ СЏ РЅРµ Р·РЅР°СЋ РѕС‚РєСѓРґР° РѕРЅРё РјРѕРіСѓС‚ РІР·СЏС‚СЊСЃСЏ :(
 		{
 			p_convert_log.step(m_flySQLiteDB.executenonquery("delete from fly_hash_block where tth is not null and tth_id not in (select max(tth_id) from fly_hash_block where tth is not null group by tth)"));
 		}
@@ -1118,10 +1146,10 @@ void CFlylinkDBManager::convert_fly_hash_blockL()
 			}
 			catch (const database_error& e)
 			{
-				if (e.getError().find("UNIQUE ") != string::npos) // Вероятность этого очень маленькая..
+				if (e.getError().find("UNIQUE ") != string::npos) // Р’РµСЂРѕСЏС‚РЅРѕСЃС‚СЊ СЌС‚РѕРіРѕ РѕС‡РµРЅСЊ РјР°Р»РµРЅСЊРєР°СЏ..
 				{
 					CFlyServerJSON::pushError(1, e.getError()); // TODO __FILE__, __LINE__
-					convert_fly_hash_block_internalL(); // Обработаем апдейт по одной записи TODO - если не возникнет ошибок - убрать
+					convert_fly_hash_block_internalL(); // РћР±СЂР°Р±РѕС‚Р°РµРј Р°РїРґРµР№С‚ РїРѕ РѕРґРЅРѕР№ Р·Р°РїРёСЃРё TODO - РµСЃР»Рё РЅРµ РІРѕР·РЅРёРєРЅРµС‚ РѕС€РёР±РѕРє - СѓР±СЂР°С‚СЊ
 				}
 				else
 				{
@@ -1313,7 +1341,7 @@ void CFlylinkDBManager::push_json_statistic(const std::string& p_value, const st
 		try
 		{
 			m_insert_statistic_json.init(m_flySQLiteDB, "insert into stat_db.fly_statistic(stat_value_json,stat_time,type) values(?,strftime('%s','now','localtime'), ?)");
-			// TODO stat_time пока не используется, но пусть будет :)
+			// TODO stat_time РїРѕРєР° РЅРµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ, РЅРѕ РїСѓСЃС‚СЊ Р±СѓРґРµС‚ :)
 			m_insert_statistic_json->bind(1, p_value, SQLITE_STATIC);
 			m_insert_statistic_json->bind(2, p_type, SQLITE_STATIC);
 			m_insert_statistic_json->executenonquery();
@@ -1329,7 +1357,7 @@ void CFlylinkDBManager::push_json_statistic(const std::string& p_value, const st
 void CFlylinkDBManager::flush_lost_json_statistic(bool& p_is_error)
 {
 	p_is_error = false;
-	if (CFlyServerConfig::g_is_use_statistics && BOOLSETTING(USE_FLY_SERVER_STATICTICS_SEND)) // Отсылка статистики разрешена?
+	if (CFlyServerConfig::g_is_use_statistics && BOOLSETTING(USE_FLY_SERVER_STATICTICS_SEND)) // РћС‚СЃС‹Р»РєР° СЃС‚Р°С‚РёСЃС‚РёРєРё СЂР°Р·СЂРµС€РµРЅР°?
 	{
 		try
 		{
@@ -1337,7 +1365,7 @@ void CFlylinkDBManager::flush_lost_json_statistic(bool& p_is_error)
 			if (m_count_json_stat && !ClientManager::isBeforeShutdown())
 			{
 				m_select_statistic_json.init(m_flySQLiteDB, "select id,stat_value_json,type from stat_db.fly_statistic limit 50");
-				// where flush_time is null (пока не используем это поле и не храним локальную статистику - не придумал как подчищать данные)
+				// where flush_time is null (РїРѕРєР° РЅРµ РёСЃРїРѕР»СЊР·СѓРµРј СЌС‚Рѕ РїРѕР»Рµ Рё РЅРµ С…СЂР°РЅРёРј Р»РѕРєР°Р»СЊРЅСѓСЋ СЃС‚Р°С‚РёСЃС‚РёРєСѓ - РЅРµ РїСЂРёРґСѓРјР°Р» РєР°Рє РїРѕРґС‡РёС‰Р°С‚СЊ РґР°РЅРЅС‹Рµ)
 				sqlite3_reader l_q = m_select_statistic_json->executereader();
 				while (l_q.read() && !ClientManager::isBeforeShutdown())
 				{
@@ -1359,13 +1387,13 @@ void CFlylinkDBManager::flush_lost_json_statistic(bool& p_is_error)
 			// cleared when the server was not reachable, otherwise the records that
 			// are still in the table are never sent again
 			if (l_json_array_id.size() < 50 && p_is_error == false)
-				m_count_json_stat = 0; // Все записи будут удалены ниже. скидываем счетчик в ноль чтобы не делать больше селекта
+				m_count_json_stat = 0; // Р’СЃРµ Р·Р°РїРёСЃРё Р±СѓРґСѓС‚ СѓРґР°Р»РµРЅС‹ РЅРёР¶Рµ. СЃРєРёРґС‹РІР°РµРј СЃС‡РµС‚С‡РёРє РІ РЅРѕР»СЊ С‡С‚РѕР±С‹ РЅРµ РґРµР»Р°С‚СЊ Р±РѕР»СЊС€Рµ СЃРµР»РµРєС‚Р°
 			else
-				m_count_json_stat = 1; // Записи еще возможно есть - через минуту пробуем снова.
+				m_count_json_stat = 1; // Р—Р°РїРёСЃРё РµС‰Рµ РІРѕР·РјРѕР¶РЅРѕ РµСЃС‚СЊ - С‡РµСЂРµР· РјРёРЅСѓС‚Сѓ РїСЂРѕР±СѓРµРј СЃРЅРѕРІР°.
 			if (!l_json_array_id.empty())
 			{
 				CFlyLock(m_cs);
-				// Отметим факт пересылки статистики на сервер
+				// РћС‚РјРµС‚РёРј С„Р°РєС‚ РїРµСЂРµСЃС‹Р»РєРё СЃС‚Р°С‚РёСЃС‚РёРєРё РЅР° СЃРµСЂРІРµСЂ
 				m_delete_statistic_json.init(m_flySQLiteDB, "delete from stat_db.fly_statistic where id=?");
 				sqlite3_transaction l_trans(m_flySQLiteDB, l_json_array_id.size() > 1);
 				// "update stat_db.fly_statistic set flush_time = strftime('%s','now','localtime') where id=?"));
@@ -1528,7 +1556,7 @@ bool CFlylinkDBManager::is_virus_bot(const string& p_nick, int64_t p_share, cons
 //========================================================================================================
 int CFlylinkDBManager::calc_antivirus_flag(const string& p_nick, const boost::asio::ip::address_v4& p_ip4, int64_t p_share, string& p_virus_path)
 {
-	CFlyLock(m_cs); // TODO без лока падаем
+	CFlyLock(m_cs); // TODO Р±РµР· Р»РѕРєР° РїР°РґР°РµРј
 	int l_result = 0;
 	try
 	{
@@ -1650,7 +1678,7 @@ int CFlylinkDBManager::sync_antivirus_db(const string& p_antivirus_db, const uin
 	if (BOOLSETTING(AUTOUPDATE_ANTIVIRUS_DB))
 	{
 		CFlyBusy l_disable_log(g_DisableSQLtrace);
-		CFlyLock(m_cs); // TODO - Вернул лок - не понятно почему-то иногда падает
+		CFlyLock(m_cs); // TODO - Р’РµСЂРЅСѓР» Р»РѕРє - РЅРµ РїРѕРЅСЏС‚РЅРѕ РїРѕС‡РµРјСѓ-С‚Рѕ РёРЅРѕРіРґР° РїР°РґР°РµС‚
 #ifdef _DEBUG
 		std::unordered_set<string> l_dup_nick_ip;
 #endif
@@ -1788,7 +1816,7 @@ int64_t CFlylinkDBManager::get_registry_variable_int64(eTypeSegment p_TypeSegmen
 //========================================================================================================
 void CFlylinkDBManager::load_registry(CFlyRegistryMap& p_values, eTypeSegment p_Segment)
 {
-	CFlyLock(m_cs); // Убирать нельзя - падаем  SQLite - load_registry: library routine called out of sequence
+	CFlyLock(m_cs); // РЈР±РёСЂР°С‚СЊ РЅРµР»СЊР·СЏ - РїР°РґР°РµРј  SQLite - load_registry: library routine called out of sequence
 	try
 	{
 		m_get_registry.init(m_flySQLiteDB, "select key,val_str,val_number from fly_registry where segment=? order by rowid")->bind(1, p_Segment);
@@ -2151,7 +2179,7 @@ void CFlylinkDBManager::delete_torrent_resume(const libtorrent::sha1_hash& p_sha
 		}
 		else
 		{
-			dcassert(0); // Зовем второй раз удаление - не хорошо
+			dcassert(0); // Р—РѕРІРµРј РІС‚РѕСЂРѕР№ СЂР°Р· СѓРґР°Р»РµРЅРёРµ - РЅРµ С…РѕСЂРѕС€Рѕ
 		}
 	}
 	catch (const database_error& e)
@@ -2269,7 +2297,7 @@ void CFlylinkDBManager::save_transfer_history(bool p_is_torrent, eTypeTransfer p
 			                               "insert into transfer_db.fly_transfer_file_torrent (day,type,stamp,path,size,sha1) "
 			                               "values(strftime('%s','now','localtime')/60/60/24,?,?,?,?,?)");
 			m_insert_transfer_torrent->bind(1, p_type);
-			m_insert_transfer_torrent->bind(2, p_item->getTime());
+			m_insert_transfer_torrent->bind(2, static_cast<long long>(p_item->getTime()));
 			m_insert_transfer_torrent->bind(3, p_item->getTarget(), SQLITE_STATIC);
 			m_insert_transfer_torrent->bind(4, p_item->getSize());
 			if (!p_item->m_sha1.is_all_zeros())
@@ -2440,7 +2468,7 @@ int32_t CFlylinkDBManager::load_queue()
 					string l_target;
 					try
 					{
-						l_target = QueueManager::checkTarget(l_tgt, l_size, false); // Валидация не проводить - в базе уже храниться хорошо
+						l_target = QueueManager::checkTarget(l_tgt, l_size, false); // Р’Р°Р»РёРґР°С†РёСЏ РЅРµ РїСЂРѕРІРѕРґРёС‚СЊ - РІ Р±Р°Р·Рµ СѓР¶Рµ С…СЂР°РЅРёС‚СЊСЃСЏ С…РѕСЂРѕС€Рѕ
 						if (l_target.empty())
 						{
 							dcassert(0);
@@ -2497,7 +2525,7 @@ int32_t CFlylinkDBManager::load_queue()
 						const auto i = l_tempTarget.rfind(PATH_SEPARATOR);
 						// the check of npos must be first: the difference of the sizes is
 						// calculated with the unsigned type
-						if (i == string::npos || l_tempTarget.length() - i >= MAX_PATH) // Имя файла больше MAX_PATH - обрежем
+						if (i == string::npos || l_tempTarget.length() - i >= MAX_PATH) // РРјСЏ С„Р°Р№Р»Р° Р±РѕР»СЊС€Рµ MAX_PATH - РѕР±СЂРµР¶РµРј
 						{
 							string l_file_name = Util::getFileName(l_tempTarget);
 							dcassert(l_file_name.length() >= MAX_PATH);
@@ -2512,14 +2540,14 @@ int32_t CFlylinkDBManager::load_queue()
 					const uint8_t l_maxSegments = uint8_t(l_q.getint(9));
 					const int64_t l_ID = l_q.getint64(0);
 					m_queue_id = std::max(m_queue_id, l_ID);
-					QueueItemPtr qi = QueueManager::FileQueue::find_target(l_target); //TODO после отказа от конвертации XML варианта очереди можно удалить
+					QueueItemPtr qi = QueueManager::FileQueue::find_target(l_target); //TODO РїРѕСЃР»Рµ РѕС‚РєР°Р·Р° РѕС‚ РєРѕРЅРІРµСЂС‚Р°С†РёРё XML РІР°СЂРёР°РЅС‚Р° РѕС‡РµСЂРµРґРё РјРѕР¶РЅРѕ СѓРґР°Р»РёС‚СЊ
 					if (!qi)
 					{
 						qi = QueueManager::g_fileQueue.add(l_ID, l_target, l_size, Flags::MaskType(l_flags), l_p,
 						                                   l_q.getint(8) != 0,
 						                                   l_tempTarget,
 						                                   l_added, l_tthRoot, std::max((uint8_t)1, l_maxSegments));
-						if (qi) // Возможны дубли
+						if (qi) // Р’РѕР·РјРѕР¶РЅС‹ РґСѓР±Р»Рё
 						{
 							dcassert(qi->isDirtyAll() == false);
 							qi->setDirty(false);
@@ -2559,14 +2587,14 @@ int32_t CFlylinkDBManager::load_queue()
 			// if (!l_sources_map.empty())
 			{
 				// dcassert(l_sources_map.empty());
-				// Удаление пока не делаем
+				// РЈРґР°Р»РµРЅРёРµ РїРѕРєР° РЅРµ РґРµР»Р°РµРј
 				//for (auto i = l_sources_map.cbegin(); i != l_sources_map.cend(); ++i)
 				//{
 				//  delete_queue_sourcesL(i->first);
 				//}
 			}
 			{
-				// TODO - есть отдельный метод
+				// TODO - РµСЃС‚СЊ РѕС‚РґРµР»СЊРЅС‹Р№ РјРµС‚РѕРґ
 				CFlyLock(m_cs);
 				sqlite3_transaction l_trans(m_flySQLiteDB, l_bad_targets.size() > 1);
 				for (auto i = l_bad_targets.cbegin(); i != l_bad_targets.cend(); ++i)
@@ -2594,13 +2622,13 @@ void CFlylinkDBManager::add_sourceL(const QueueItemPtr& p_QueueItem, const CID& 
 	dcassert(!p_cid.isZero());
 	if (!p_cid.isZero())
 	{
-		UserPtr l_user = ClientManager::createUser(p_cid, p_nick, p_hub_id); // Создаем юзера в любом случае - http://www.fly-server.ru/2012/09/flylinkdc-r502-beta59.html
+		UserPtr l_user = ClientManager::createUser(p_cid, p_nick, p_hub_id); // РЎРѕР·РґР°РµРј СЋР·РµСЂР° РІ Р»СЋР±РѕРј СЃР»СѓС‡Р°Рµ - http://www.fly-server.ru/2012/09/flylinkdc-r502-beta59.html
 		bool wantConnection = false;
 		try
 		{
 			CFlyLock(*QueueItem::g_cs);
 			//TODO- LOCK ??      QueueManager::LockFileQueueShared l_fileQueue;
-			wantConnection = QueueManager::addSourceL(p_QueueItem, l_user, 0, true) && l_user->isOnline(); // Добавить флаг ускоренной загрузки первый раз.
+			wantConnection = QueueManager::addSourceL(p_QueueItem, l_user, 0, true) && l_user->isOnline(); // Р”РѕР±Р°РІРёС‚СЊ С„Р»Р°Рі СѓСЃРєРѕСЂРµРЅРЅРѕР№ Р·Р°РіСЂСѓР·РєРё РїРµСЂРІС‹Р№ СЂР°Р·.
 			g_count_queue_source++;
 		}
 		catch (const Exception&)
@@ -2625,7 +2653,7 @@ void CFlylinkDBManager::delete_queue_sourcesL(const int64_t p_id)
 {
 	dcassert(p_id);
 	m_del_fly_queue_source.init(m_flySQLiteDB, "delete from fly_queue_source where fly_queue_id=?");
-	// TODO - сделать апдейт поля-флажка + фильтр + фоновая зачистка
+	// TODO - СЃРґРµР»Р°С‚СЊ Р°РїРґРµР№С‚ РїРѕР»СЏ-С„Р»Р°Р¶РєР° + С„РёР»СЊС‚СЂ + С„РѕРЅРѕРІР°СЏ Р·Р°С‡РёСЃС‚РєР°
 	m_del_fly_queue_source->bind(1, p_id);
 	m_del_fly_queue_source->executenonquery();
 }
@@ -2769,7 +2797,7 @@ void CFlylinkDBManager::merge_queue_sub_itemsL(QueueItemPtr& p_QueueItem, int64_
 				l_sql_source->bind(2, l_cid.data(), 24, SQLITE_TRANSIENT);
 				l_sql_source->bind(3, l_user->getLastNick(), SQLITE_TRANSIENT);
 				l_sql_source->bind(4, l_user->getHubID());
-				l_sql_source->executenonquery(); // TODO - копипаст
+				l_sql_source->executenonquery(); // TODO - РєРѕРїРёРїР°СЃС‚
 #ifdef _DEBUG
 				//                  LogManager::message("[CFlylinkDBManager::merge_queue_itemL] insert into fly_queue_source CID = "
 				//                                                     + l_cid.toBase32() + " nick = " + l_user->getLastNick(),true
@@ -2802,7 +2830,7 @@ bool CFlylinkDBManager::merge_queue_itemL(QueueItemPtr& p_QueueItem)
 		{
 			if (p_QueueItem->isDirtySource())
 			{
-				// Источники писали в базу - есть что удалять?
+				// РСЃС‚РѕС‡РЅРёРєРё РїРёСЃР°Р»Рё РІ Р±Р°Р·Сѓ - РµСЃС‚СЊ С‡С‚Рѕ СѓРґР°Р»СЏС‚СЊ?
 #ifdef _DEBUG
 //				LogManager::message("delete_queue_sourcesL(l_id) l_id = " + Util::toString(l_id),true);
 #endif
@@ -2908,7 +2936,7 @@ bool CFlylinkDBManager::merge_queue_itemL(QueueItemPtr& p_QueueItem)
 					p_sql->bind(2, p_qitem->getSize());
 					p_sql->bind(3, int(p_qitem->getPriority()));
 					p_sql->bind(4, p_qitem->getSectionString(), SQLITE_TRANSIENT);
-					p_sql->bind(5, p_qitem->getAdded());
+					p_sql->bind(5, static_cast<long long>(p_qitem->getAdded()));
 					p_sql->bind(6, p_qitem->getTTH().data, 24, SQLITE_TRANSIENT);
 					p_sql->bind(7, p_qitem->getDownloadedBytes() > 0 ? p_qitem->getTempTargetConst() : BaseUtil::emptyString, SQLITE_TRANSIENT);
 					p_sql->bind(8, p_qitem->getAutoPriority());
@@ -3051,7 +3079,7 @@ bool CFlylinkDBManager::load_last_ip_and_user_stat(uint32_t p_hub_id, const stri
 #ifdef FLYLINKDC_USE_LASTIP_CACHE
 		CFlyFastLock(m_last_ip_cs);
 		auto l_find_cache_item = m_last_ip_cache.find(p_hub_id);
-		if (l_find_cache_item == m_last_ip_cache.end()) // Хаб первый раз? (TODO - добавить задержку на кол-во запросов. если больше N - выполнить пакетную загрузку)
+		if (l_find_cache_item == m_last_ip_cache.end()) // РҐР°Р± РїРµСЂРІС‹Р№ СЂР°Р·? (TODO - РґРѕР±Р°РІРёС‚СЊ Р·Р°РґРµСЂР¶РєСѓ РЅР° РєРѕР»-РІРѕ Р·Р°РїСЂРѕСЃРѕРІ. РµСЃР»Рё Р±РѕР»СЊС€Рµ N - РІС‹РїРѕР»РЅРёС‚СЊ РїР°РєРµС‚РЅСѓСЋ Р·Р°РіСЂСѓР·РєСѓ)
 		{
 			auto& l_cache_item = m_last_ip_cache[p_hub_id];
 			m_select_all_last_ip_and_message_count.init(m_flySQLiteDB,
@@ -3069,7 +3097,7 @@ bool CFlylinkDBManager::load_last_ip_and_user_stat(uint32_t p_hub_id, const stri
 				l_cache_item.insert(std::make_pair(l_q.getstring(2), l_item));
 			}
 		}
-		auto& l_hub_cache = m_last_ip_cache[p_hub_id]; // TODO - убрать лишний поиск. его нашли уже выше
+		auto& l_hub_cache = m_last_ip_cache[p_hub_id]; // TODO - СѓР±СЂР°С‚СЊ Р»РёС€РЅРёР№ РїРѕРёСЃРє. РµРіРѕ РЅР°С€Р»Рё СѓР¶Рµ РІС‹С€Рµ
 		const auto& l_cache_nick_item = l_hub_cache.find(p_nick);
 		if (l_cache_nick_item != l_hub_cache.end())
 		{
@@ -3166,10 +3194,10 @@ bool CFlylinkDBManager::load_ratio(uint32_t p_hub_id, const string& p_nick, CFly
 	bool l_res = false;
 	try
 	{
-		if (!p_last_ip.is_unspecified()) // Если нет в таблице user_db.user_info, в fly_ratio можно не ходить - там ничего нет
+		if (!p_last_ip.is_unspecified()) // Р•СЃР»Рё РЅРµС‚ РІ С‚Р°Р±Р»РёС†Рµ user_db.user_info, РІ fly_ratio РјРѕР¶РЅРѕ РЅРµ С…РѕРґРёС‚СЊ - С‚Р°Рј РЅРёС‡РµРіРѕ РЅРµС‚
 		{
-			CFlyLock(m_cs); // TODO - убирать нельзя падаем https://drdump.com/Problem.aspx?ProblemID=118720
-			m_select_ratio_load.init(m_flySQLiteDB, "select upload,download,(select name from fly_dic where id = dic_ip) " // TODO перевести на хранение IP как числа?
+			CFlyLock(m_cs); // TODO - СѓР±РёСЂР°С‚СЊ РЅРµР»СЊР·СЏ РїР°РґР°РµРј https://drdump.com/Problem.aspx?ProblemID=118720
+			m_select_ratio_load.init(m_flySQLiteDB, "select upload,download,(select name from fly_dic where id = dic_ip) " // TODO РїРµСЂРµРІРµСЃС‚Рё РЅР° С…СЂР°РЅРµРЅРёРµ IP РєР°Рє С‡РёСЃР»Р°?
 			                         "from fly_ratio where dic_nick=(select id from fly_dic where name=? and dic=2) and dic_hub=? ");
 			m_select_ratio_load->bind(1, p_nick, SQLITE_TRANSIENT);
 			m_select_ratio_load->bind(2, p_hub_id);
@@ -3178,7 +3206,7 @@ bool CFlylinkDBManager::load_ratio(uint32_t p_hub_id, const string& p_nick, CFly
 			while (l_q.read())
 			{
 				l_ip_from_ratio = l_q.getstring(2);
-				// dcassert(!l_ip_from_ratio.empty()); // TODO - сделать зачистку таких
+				// dcassert(!l_ip_from_ratio.empty()); // TODO - СЃРґРµР»Р°С‚СЊ Р·Р°С‡РёСЃС‚РєСѓ С‚Р°РєРёС…
 				if (!l_ip_from_ratio.empty())
 				{
 					boost::system::error_code ec;
@@ -3260,11 +3288,11 @@ void CFlylinkDBManager::store_all_ratio_and_last_ip(uint32_t p_hub_id,
 		dcassert(!p_nick.empty());
 		const bool l_is_exist_map = p_user_ratio.getUploadDownloadMap() && !p_user_ratio.getUploadDownloadMap()->empty();
 		const int64_t l_dic_nick = get_dic_idL(p_nick, e_DIC_NICK, true);
-		// Транзакции делать нельзя
+		// РўСЂР°РЅР·Р°РєС†РёРё РґРµР»Р°С‚СЊ РЅРµР»СЊР·СЏ
 		// sqlite3_transaction l_trans_insert(m_flySQLiteDB, p_user_ratio.getUploadDownloadMap()->size() > 1);
 		m_update_ratio.init(m_flySQLiteDB, "update fly_ratio set upload=?,download=? where dic_ip=? and dic_nick=? and dic_hub=?");
 		m_insert_ratio.init(m_flySQLiteDB, "insert or replace into fly_ratio(upload,download,dic_ip,dic_nick,dic_hub) values(?,?,?,?,?)");
-		// TODO провести конвертацию в другой формат и файл БД + отказаться от DIC
+		// TODO РїСЂРѕРІРµСЃС‚Рё РєРѕРЅРІРµСЂС‚Р°С†РёСЋ РІ РґСЂСѓРіРѕР№ С„РѕСЂРјР°С‚ Рё С„Р°Р№Р» Р‘Р” + РѕС‚РєР°Р·Р°С‚СЊСЃСЏ РѕС‚ DIC
 		m_update_ratio->bind(4, l_dic_nick);
 		m_update_ratio->bind(5, p_hub_id);
 		int64_t l_last_ip_id = 0;
@@ -3274,9 +3302,9 @@ void CFlylinkDBManager::store_all_ratio_and_last_ip(uint32_t p_hub_id,
 			{
 				l_last_ip_id = get_dic_idL(boost::asio::ip::address_v4(i->first).to_string(), e_DIC_IP, true);
 				dcassert(i->second.get_upload() != 0 || i->second.get_download() != 0);
-				if (l_last_ip_id &&  // Коннект еще не наступил - не пишем в базу 0
+				if (l_last_ip_id &&  // РљРѕРЅРЅРµРєС‚ РµС‰Рµ РЅРµ РЅР°СЃС‚СѓРїРёР» - РЅРµ РїРёС€РµРј РІ Р±Р°Р·Сѓ 0
 				        i->second.is_dirty() &&
-				        (i->second.get_upload() != 0 || i->second.get_download() != 0)) // Если все по нулям - тоже странно
+				        (i->second.get_upload() != 0 || i->second.get_download() != 0)) // Р•СЃР»Рё РІСЃРµ РїРѕ РЅСѓР»СЏРј - С‚РѕР¶Рµ СЃС‚СЂР°РЅРЅРѕ
 				{
 					store_all_ratio_internal(p_hub_id, l_dic_nick, l_last_ip_id, i->second.get_upload(), i->second.get_download());
 					i->second.reset_dirty();
@@ -3289,7 +3317,7 @@ void CFlylinkDBManager::store_all_ratio_and_last_ip(uint32_t p_hub_id,
 			store_all_ratio_internal(p_hub_id, l_dic_nick, l_last_ip_id, p_user_ratio.get_upload(), p_user_ratio.get_download());
 			p_user_ratio.reset_dirty();
 		}
-		// Иначе фиксируем только последний IP и cчетчик мессаг
+		// РРЅР°С‡Рµ С„РёРєСЃРёСЂСѓРµРј С‚РѕР»СЊРєРѕ РїРѕСЃР»РµРґРЅРёР№ IP Рё cС‡РµС‚С‡РёРє РјРµСЃСЃР°Рі
 		if (p_is_last_ip_dirty || p_is_message_count_dirty)
 		{
 			update_last_ip_deferredL(p_hub_id, p_nick, p_message_count, p_last_ip, p_is_sql_not_found,
@@ -3351,7 +3379,7 @@ void CFlylinkDBManager::flush_all_last_ip_and_message_count()
 					{
 #ifdef _DEBUG
 						{
-							// Проверим что данные не затираются
+							// РџСЂРѕРІРµСЂРёРј С‡С‚Рѕ РґР°РЅРЅС‹Рµ РЅРµ Р·Р°С‚РёСЂР°СЋС‚СЃСЏ
 							m_check_message_count.init(m_flySQLiteDB,
 							"select message_count from user_db.user_info where nick=? and dic_hub=?");
 							sqlite3_command* l_sql_command = m_check_message_count.get();
@@ -3368,7 +3396,7 @@ void CFlylinkDBManager::flush_all_last_ip_and_message_count()
 									" new_message_count = " + Util::toString(i->second.m_message_count) +
 									" sqlite_message_count = " + Util::toString(l_message_count)
 									         );
-									// В базе оказалось знаение больше чем пишется - не затираем его нужно разбираться когда так получается
+									// Р’ Р±Р°Р·Рµ РѕРєР°Р·Р°Р»РѕСЃСЊ Р·РЅР°РµРЅРёРµ Р±РѕР»СЊС€Рµ С‡РµРј РїРёС€РµС‚СЃСЏ - РЅРµ Р·Р°С‚РёСЂР°РµРј РµРіРѕ РЅСѓР¶РЅРѕ СЂР°Р·Р±РёСЂР°С‚СЊСЃСЏ РєРѕРіРґР° С‚Р°Рє РїРѕР»СѓС‡Р°РµС‚СЃСЏ
 									i->second.m_is_item_dirty = false;
 									continue;
 								}
@@ -3549,7 +3577,7 @@ void CFlylinkDBManager::update_last_ip_deferredL(uint32_t p_hub_id, const string
 			if (p_is_sql_not_found == true || m_update_last_ip.sqlite3_changes() == 0)
 			{
 				boost::asio::ip::address_v4 l_ip_from_db;
-				// Проверим наличие в базе записи
+				// РџСЂРѕРІРµСЂРёРј РЅР°Р»РёС‡РёРµ РІ Р±Р°Р·Рµ Р·Р°РїРёСЃРё
 				{
 					m_select_last_ip.init(m_flySQLiteDB,
 					                      "select last_ip from user_db.user_info where nick=? and dic_hub=?");
@@ -3732,7 +3760,7 @@ void CFlylinkDBManager::clean_fly_hash_blockL()
 {
 	CFlyLogFile l_log("HashTable cleanup");
 	l_log.log(m_flySQLiteDB.executenonquery("delete from fly_hash_block where tth_id not in(select tth_id from fly_file)"));
-	// TODO - Версия 2 delete from fly_hash_block where not exists (select 1 from fly_file ff where ff.tth_id = fly_hash_block.tth_id)
+	// TODO - Р’РµСЂСЃРёСЏ 2 delete from fly_hash_block where not exists (select 1 from fly_file ff where ff.tth_id = fly_hash_block.tth_id)
 }
 //========================================================================================================
 size_t CFlylinkDBManager::get_count_folders()
@@ -3763,7 +3791,7 @@ void CFlylinkDBManager::sweep_db()
 			l_trans.commit();
 			}
 			*/
-			// Зачищаем мусорок, который остался в файлах.
+			// Р—Р°С‡РёС‰Р°РµРј РјСѓСЃРѕСЂРѕРє, РєРѕС‚РѕСЂС‹Р№ РѕСЃС‚Р°Р»СЃСЏ РІ С„Р°Р№Р»Р°С….
 			{
 				const char* l_clean_file = "delete from fly_file where not exists (select * from fly_hash_block fhb where fly_file.tth_id=fhb.tth_id)";
 				CFlyLogFile l_log(l_clean_file);
@@ -3805,6 +3833,7 @@ void CFlylinkDBManager::prepare_scan_folder(const tstring& p_path)
 {
 	if (!ClientManager::isBeforeShutdown())
 	{
+#ifdef _WIN32
 		auto fData = std::make_unique<WIN32_FIND_DATA >();
 		dcassert(p_path[p_path.size() - 1] == L'\\');
 		HANDLE hFind = FindFirstFileEx(File::formatPath((p_path + _T('*'))).c_str(),
@@ -3850,6 +3879,41 @@ void CFlylinkDBManager::prepare_scan_folder(const tstring& p_path)
 			while (!ClientManager::isBeforeShutdown() && FindNextFile(hFind, &(*fData)));
 			FindClose(hFind);
 		}
+#else
+		const string l_base_path = Text::fromT(p_path);
+		for (FileFindIter i(Text::toT(l_base_path)); i != FileFindIter::end; ++i)
+		{
+			if (ClientManager::isBeforeShutdown())
+				break;
+			const FileFindIter::DirData& d = *i;
+			if (!d.isDirectory())
+				continue;
+			const tstring l_folder_name = Text::toT(d.getFileName());
+			if (l_folder_name == Util::m_dotT || l_folder_name == Util::m_dot_dotT)
+				continue;
+			if (d.isHidden() || d.isLink() || d.isSystem() || d.isTemporary() || d.isVirtual())
+				continue;
+			string l_full_path = l_base_path;
+			if (!l_full_path.empty() && l_full_path.back() != '/')
+				l_full_path += '/';
+			l_full_path += d.getFileName() + '/';
+			if (Util::checkForbidenFolders(l_full_path) == false)
+			{
+				const string l_lower_full_path = Text::toLower(l_full_path);
+				bool l_is_not_exists = false;
+				{
+					CFlyFastLock(m_path_cache_cs);
+					l_is_not_exists = m_path_cache.find(l_lower_full_path) == m_path_cache.end();
+				}
+				if (l_is_not_exists)
+				{
+					CFlyLock(m_cs);
+					create_path_idL(l_lower_full_path, true);
+				}
+				prepare_scan_folder(Text::toT(l_full_path));
+			}
+		}
+#endif
 	}
 }
 //========================================================================================================
@@ -3861,11 +3925,11 @@ void CFlylinkDBManager::scan_path(CFlyDirItemArray& p_directories)
 		CFlyLogFile log(STRING(SCAN_DIR));
 		try
 		{
-			// Тут транзакцию нелья - работаем без блокировки
+			// РўСѓС‚ С‚СЂР°РЅР·Р°РєС†РёСЋ РЅРµР»СЊСЏ - СЂР°Р±РѕС‚Р°РµРј Р±РµР· Р±Р»РѕРєРёСЂРѕРІРєРё
 			// sqlite3_transaction l_trans(m_flySQLiteDB, p_directories.size() > 1);
 			for (auto j = p_directories.begin(); j != p_directories.end(); ++j)
 			{
-				prepare_scan_folder(Text::toT(j->m_path)); // TODO - хранить сразу в tstring и отдавать туда ID каталога?
+				prepare_scan_folder(Text::toT(j->m_path)); // TODO - С…СЂР°РЅРёС‚СЊ СЃСЂР°Р·Сѓ РІ tstring Рё РѕС‚РґР°РІР°С‚СЊ С‚СѓРґР° ID РєР°С‚Р°Р»РѕРіР°?
 			}
 			//l_trans.commit();
 		}
@@ -3880,9 +3944,9 @@ void CFlylinkDBManager::load_path_cache()
 {
 	m_convert_ftype_stop_key = 0;
 	
-	/* Отрубаем загрузку всех каталогов пачкой - тупит на грязной базе
+	/* РћС‚СЂСѓР±Р°РµРј Р·Р°РіСЂСѓР·РєСѓ РІСЃРµС… РєР°С‚Р°Р»РѕРіРѕРІ РїР°С‡РєРѕР№ - С‚СѓРїРёС‚ РЅР° РіСЂСЏР·РЅРѕР№ Р±Р°Р·Рµ
 	    CFlyLogFile log(STRING(RELOAD_DIR));
-	    // CFlyLock(m_cs); // попробуем еще раз отключить лок - хотя раньше тут падали https://drdump.com/Problem.aspx?ProblemID=118720
+	    // CFlyLock(m_cs); // РїРѕРїСЂРѕР±СѓРµРј РµС‰Рµ СЂР°Р· РѕС‚РєР»СЋС‡РёС‚СЊ Р»РѕРє - С…РѕС‚СЏ СЂР°РЅСЊС€Рµ С‚СѓС‚ РїР°РґР°Р»Рё https://drdump.com/Problem.aspx?ProblemID=118720
 	    {
 	        CFlyFastLock(m_path_cache_cs);
 	        m_path_cache.clear();
@@ -3891,7 +3955,7 @@ void CFlylinkDBManager::load_path_cache()
 	    {
 	        m_load_path_cache.init(m_flySQLiteDB,
 	                               "select id,name,(select count(*) from fly_file where dic_path = fly_path.id and (media_audio is not null or media_video is not null)) cnt_mediainfo from fly_path");
-	        // Версия 2
+	        // Р’РµСЂСЃРёСЏ 2
 	        // select id,name,(select 1 from fly_file where dic_path = fly_path.id and (media_audio is not null or media_video is not null) limit 1) cnt_mediainfo from fly_path
 	        sqlite3_reader l_q = m_load_path_cache->executereader();
 	        CFlyFastLock(m_path_cache_cs);
@@ -3958,7 +4022,7 @@ int64_t CFlylinkDBManager::create_path_idL(const string& p_path, bool p_is_skip_
 //========================================================================================================
 int64_t CFlylinkDBManager::find_path_id(const string& p_path)
 {
-	// Этот запрос должен всегда возвращать пустоту
+	// Р­С‚РѕС‚ Р·Р°РїСЂРѕСЃ РґРѕР»Р¶РµРЅ РІСЃРµРіРґР° РІРѕР·РІСЂР°С‰Р°С‚СЊ РїСѓСЃС‚РѕС‚Сѓ
 	m_get_path_id.init(m_flySQLiteDB, "select id from fly_path where name=?;");
 	m_get_path_id->bind(1, p_path, SQLITE_STATIC);
 	const int64_t l_last_path_id = m_get_path_id->executeint64_no_throw();
@@ -4055,9 +4119,9 @@ void CFlylinkDBManager::load_dir(int64_t p_path_id, CFlyDirMap& p_dir_map, bool 
 			l_sql = m_load_dir_sql_without_mediainfo.get_sql();
 		}
 		l_sql->bind(1, p_path_id);
-		// TODO - если каталог не содержит инфы - не забирать колонки из базы
-		// Для реализации нужно еще одно поле - флаг в таблице fly_path
-		// Пока не понятно как его актуализацировать
+		// TODO - РµСЃР»Рё РєР°С‚Р°Р»РѕРі РЅРµ СЃРѕРґРµСЂР¶РёС‚ РёРЅС„С‹ - РЅРµ Р·Р°Р±РёСЂР°С‚СЊ РєРѕР»РѕРЅРєРё РёР· Р±Р°Р·С‹
+		// Р”Р»СЏ СЂРµР°Р»РёР·Р°С†РёРё РЅСѓР¶РЅРѕ РµС‰Рµ РѕРґРЅРѕ РїРѕР»Рµ - С„Р»Р°Рі РІ С‚Р°Р±Р»РёС†Рµ fly_path
+		// РџРѕРєР° РЅРµ РїРѕРЅСЏС‚РЅРѕ РєР°Рє РµРіРѕ Р°РєС‚СѓР°Р»РёР·Р°С†РёСЂРѕРІР°С‚СЊ
 		sqlite3_reader l_q = l_sql->executereader();
 		bool l_calc_ftype = false;
 		while (l_q.read())
@@ -4085,9 +4149,9 @@ void CFlylinkDBManager::load_dir(int64_t p_path_id, CFlyDirMap& p_dir_map, bool 
 			{
 				l_info.m_ftype = char(Search::TypeModes(l_ftype));
 			}
-			if (!p_is_no_mediainfo) // Подсказка из кэша каталога.
+			if (!p_is_no_mediainfo) // РџРѕРґСЃРєР°Р·РєР° РёР· РєСЌС€Р° РєР°С‚Р°Р»РѕРіР°.
 			{
-				const string& l_audio = l_q.getstring(11); // TODO вытащить длительность в отдельный атрибут "4mn 26s | MPEG, 2.0, 128 Kbps"
+				const string& l_audio = l_q.getstring(11); // TODO РІС‹С‚Р°С‰РёС‚СЊ РґР»РёС‚РµР»СЊРЅРѕСЃС‚СЊ РІ РѕС‚РґРµР»СЊРЅС‹Р№ Р°С‚СЂРёР±СѓС‚ "4mn 26s | MPEG, 2.0, 128 Kbps"
 				const string& l_video = l_q.getstring(10);
 				if (!l_audio.empty() || !l_video.empty())
 				{
@@ -4110,10 +4174,10 @@ void CFlylinkDBManager::load_dir(int64_t p_path_id, CFlyDirMap& p_dir_map, bool 
 			(void)l_is_tth_ok;
 			dcassert(l_info.m_tth != TTHValue());
 		}
-		// тормозит...
+		// С‚РѕСЂРјРѕР·РёС‚...
 		if (l_calc_ftype && m_convert_ftype_stop_key < 200)
 		{
-			// TODO - вынести в отедльный метод
+			// TODO - РІС‹РЅРµСЃС‚Рё РІ РѕС‚РµРґР»СЊРЅС‹Р№ РјРµС‚РѕРґ
 			CFlyLock(m_cs);
 			m_set_ftype.init(m_flySQLiteDB, "update fly_file set ftype=? where name=? and dic_path=? and ftype=-1");
 			sqlite3_transaction l_trans(m_flySQLiteDB, p_dir_map.size() > 1);
@@ -4162,8 +4226,8 @@ bool CFlylinkDBManager::check_tth(const string& p_fname, int64_t p_path_id,
 		m_check_tth_sql.init(m_flySQLiteDB,
 		                     "select size,stamp,tth from fly_file ff,fly_hash_block fhb where "
 		                     "fhb.tth_id=ff.tth_id and ff.name=? and ff.dic_path=?");
-		// TODO - тут индекс по tth_id не мешается?
-		// Протестировать и забрать tth из fly_hash_block подзапросом
+		// TODO - С‚СѓС‚ РёРЅРґРµРєСЃ РїРѕ tth_id РЅРµ РјРµС€Р°РµС‚СЃСЏ?
+		// РџСЂРѕС‚РµСЃС‚РёСЂРѕРІР°С‚СЊ Рё Р·Р°Р±СЂР°С‚СЊ tth РёР· fly_hash_block РїРѕРґР·Р°РїСЂРѕСЃРѕРј
 		//
 		dcassert(p_fname == Text::toLower(p_fname));
 		m_check_tth_sql->bind(1, p_fname, SQLITE_STATIC);
@@ -4244,7 +4308,7 @@ bool CFlylinkDBManager::get_tree(const TTHValue& p_root, TigerTree& p_tt, int64_
 				return true;
 			}
 		}
-		CFlyLock(m_cs); // TODO - ниже идут только селекты - может он не нужен
+		CFlyLock(m_cs); // TODO - РЅРёР¶Рµ РёРґСѓС‚ С‚РѕР»СЊРєРѕ СЃРµР»РµРєС‚С‹ - РјРѕР¶РµС‚ РѕРЅ РЅРµ РЅСѓР¶РµРЅ
 		m_get_tree.init(m_flySQLiteDB, "select tiger_tree,file_size,block_size from fly_hash_block where tth=?");
 		m_get_tree->bind(1, p_root.data, 24, SQLITE_STATIC);
 		sqlite3_reader l_q = m_get_tree->executereader();
@@ -4255,7 +4319,7 @@ bool CFlylinkDBManager::get_tree(const TTHValue& p_root, TigerTree& p_tt, int64_
 			if (p_block_size == 0)
 				p_block_size = TigerTree::getMaxBlockSize(l_file_size);
 				
-			if (l_file_size <= MIN_BLOCK_SIZE) // TODO - тут возможно этого делать нельзя.
+			if (l_file_size <= MIN_BLOCK_SIZE) // TODO - С‚СѓС‚ РІРѕР·РјРѕР¶РЅРѕ СЌС‚РѕРіРѕ РґРµР»Р°С‚СЊ РЅРµР»СЊР·СЏ.
 			{
 				CFlyFastLock(g_tth_cache_cs);
 				p_tt = TigerTree(l_file_size, p_block_size, p_root);
@@ -4405,7 +4469,7 @@ void CFlylinkDBManager::flush_hash()
 				const int64_t l_tth_id = merge_fileL(l_path, l_name, i->second.m_time_stamp, i->second.m_tth, false, i->second.m_path_id);
 				if (i->second.m_out_media.isMedia())
 				{
-					merge_mediainfoL(l_tth_id, i->second.m_path_id, l_name, i->second.m_out_media); // Если медиаинфу расчитали - скинем ее в базу
+					merge_mediainfoL(l_tth_id, i->second.m_path_id, l_name, i->second.m_out_media); // Р•СЃР»Рё РјРµРґРёР°РёРЅС„Сѓ СЂР°СЃС‡РёС‚Р°Р»Рё - СЃРєРёРЅРµРј РµРµ РІ Р±Р°Р·Сѓ
 				}
 			}
 			l_trans.commit();
@@ -4546,7 +4610,7 @@ int64_t CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
 {
 	{
 		CFlyFastLock(g_tth_cache_cs);
-		g_tiger_tree_cache.erase(p_tt.getRoot()); // Сбросим кэш, чтобы случайно не достать старую карту.
+		g_tiger_tree_cache.erase(p_tt.getRoot()); // РЎР±СЂРѕСЃРёРј РєСЌС€, С‡С‚РѕР±С‹ СЃР»СѓС‡Р°Р№РЅРѕ РЅРµ РґРѕСЃС‚Р°С‚СЊ СЃС‚Р°СЂСѓСЋ РєР°СЂС‚Сѓ.
 	}
 	try
 	{
@@ -4562,7 +4626,7 @@ int64_t CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
 		}
 		catch (const database_error& e)
 		{
-			if (e.getError().find("UNIQUE ") != string::npos) // Вероятность этого очень маленькая..
+			if (e.getError().find("UNIQUE ") != string::npos) // Р’РµСЂРѕСЏС‚РЅРѕСЃС‚СЊ СЌС‚РѕРіРѕ РѕС‡РµРЅСЊ РјР°Р»РµРЅСЊРєР°СЏ..
 			{
 				//dcassert(0);
 				/*
@@ -4609,7 +4673,7 @@ int64_t CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
 {
     {
         CFlyFastLock(g_tth_cache_cs);
-        g_tiger_tree_cache.erase(p_tt.getRoot()); // Сбросим кэш, чтобы случайно не достать старую карту.
+        g_tiger_tree_cache.erase(p_tt.getRoot()); // РЎР±СЂРѕСЃРёРј РєСЌС€, С‡С‚РѕР±С‹ СЃР»СѓС‡Р°Р№РЅРѕ РЅРµ РґРѕСЃС‚Р°С‚СЊ СЃС‚Р°СЂСѓСЋ РєР°СЂС‚Сѓ.
     }
     try
     {
@@ -4731,7 +4795,7 @@ CFlylinkDBManager::FileStatus CFlylinkDBManager::get_status_file(const TTHValue&
 		m_TTHLevelDB.get_value(p_tth, l_status);
 		int l_result = Util::toInt(l_status);
 		dcassert(l_result >= 0 && l_result <= 7);
-		return static_cast<FileStatus>(l_result); // 1 - скачивал, 2 - был в шаре, 3 - 1+2 и то и то, 4- вирусня
+		return static_cast<FileStatus>(l_result); // 1 - СЃРєР°С‡РёРІР°Р», 2 - Р±С‹Р» РІ С€Р°СЂРµ, 3 - 1+2 Рё С‚Рѕ Рё С‚Рѕ, 4- РІРёСЂСѓСЃРЅСЏ
 	}
 	else
 	{
@@ -4748,7 +4812,7 @@ CFlylinkDBManager::FileStatus CFlylinkDBManager::get_status_file(const TTHValue&
 				l_result += l_q.getint(0);
 			}
 			dcassert(l_result >= 0 && l_result <= 3);
-			return static_cast<FileStatus>(l_result); // 1 - скачивал, 2 - был в шаре, 3 - 1+2 и то и то :)
+			return static_cast<FileStatus>(l_result); // 1 - СЃРєР°С‡РёРІР°Р», 2 - Р±С‹Р» РІ С€Р°СЂРµ, 3 - 1+2 Рё С‚Рѕ Рё С‚Рѕ :)
 		}
 		catch (const database_error& e)
 		{
@@ -4903,7 +4967,7 @@ CFlyLevelDB::~CFlyLevelDB()
 	safe_delete(m_level_db);
 	safe_delete(m_options.filter_policy);
 	safe_delete(m_options.block_cache);
-	// нельзя удалять - падаем. safe_delete(m_options.env);
+	// РЅРµР»СЊР·СЏ СѓРґР°Р»СЏС‚СЊ - РїР°РґР°РµРј. safe_delete(m_options.env);
 	// TODO - leak delete m_options.comparator;
 }
 //========================================================================================================

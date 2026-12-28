@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include "w.h"
+
 #ifdef _WIN32
 #include <processthreadsapi.h>
 #include <synchapi.h>

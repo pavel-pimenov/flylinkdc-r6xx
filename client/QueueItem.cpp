@@ -415,7 +415,7 @@ const string& QueueItem::getTempTarget()
 					File::ensureDirectory(SETTING(TEMP_DOWNLOAD_DIRECTORY));
 					const tstring l_temp_targetT = Text::toT(m_tempTarget);
 #ifndef _DEBUG
-					const auto l_marker_file = Util::getFilePath(l_temp_targetT) + _T(".flylinkdc-test-readonly-") + Util::toStringW(GET_TIME()) + _T(".tmp");
+					const auto l_marker_file = Util::getFilePath(l_temp_targetT) + _T(".flylinkdc-test-readonly-") + Util::toStringW(static_cast<int64_t>(GET_TIME())) + _T(".tmp");
 #else
 					const auto l_marker_file = Util::getFilePath(l_temp_targetT) + _T(".flylinkdc-test-readonly.tmp");
 #endif
