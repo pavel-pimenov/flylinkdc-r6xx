@@ -33,6 +33,7 @@
 - [x] Решение: для файловых операций в POSIX-порке ядра использовать `std::filesystem` (вместо Win32 API); Windows-пути остаются без изменений.
 - [x] Заменены вхождения `__int64`/`unsigned __int64` на `int64_t`/`uint64_t` во всех core-файлах (CFlylinkDBManager, ShareManager, HashManager, util_flylinkdc.h, CFlyMediaInfo, XMLParser, QueueManager, flyServer и др.); блок в `client/w.h` удалён.
 - [ ] Дальнейшие файлы: `client/File.h` (GENERIC_*, WIN32_FIND_DATA, FILETIME, HANDLE), `Client.h` (`RIP_USE_CONNECTION_AUTODETECT`), остальные Win32-вызовы (registry, shlobj, Mmsystem, winhttp, iphlpapi), `client/Util.cpp` registry/WinInet без `FLYLINKDC_USE_HTTPLIB`.
+- [x] Аудит оставшихся Win32-зависимостей в `client/` (subagent): список файлов с незащищёнными Windows include (`idna/punycode.{h,cpp}`, `HashManager.cpp` <winioctl.h>, `CompatibilityManager.cpp` (ImageHlp/psapi/iphlpapi/direct), `FlyFeatures/CProgressDlg.h`, `FlyFeatures/WinFirewall.cpp`, `WildcardsReg.h`, `cperformance.h`, `debug.cpp`), API-вызовов (FindFirstFileEx/RegOpenKeyEx/SHGetFolderPath/InternetOpen/GetModuleFileName/GetProcessMemoryInfo и др.) и порядок работ (Util.h wininet -> httplib, затем file I/O -> std::filesystem, registry -> конфиг, остальное по файлам).
 - [ ] Собрать ядро `client` нативно под Linux (CMake) и подключить к `wx-linux` (реальный чат/поиск в wx-окнах).
 ## wxWidget branch (портирование на wxWidgets)
 - [x] Создана ветка wxWidget (от master/dark-theme base).
