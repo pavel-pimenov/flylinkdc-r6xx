@@ -213,6 +213,18 @@ struct NUMBERFMT
 #define WAIT_OBJECT_0 0
 #define MB_TOPMOST 0x00040000
 #define _UI32_MAX UINT32_MAX
+#define GENERIC_READ 0x80000000
+#define GENERIC_WRITE 0x40000000
+#define FILE_ATTRIBUTE_DIRECTORY 0x10
+typedef struct _FILETIME
+{
+	DWORD LowDateTime;
+	DWORD HighDateTime;
+} FILETIME;
+typedef struct _WIN32_FIND_DATA
+{
+	DWORD dwFileAttributes;
+} WIN32_FIND_DATA;
 inline DWORD GetCurrentThreadId()
 {
 	return static_cast<DWORD>(std::hash<std::thread::id>()(std::this_thread::get_id()));

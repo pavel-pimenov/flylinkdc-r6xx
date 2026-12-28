@@ -183,11 +183,19 @@ static void ReplaceAllUriSeparatorToPathSeparator(string& p_InOutData)
 }
 static void ReplaceAllUriSeparatorToPathSeparator(wstring& p_InOutData)
 {
-	std::replace(p_InOutData.begin(), p_InOutData.end(), URI_SEPARATOR_WSTR, PATH_SEPARATOR_WSTR);
+		for (size_t l_i = 0; l_i < p_InOutData.length(); ++l_i)
+	{
+		if (p_InOutData[l_i] == URI_SEPARATOR)
+			p_InOutData[l_i] = PATH_SEPARATOR;
+	}
 }
 static void ReplaceAllPathSeparatorToUriSeparator(wstring& p_InOutData)
 {
-	std::replace(p_InOutData.begin(), p_InOutData.end(), PATH_SEPARATOR_WSTR, URI_SEPARATOR_WSTR);
+		for (size_t l_i = 0; l_i < p_InOutData.length(); ++l_i)
+	{
+		if (p_InOutData[l_i] == PATH_SEPARATOR)
+			p_InOutData[l_i] = URI_SEPARATOR;
+	}
 }
 static void ReplaceAllPathSeparatorToUriSeparator(string& p_InOutData)
 {
