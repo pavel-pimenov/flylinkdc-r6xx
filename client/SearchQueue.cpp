@@ -20,7 +20,7 @@
 //#include "SearchQueue.h"
 #include "QueueManager.h"
 #include "SearchManager.h"
-#include "NmdcHub.h"
+#include "nmdchub.h"
 
 bool SearchQueue::add(const Search& s)
 {

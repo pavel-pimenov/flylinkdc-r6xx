@@ -18,7 +18,7 @@
 
 #include "stdinc.h"
 
-#include "NmdcHub.h"
+#include "nmdchub.h"
 #include "ShareManager.h"
 #include "CryptoManager.h"
 #include "ThrottleManager.h"
@@ -2305,6 +2305,7 @@ void NmdcHub::myInfo(bool p_always_send, bool p_is_force_passive)
 				l_ExtJSONSupport += "+VID:" + g_VID;
 			}
 		}
+#ifdef _WIN32
 		if (CompatibilityManager::g_is_teredo)
 		{
 			l_ExtJSONSupport += "+Teredo";
@@ -2313,6 +2314,7 @@ void NmdcHub::myInfo(bool p_always_send, bool p_is_force_passive)
 		{
 			l_ExtJSONSupport += "+IPv6";
 		}
+#endif
 		l_ExtJSONSupport += "+Cache:"
 		                    + Util::toString(CFlylinkDBManager::get_tth_cache_size()) + "/"
 		                    + Util::toString(ShareManager::get_cache_size_file_not_exists_set()) + "/"
@@ -2400,10 +2402,12 @@ void NmdcHub::myInfo(bool p_always_send, bool p_is_force_passive)
 					g_LastRAM_WorkingSetSize = g_RAM_WorkingSetSize;
 				}
 			}
+#ifdef _WIN32
 			if (CompatibilityManager::getFreePhysMemory())
 			{
 				l_json_info["RAMFree"] = CompatibilityManager::getFreePhysMemory() / 1024 / 1024;
 			}
+#endif
 			if (g_fly_server_stat.m_time_mark[CFlyServerStatistics::TIME_START_GUI])
 			{
 				l_json_info["StartGUI"] = uint32_t(g_fly_server_stat.m_time_mark[CFlyServerStatistics::TIME_START_GUI]);
@@ -3056,7 +3060,9 @@ void NmdcHub::on(BufferedSocketListener::SearchArrayTTH, CFlySearchArrayTTH& p_s
 			ShareManager::tryFixBadAlloc();
 			const auto l_size = p_search_array.size() + m_delay_search.size();
 			p_search_array.clear();
+#ifdef _MSC_VER
 			p_search_array.shrink_to_fit();
+#endif
 			clear_delay_search();
 			CFlyServerJSON::pushError(74, "std::bad_alloc (BufferedSocketListener::SearchArrayTTH) l_size = " + Util::toString(l_size));
 		}

@@ -110,8 +110,12 @@ void PGLoader::load(const string& p_data /*= BaseUtil::emptyString*/)
 			}
 			else
 			{
+#ifdef _WIN32
 				Util::WriteTextResourceToFile(IDR_IPTRUST_EXAMPLE, Text::toT(l_IPTrust_ini));
 				l_IPTrust_log.step("IPTrust.ini restored from internal resources");
+#else
+				l_IPTrust_log.step("IPTrust.ini example not available on this platform");
+#endif
 			}
 		}
 	}

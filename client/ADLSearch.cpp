@@ -439,11 +439,22 @@ void ADLSearchManager::save() const
 			}
 			// the file must be replaced atomically: the truncation of the file before the
 			// writing destroys all the searches when the client is closed at that moment
+#ifdef _WIN32
 			if (!::MoveFileEx(Text::toT(l_tmp_file).c_str(), Text::toT(l_file).c_str(),
 			                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 			{
 				File::deleteFile(l_tmp_file);
 			}
+#else
+			try
+			{
+				File::renameFile(l_tmp_file, l_file);
+			}
+			catch (const FileException&)
+			{
+				File::deleteFile(l_tmp_file);
+			}
+#endif
 		}
 		catch (const FileException&) {   }
 	}

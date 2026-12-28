@@ -203,7 +203,9 @@ void ConnectionManager::start_tcp_tls_listener()
 		}
 	}
 	test_tcp_port();
+#ifdef _WIN32
 	::PostMessage(LogManager::g_mainWnd, WM_SPEAKER_AUTO_CONNECT, 0, 0);
+#endif
 }
 void ConnectionManager::test_tcp_port()
 {

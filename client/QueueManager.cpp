@@ -1672,7 +1672,7 @@ uint8_t QueueManager::FileQueue::getMaxSegments(const uint64_t filesize)
 	if (BOOLSETTING(SEGMENTS_MANUAL))
 		return std::min((uint8_t)SETTING(NUMBER_OF_SEGMENTS), (uint8_t)200);
 	else
-		return std::min(filesize / (50 * MIN_BLOCK_SIZE) + 2, 200Ui64);
+		return (uint8_t)std::min<uint64_t>(filesize / (50 * MIN_BLOCK_SIZE) + 2, 200ULL);
 }
 
 void QueueManager::getTargets(const TTHValue& tth, StringList& sl)

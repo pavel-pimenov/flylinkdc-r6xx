@@ -30,7 +30,9 @@
 #include "../client/FlyFeatures/AutoUpdate.h"
 #include "../client/FlyFeatures/flyServer.h"
 #include "../client/FlyFeatures/RSSManager.h"
+#ifdef _WIN32
 #include "../windows/ToolbarManager.h"
+#endif
 
 StringList SettingsManager::g_connectionSpeeds;
 boost::logic::tribool SettingsManager::g_TestUDPSearchLevel = boost::logic::indeterminate;
@@ -1319,6 +1321,7 @@ void SettingsManager::load(const string& aFileName)
 				return g_default_lang_file_name;
 			}
 		};
+#ifdef _WIN32
 		HKEY hk = nullptr;
 		wstring l_key_path = _T("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\");
 		l_key_path += _T("FlylinkDC++");// _T(APPNAME); // Тут не меняем имя на вип
@@ -1358,6 +1361,9 @@ void SettingsManager::load(const string& aFileName)
 		{
 			set(LANGUAGE_FILE, getLanguageFileFromOldName());
 		}
+#else
+		set(LANGUAGE_FILE, getLanguageFileFromOldName());
+#endif
 	}
 #ifdef FLYLINKDC_USE_PROVIDER_RESOURCES
 	{
@@ -1446,7 +1452,9 @@ void SettingsManager::loadOtherSettings()
 		SimpleXML xml;
 		xml.fromXML(File(getConfigFile(), File::READ, File::OPEN).read());
 		xml.stepIn();
+#ifdef _WIN32
 		ToolbarManager::load(xml);
+#endif
 		ShareManager::load(xml);
 		FavoriteManager::recentload(xml);
 		FavoriteManager::previewload(xml);
@@ -1900,7 +1908,9 @@ void SettingsManager::save(const string& aFileName)
 	
 	ShareManager::save(xml);
 	
+#ifdef _WIN32
 	ToolbarManager::save(xml);
+#endif
 	
 	if (!ClientManager::isBeforeShutdown())
 	{
@@ -1917,6 +1927,7 @@ void SettingsManager::save(const string& aFileName)
 		out.close();
 		// the file must be replaced atomically: the delete + rename was not atomic and
 		// a crash in between left the client without any settings
+#ifdef _WIN32
 		if (!::MoveFileEx(Text::toT(aFileName + ".tmp").c_str(), Text::toT(aFileName).c_str(),
 		                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 		{
@@ -1924,6 +1935,17 @@ void SettingsManager::save(const string& aFileName)
 			CFlyServerJSON::pushError(13, "error rename .xml file:" + aFileName + " error = " + Util::translateError(l_error));
 			File::deleteFile(aFileName + ".tmp");
 		}
+#else
+		try
+		{
+			File::renameFile(aFileName + ".tmp", aFileName);
+		}
+		catch (const FileException& e)
+		{
+			CFlyServerJSON::pushError(13, "error rename .xml file:" + aFileName + " error = " + e.getError());
+			File::deleteFile(aFileName + ".tmp");
+		}
+#endif
 	}
 	catch (const FileException& e)
 	{

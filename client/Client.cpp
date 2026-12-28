@@ -213,10 +213,12 @@ const FavoriteHubEntry* Client::reloadSettings(bool updateNick)
 	{
 		m_clientName = getFlylinkDCAppCaption();
 		m_clientVersion = A_CLIENT_ID_VERSIONSTRING;
+#ifdef _WIN32
 		if (CompatibilityManager::isWine())
 		{
 			m_clientVersion += "-wine";
 		}
+#endif
 	}
 	
 	if (hub)

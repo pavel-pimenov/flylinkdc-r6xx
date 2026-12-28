@@ -26,6 +26,7 @@
 #endif
 #include <clocale>
 #include "CompatibilityManager.h"
+#include <filesystem>
 #include "ShareManager.h"
 #include "idna/idna.h"
 #include "MD5Calc.h"
@@ -255,6 +256,7 @@ void Util::initialize()
 	SYS_WIN_PATH_INIT(WINDOWS);
 	SYS_WIN_PATH_INIT(PROGRAM_FILESX86);
 	SYS_WIN_PATH_INIT(PROGRAM_FILES);
+#ifdef _WIN32
 	if (CompatibilityManager::runningIsWow64())
 	{
 		// [!] Correct PF path on 64 bit system with run 32 bit programm.
@@ -264,6 +266,7 @@ void Util::initialize()
 			g_sysPaths[PROGRAM_FILES] = string(l_PFW6432) + PATH_SEPARATOR;
 		}
 	}
+#endif
 	SYS_WIN_PATH_INIT(APPDATA);
 	SYS_WIN_PATH_INIT(LOCAL_APPDATA);
 	SYS_WIN_PATH_INIT(COMMON_APPDATA);
@@ -363,7 +366,15 @@ void Util::initialize()
 		g_paths[PATH_USER_LOCAL] = !getSysPath(PERSONAL).empty() ? getSysPath(PERSONAL) + "FlylinkDC++" PATH_SEPARATOR_STR : g_paths[PATH_USER_CONFIG];
 	}
 	
+#ifdef _WIN32
 	g_paths[PATH_DOWNLOADS] = getDownloadPath(CompatibilityManager::getDefaultPath());
+#else
+	{
+		const char* l_home = getenv("HOME");
+		string l_def = l_home ? (string(l_home) + "/Downloads/") : string("./Downloads/");
+		g_paths[PATH_DOWNLOADS] = l_def;
+	}
+#endif
 	
 	g_paths[PATH_FILE_LISTS] = g_paths[PATH_USER_LOCAL] + "FileLists" PATH_SEPARATOR_STR;
 	g_paths[PATH_HUB_LISTS] = g_paths[PATH_USER_LOCAL] + "HubLists" PATH_SEPARATOR_STR;
@@ -1242,7 +1253,7 @@ wstring Util::formatSecondsW(int64_t aSec, bool supressHours /*= false*/)
 	wchar_t buf[64];
 	buf[0] = 0;
 	if (!supressHours)
-		_snwprintf(buf, _countof(buf), L"%01lu:%02u:%02u", unsigned long(aSec / (60 * 60)), unsigned((aSec / 60) % 60), unsigned(aSec % 60));
+		_snwprintf(buf, _countof(buf), L"%01lu:%02u:%02u", (unsigned long)(aSec / (60 * 60)), unsigned((aSec / 60) % 60), unsigned(aSec % 60));
 	else
 		_snwprintf(buf, _countof(buf), L"%02u:%02u", unsigned(aSec / 60), unsigned(aSec % 60));
 	// the string must be terminated: the format can be longer than the buffer
@@ -1255,7 +1266,7 @@ string Util::formatSeconds(int64_t aSec, bool supressHours /*= false*/)
 	char buf[64];
 	buf[0] = 0;
 	if (!supressHours)
-		_snprintf(buf, _countof(buf), "%01lu:%02u:%02u", unsigned long(aSec / (60 * 60)), unsigned((aSec / 60) % 60), unsigned(aSec % 60));
+		_snprintf(buf, _countof(buf), "%01lu:%02u:%02u", (unsigned long)(aSec / (60 * 60)), unsigned((aSec / 60) % 60), unsigned(aSec % 60));
 	else
 		_snprintf(buf, _countof(buf), "%02u:%02u", unsigned(aSec / 60), unsigned(aSec % 60));
 	// the string must be terminated: the format can be longer than the buffer
@@ -1893,7 +1904,7 @@ uint64_t Util::getDirSize(const string &sFullPath, int p_depth)
 	if (p_depth > 64)
 		return 0;
 	uint64_t total = 0;
-	
+#ifdef _WIN32
 	WIN32_FIND_DATA fData;
 	HANDLE hFind = FindFirstFileEx(Text::toT(sFullPath + "\\*").c_str(),
 	                               CompatibilityManager::g_find_file_level,
@@ -1933,6 +1944,45 @@ uint64_t Util::getDirSize(const string &sFullPath, int p_depth)
 		while (FindNextFile(hFind, &fData));
 		FindClose(hFind);
 	}
+#else
+	std::error_code l_ec;
+	const string l_tmp_path = SETTING(TEMP_DOWNLOAD_DIRECTORY);
+	for (const auto& l_entry : std::filesystem::directory_iterator(sFullPath, l_ec))
+	{
+		if (l_ec)
+			break;
+		const auto l_status = l_entry.symlink_status(l_ec);
+		if (l_ec)
+		{
+			l_ec.clear();
+			continue;
+		}
+		const string l_name = l_entry.path().filename().string();
+		if (l_name == Util::m_dot || l_name == Util::m_dot_dot)
+			continue;
+		const bool l_hidden = !l_name.empty() && l_name[0] == '.';
+		if (l_hidden && !BOOLSETTING(SHARE_HIDDEN))
+			continue;
+		if (std::filesystem::is_symlink(l_status))
+			continue;
+		if (std::filesystem::is_directory(l_status))
+		{
+			const string l_newName = sFullPath + PATH_SEPARATOR_STR + l_name;
+			if (stricmp(l_newName + PATH_SEPARATOR_STR, l_tmp_path) != 0)
+			{
+				total += getDirSize(l_newName, p_depth + 1);
+			}
+		}
+		else if (std::filesystem::is_regular_file(l_status))
+		{
+			const auto l_size = l_entry.file_size(l_ec);
+			if (!l_ec)
+				total += static_cast<uint64_t>(l_size);
+			else
+				l_ec.clear();
+		}
+	}
+#endif
 	return total;
 }
 	
@@ -1940,14 +1990,17 @@ bool Util::validatePath(const string &sPath)
 {
 	if (sPath.empty())
 		return false;
-	
+#ifdef _WIN32
 	if ((sPath.substr(1, 2) == ":\\") || (sPath.substr(0, 2) == "\\\\"))
 	{
 		if (GetFileAttributes(Text::toT(sPath).c_str()) & FILE_ATTRIBUTE_DIRECTORY)
 			return true;
 	}
-	
 	return false;
+#else
+	std::error_code l_ec;
+	return std::filesystem::is_directory(sPath, l_ec);
+#endif
 }
 	
 string Util::getFilenameForRenaming(const string& p_filename)
@@ -2311,6 +2364,7 @@ void Util::setLimiter(bool aLimiter)
 	ClientManager::infoUpdated();
 }
 	
+#ifdef _WIN32
 std::string Util::getRegistryCommaSubkey(const tstring& p_key)
 {
 	std::string l_result;
@@ -2340,7 +2394,7 @@ std::string Util::getRegistryCommaSubkey(const tstring& p_key)
 	}
 	return l_result;
 }
-	
+
 string Util::getRegistryValueString(const TCHAR* p_key, bool p_is_path)
 {
 	HKEY hk = nullptr;
@@ -2363,7 +2417,7 @@ string Util::getRegistryValueString(const TCHAR* p_key, bool p_is_path)
 	}
 	return emptyString;
 }
-	
+
 bool Util::deleteRegistryValue(const TCHAR* p_key)
 {
 	HKEY hk = nullptr;
@@ -2376,7 +2430,7 @@ bool Util::deleteRegistryValue(const TCHAR* p_key)
 	dcassert(status == ERROR_SUCCESS);
 	return status == ERROR_SUCCESS;
 }
-	
+
 bool Util::setRegistryValueInt(const TCHAR* p_key, DWORD p_value)
 {
 	HKEY hk = nullptr;
@@ -2410,7 +2464,7 @@ DWORD Util::getRegistryValueInt(const TCHAR* p_key)
 	}
 	return 0;
 }
-	
+
 bool Util::setRegistryValueString(const TCHAR* p_key, const tstring& p_value)
 {
 	HKEY hk = nullptr;
@@ -2423,7 +2477,37 @@ bool Util::setRegistryValueString(const TCHAR* p_key, const tstring& p_value)
 	dcassert(status == ERROR_SUCCESS);
 	return status == ERROR_SUCCESS;
 }
-	
+#else
+std::string Util::getRegistryCommaSubkey(const tstring& /*p_key*/)
+{
+	return emptyString;
+}
+
+string Util::getRegistryValueString(const TCHAR* /*p_key*/, bool /*p_is_path*/)
+{
+	return emptyString;
+}
+
+bool Util::deleteRegistryValue(const TCHAR* /*p_key*/)
+{
+	return false;
+}
+
+bool Util::setRegistryValueInt(const TCHAR* /*p_key*/, DWORD /*p_value*/)
+{
+	return false;
+}
+DWORD Util::getRegistryValueInt(const TCHAR* /*p_key*/)
+{
+	return 0;
+}
+
+bool Util::setRegistryValueString(const TCHAR* /*p_key*/, const tstring& /*p_value*/)
+{
+	return false;
+}
+#endif
+
 #ifdef SSA_VIDEO_PREVIEW_FEATURE
 bool Util::isStreamingVideoFile(const string& p_file)
 {
@@ -2481,7 +2565,11 @@ size_t Util::getDataFromInetSafe(bool p_is_use_cache, const string& p_url, strin
 	l_http_downloader.m_is_use_cache = p_is_use_cache;
 	if (p_is_use_cache)
 	{
+#ifndef FLYLINKDC_USE_HTTPLIB
 		l_http_downloader.setInetFlag(INTERNET_FLAG_CACHE_IF_NET_FAIL);
+#else
+		(void)0;
+#endif
 	}
 	const size_t l_bin_size = l_http_downloader.getBinaryDataFromInetSafe(p_url, l_bin_data, p_time_out, p_reporter);
 	if (l_bin_size)
@@ -2675,7 +2763,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_
 	if (p_url_array.empty())
 		return 0;
 	FlyHttp::Options l_opts;
-	l_opts.m_userAgent = m_user_agent.empty() ? g_full_user_agent : Text::fromT(m_user_agent);
+	l_opts.m_userAgent = Text::fromT(m_user_agent.empty() ? g_full_user_agent : m_user_agent);
 	l_opts.m_connect_timeout_ms = p_time_out > 0 ? static_cast<uint32_t>(p_time_out) : 0;
 	l_opts.m_is_no_cache = !m_is_use_cache;
 	l_opts.m_response_headers = m_get_http_header_item;
@@ -2843,7 +2931,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 		return 0;
 #ifdef FLYLINKDC_USE_HTTPLIB
 	FlyHttp::Options l_opts;
-	l_opts.m_userAgent = m_user_agent.empty() ? g_full_user_agent : Text::fromT(m_user_agent);
+	l_opts.m_userAgent = Text::fromT(m_user_agent.empty() ? g_full_user_agent : m_user_agent);
 	l_opts.m_connect_timeout_ms = p_time_out > 0 ? static_cast<uint32_t>(p_time_out) : 0;
 	l_opts.m_is_no_cache = !m_is_use_cache;
 	l_opts.m_response_headers = m_get_http_header_item;

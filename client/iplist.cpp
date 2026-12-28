@@ -24,7 +24,7 @@
 #include "stdinc.h"
 
 #ifdef FLYLINKDC_USE_IPFILTER
-#include "socket.h"
+#include "Socket.h"
 #include "iplist.h"
 #include "ResourceManager.h"
 #include "ClientManager.h"

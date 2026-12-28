@@ -76,9 +76,12 @@ class CFsTypeDetector
 class CFsTypeDetector
 {
 	public:
-		explicit CFsTypeDetector(void* = nullptr) {}
-		bool IsStreamSupported(const char*) { return false; }
-		void SetNotifyWnd(void*) {}
+		explicit CFsTypeDetector(HWND hWnd = nullptr): m_hWnd(hWnd) {}
+		bool IsStreamSupported(FsUtils_LPCtSTR /*pwcFileName*/) { return false; }
+		LRESULT OnDeviceChange(LPARAM /*lParam*/, WPARAM /*wParam*/) { return 0; }
+		void SetNotifyWnd(HWND hWnd) { m_hWnd = hWnd; }
+	private:
+		HWND m_hWnd = nullptr;
 };
 #endif
 #endif

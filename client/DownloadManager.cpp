@@ -119,7 +119,9 @@ void DownloadManager::stop_alert_handler()
 
 bool DownloadManager::alert_handler()
 {
+#ifdef FLYLKINKDC_USE_TORRENT_AGENTS_CONC_TIMER
 	CFlyLock(m_cs_alert_handler);
+#endif
 	if (m_is_torrent_alert_active && m_torrent_session)
 	{
 		onTorrentAlertNotify();
@@ -1154,11 +1156,11 @@ void DownloadManager::onTorrentAlertNotify()
 						auto i = m_torrents.find(l_delete->handle);
 						if (i == m_torrents.end())
 						{
-							for (i = m_torrents.cbegin(); i != m_torrents.cend(); ++i)
+							for (auto j = m_torrents.begin(); j != m_torrents.end(); ++j)
 							{
-								if (!i->is_valid())
+								if (!j->is_valid())
 									continue;
-								if (i->info_hash() == l_sha1)
+								if (j->info_hash() == l_sha1)
 									break;
 							}
 						}
@@ -1554,12 +1556,16 @@ bool DownloadManager::add_torrent_file(const tstring& p_torrent_path, const tstr
 {
 	if (!m_torrent_session)
 	{
+#ifdef _WIN32
 		if (MessageBox(NULL, CTSTRING(TORRENT_ENABLE_WARNING), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) == IDYES)
 		{
 			SET_SETTING(USE_TORRENT_SEARCH, true);
 			SET_SETTING(USE_TORRENT_RSS, true);
 			DownloadManager::getInstance()->init_torrent(true);
 		}
+#else
+		LogManager::message("Torrent is disabled (USE_TORRENT_SEARCH/USE_TORRENT_RSS). Enable in settings to use torrents.");
+#endif
 	}
 	if (m_torrent_session)
 	{

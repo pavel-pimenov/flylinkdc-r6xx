@@ -881,6 +881,7 @@ void FavoriteManager::save_favorites()
 			xml_check.fromXML(File(l_tmp_file, File::READ, File::OPEN).read());
 			// the file must be replaced atomically: delete + rename was not atomic and
 			// a crash in between left the client without the favorites at all
+#ifdef _WIN32
 			if (!::MoveFileEx(Text::toT(l_tmp_file).c_str(), Text::toT(fname).c_str(),
 			                   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 			{
@@ -888,6 +889,17 @@ void FavoriteManager::save_favorites()
 				LogManager::message("FavoriteManager::save error rename file: " + l_tmp_file + " error = " + Util::translateError(l_error));
 				CFlyServerJSON::pushError(14, "error rename favorites.xml file:" + l_tmp_file + " error = " + Util::translateError(l_error));
 			}
+#else
+			try
+			{
+				File::renameFile(l_tmp_file, fname);
+			}
+			catch (const FileException& e)
+			{
+				LogManager::message("FavoriteManager::save error rename file: " + l_tmp_file + " error = " + e.getError());
+				CFlyServerJSON::pushError(14, "error rename favorites.xml file:" + l_tmp_file + " error = " + e.getError());
+			}
+#endif
 		}
 		catch (SimpleXMLException& e)
 		{

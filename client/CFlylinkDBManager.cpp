@@ -2,8 +2,11 @@
 //(c) 2007-2023 pavel.pimenov@gmail.com
 //-----------------------------------------------------------------------------
 #include "stdinc.h"
+#include <filesystem>
 #include <limits>
+#ifdef _WIN32
 #include <Shellapi.h>
+#endif
 
 #include "ShareManager.h"
 #include "QueueManager.h"
@@ -116,7 +119,11 @@ int gf_busy_handler(void *p_params, int p_tryes)
 		CFlyBusy l_busy(g_MessageBox);
 		if (g_MessageBox <= 1)
 		{
+#ifdef _WIN32
 			MessageBox(NULL, Text::toT(l_message).c_str(), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_OK | MB_ICONERROR | MB_TOPMOST);
+#else
+			LogManager::message(l_message);
+#endif
 		}
 	}
 	return 1;
@@ -130,7 +137,11 @@ static void gf_trace_callback(void* p_udp, const char* p_sql)
 		{
 			StringMap params;
 			params["sql"] = p_sql;
+#ifdef _WIN32
 			params["thread_id"] = Util::toString(::GetCurrentThreadId());
+#else
+			params["thread_id"] = Util::toString((unsigned long)pthread_self());
+#endif
 			LOG_FORCE_FILE(TRACE_SQLITE, params); // Всегда в файл
 		}
 	}
@@ -207,10 +218,11 @@ string CFlylinkDBManager::get_db_size_info()
 			l_message += l_rnrn;
 		}
 		
+		g_SQLiteDBSizeFree = 0;
+#ifdef _WIN32
 		char l_disk[3] = { 0 };
 		l_disk[0] = l_path[0];
 		l_disk[1] = l_path[1];
-		g_SQLiteDBSizeFree = 0;
 		if (GetDiskFreeSpaceExA(l_disk, (PULARGE_INTEGER)&g_SQLiteDBSizeFree, NULL, NULL))
 		{
 			l_message += l_rnrn;
@@ -221,6 +233,19 @@ string CFlylinkDBManager::get_db_size_info()
 		{
 			dcassert(0);
 		}
+#else
+		{
+			std::error_code l_ec;
+			const auto l_space = std::filesystem::space(l_path, l_ec);
+			if (!l_ec)
+			{
+				g_SQLiteDBSizeFree = static_cast<int64_t>(l_space.available);
+				l_message += l_rnrn;
+				l_message += "(Disk: " + l_path + "  Free space:" + Util::formatBytes(g_SQLiteDBSizeFree) + " )";
+				l_message += l_rnrn;
+			}
+		}
+#endif
 	}
 	return l_message;
 }

@@ -78,7 +78,7 @@ void LogManager::init()
 	g_logOptions[TORRENT_TRACE][FORMAT] = SettingsManager::LOG_FORMAT_TORRENT_TRACE;
 	
 	g_isInit = true;
-	
+#ifdef _WIN32
 	if (!CompatibilityManager::getStartupInfo().empty())
 	{
 		message(CompatibilityManager::getStartupInfo());
@@ -88,6 +88,7 @@ void LogManager::init()
 	{
 		message(CompatibilityManager::getIncompatibleSoftwareMessage());
 	}
+#endif
 }
 
 LogManager::LogManager()
@@ -326,6 +327,7 @@ void LogManager::torrent_message(const string& p_message, bool p_is_add_sys_mess
 
 void LogManager::speak_status_message(const string& p_msg)
 {
+#ifdef _WIN32
 	if (LogManager::g_isLogSpeakerEnabled == true && ClientManager::isStartup() == false && ClientManager::isBeforeShutdown() == false)
 	{
 		if (LogManager::g_mainWnd)
@@ -341,6 +343,9 @@ void LogManager::speak_status_message(const string& p_msg)
 			}
 		}
 	}
+#else
+	(void)p_msg;
+#endif
 }
 
 void LogManager::message(const string& p_msg, bool p_only_file /*= false */)

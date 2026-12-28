@@ -317,7 +317,11 @@ void ConnectivityManager::listen() // TODO - fix copy-paste
 			l_exceptions += " * TCP/TLS listen TCP Port = " + Util::toString(SETTING(TCP_PORT)) + " error = " + e.getError() + "\r\n";
 			if (l_is_manual_connection)
 			{
+#ifdef _WIN32
 				::MessageBox(nullptr, Text::toT(l_exceptions).c_str(), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_OK | MB_ICONERROR);
+#else
+				LogManager::message(l_exceptions);
+#endif
 			}
 		}
 		break;
@@ -348,7 +352,11 @@ void ConnectivityManager::listen() // TODO - fix copy-paste
 			l_exceptions += " * UDP listen UDP Port = " + Util::toString(SETTING(UDP_PORT))  + " error = " + e.getError() + "\r\n";
 			if (l_is_manual_connection)
 			{
+#ifdef _WIN32
 				::MessageBox(nullptr, Text::toT(l_exceptions).c_str(), getFlylinkDCAppCaptionWithVersionT().c_str(), MB_OK | MB_ICONERROR);
+#else
+				LogManager::message(l_exceptions);
+#endif
 			}
 		}
 		catch (const Exception& e)

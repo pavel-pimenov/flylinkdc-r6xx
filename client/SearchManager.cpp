@@ -152,7 +152,11 @@ int SearchManager::run()
 				//}
 				if (isShutdown() || (len = socket->read(&buf[0], BUFSIZE, remoteAddr)) <= 0)
 					break;
+#ifdef _WIN32
 				const boost::asio::ip::address_v4 l_ip4(ntohl(remoteAddr.sin_addr.S_un.S_addr));
+#else
+				const boost::asio::ip::address_v4 l_ip4(ntohl(remoteAddr.sin_addr.s_addr));
+#endif
 #ifdef _DEBUG
 				const string l_ip1 = l_ip4.to_string();
 				const string l_ip2 = inet_ntoa(remoteAddr.sin_addr);

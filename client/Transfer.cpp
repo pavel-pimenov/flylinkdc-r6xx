@@ -69,7 +69,7 @@ void Transfer::tick(uint64_t p_CurrentTick)
 				
 			const uint64_t ticks = m_lastTick - m_samples.front().first;
 			const int64_t bytes = l_actual - m_samples.front().second;
-			m_runningAverage = bytes * 1000I64 / (ticks ? ticks : 1I64);
+			m_runningAverage = bytes * 1000LL / (ticks ? ticks : 1LL);
 			
 			if (ticks > SPEED_APPROXIMATION_INTERVAL_S * 1000 && m_samples.size() > SPEED_APPROXIMATION_INTERVAL_S)
 			{

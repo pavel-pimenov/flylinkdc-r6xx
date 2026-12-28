@@ -18,7 +18,7 @@
 
 #include "stdinc.h"
 
-#include "IpGrant.h"
+#include "IPGrant.h"
 #include "File.h"
 #include "SettingsManager.h"
 #include "../windows/resource.h"
@@ -52,8 +52,12 @@ void IpGrant::load()
 		}
 		else
 		{
+#ifdef _WIN32
 			Util::WriteTextResourceToFile(IDR_IPGRANT_EXAMPLE, Text::toT(l_IPGrant_ini));
 			l_IPGrant_log.step("IPGrant.ini restored from internal resources");
+#else
+			l_IPGrant_log.step("IPGrant.ini example not available on this platform");
+#endif
 		}
 		l_IPGrant_log.step("parse IPGrant.ini");
 		{

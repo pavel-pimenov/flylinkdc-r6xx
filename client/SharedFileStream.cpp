@@ -34,6 +34,7 @@ SharedFileHandle::SharedFileHandle(const string& aPath, int aAccess, int aMode) 
 }
 void SharedFileHandle::CloseMapFile()
 {
+#ifdef _WIN32
 	if (m_map_file != INVALID_HANDLE_VALUE)
 	{
 		if (m_map_file_ptr)
@@ -49,6 +50,10 @@ void SharedFileHandle::CloseMapFile()
 		CloseHandle(m_map_file);
 		m_map_file = INVALID_HANDLE_VALUE;
 	}
+#else
+	m_map_file_ptr = nullptr;
+	m_map_file = INVALID_HANDLE_VALUE;
+#endif
 	m_map_file_size = 0;
 	dcassert(m_map_file_ptr == nullptr);
 }
@@ -66,6 +71,7 @@ void SharedFileHandle::init(int64_t p_file_size)
 		p_file_size = m_last_file_size;
 	}
 	// TODO - поддержать чтение через мапинг
+#ifdef _WIN32
 	if ((m_access == File::WRITE || m_access == File::RW) && p_file_size && (p_file_size < int64_t(2) * 1024 * 1024 * 1024))
 	{
 		if (!m_path.empty() && SharedFileStream::g_error_map_file.find(m_path[0]) == SharedFileStream::g_error_map_file.end())
@@ -109,6 +115,7 @@ void SharedFileHandle::init(int64_t p_file_size)
 			}
 		}
 	}
+#endif
 }
 
 SharedFileStream::SharedFileStream(const string& aFileName, int aAccess, int aMode, int64_t p_file_size)

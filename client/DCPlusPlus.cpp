@@ -35,7 +35,9 @@
 #include "GeoManager.h"
 
 #include "../client/FlyFeatures/flyServer.h"
+#ifdef _WIN32
 #include "../windows/ToolbarManager.h"
+#endif
 
 #include "IpGuard.h"
 #include "PGLoader.h"
@@ -54,6 +56,7 @@ void startup(PROGRESSCALLBACKPROC pProgressCallbackProc, void* pProgressParam, G
 	CFlyTickDelta l_delta(g_fly_server_stat.m_time_mark[CFlyServerStatistics::TIME_START_CORE]);
 #endif
 	
+#ifdef _WIN32
 	WSADATA wsaData = {0};
 	uint8_t i = 0;
 	do
@@ -64,6 +67,7 @@ void startup(PROGRESSCALLBACKPROC pProgressCallbackProc, void* pProgressParam, G
 			break;
 	}
 	while (i < 6);
+#endif
 	
 	CFlyLog l_StartUpLog("[StartUp]");
 	
@@ -293,12 +297,16 @@ void shutdown(GUIINITPROC pGuiInitProc, void *pGuiParam)
 		CFlylinkDBManager::shutdown_engine();
 		TimerManager::deleteInstance();
 		SettingsManager::deleteInstance();
+#ifdef _WIN32
 		ToolbarManager::shutdown();
+#endif
 		extern SettingsManager* g_settings;
 		g_settings = nullptr;
 		
 		
+#ifdef _WIN32
 		::WSACleanup();
+#endif
 #ifdef _DEBUG
 		dcdebug("shutdown end - User::g_user_counts = %d OnlineUser::g_online_user_counts = %d\n", int(User::g_user_counts), int(OnlineUser::g_online_user_counts));
 		dcassert(OnlineUser::g_online_user_counts == 0);

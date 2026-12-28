@@ -153,6 +153,53 @@ inline long InterlockedExchange(volatile long* p_target, long p_value)
 #define _TRUNCATE ((size_t)-1)
 #define _snprintf_s(buf, count, trunc, ...) snprintf((buf), (count), __VA_ARGS__)
 #define _snwprintf_s(buf, count, trunc, ...) swprintf((buf), (count), __VA_ARGS__)
+#ifndef _snprintf
+#define _snprintf snprintf
+#endif
+#ifndef _snwprintf
+#define _snwprintf swprintf
+#endif
+#ifndef _sntprintf
+#ifdef UNICODE
+#define _sntprintf swprintf
+#else
+#define _sntprintf snprintf
+#endif
+#endif
+#ifndef sscanf_s
+#define sscanf_s sscanf
+#endif
+#ifndef _atoi64
+#define _atoi64(x) strtoll((x), nullptr, 10)
+#endif
+#ifndef sprintf_s
+#define sprintf_s(buf, size, ...) snprintf((buf), (size), __VA_ARGS__)
+#endif
+#ifndef RGB
+#define RGB(r,g,b) ((uint32_t)(((uint8_t)(r)) | (((uint32_t)(uint8_t)(g)) << 8) | (((uint32_t)(uint8_t)(b)) << 16)))
+#endif
+#if !defined(_WIN32) && !defined(Sleep)
+#include <time.h>
+inline void Sleep(uint32_t p_ms) { struct timespec l_ts; l_ts.tv_sec = (time_t)(p_ms / 1000); l_ts.tv_nsec = (long)((p_ms % 1000) * 1000000L); nanosleep(&l_ts, nullptr); }
+#endif
+#ifndef lstrcmpi
+#define lstrcmpi wcscasecmp
+#endif
+#ifndef lstrcmp
+#define lstrcmp wcscmp
+#endif
+#ifndef lstrcmpiA
+#define lstrcmpiA strcasecmp
+#endif
+#ifndef lstrcmpA
+#define lstrcmpA strcmp
+#endif
+#ifndef _totlower
+#define _totlower towlower
+#endif
+#ifndef byte
+typedef unsigned char byte;
+#endif
 
 using BYTE = uint8_t;
 using WORD = uint16_t;

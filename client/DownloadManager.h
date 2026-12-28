@@ -23,7 +23,9 @@
 
 #ifdef FLYLINKDC_USE_TORRENT
 #include "libtorrent/torrent_handle.hpp"
+#if defined(_MSC_VER)
 #define FLYLKINKDC_USE_TORRENT_AGENTS_CONC_TIMER
+#endif
 
 #ifdef FLYLKINKDC_USE_TORRENT_AGENTS_CONC_TIMER
 #include <agents.h>

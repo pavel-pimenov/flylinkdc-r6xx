@@ -96,7 +96,7 @@ size_t HashBloom::pos(const TTHValue& tth, size_t n) const
 		
 		if (tth.data[byte] & (1 << pos))
 		{
-			x |= (1i64 << i);
+			x |= (static_cast<uint64_t>(1) << i);
 		}
 	}
 	// the empty filter cannot be used - the division by zero is not allowed

@@ -19,7 +19,7 @@
 #include "stdinc.h"
 #include "ShareManager.h"
 #include "AdcHub.h"
-#include "NmdcHub.h"
+#include "nmdchub.h"
 #include "MappingManager.h"
 #include "../client/FlyFeatures/flyServer.h"
 #include "../client/FlyFeatures/AutoUpdate.h"

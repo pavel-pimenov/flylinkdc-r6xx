@@ -127,9 +127,14 @@ bool HashManager::StreamStore::loadTree(const string& p_filePath, TigerTree& p_T
 
 bool HashManager::StreamStore::saveTree(const string& p_filePath, const TigerTree& p_Tree)
 {
+#ifdef _WIN32
 	if (CompatibilityManager::isWine() ||
 	        !BOOLSETTING(SAVE_TTH_IN_NTFS_FILESTREAM))
 		return false;
+#else
+	if (!BOOLSETTING(SAVE_TTH_IN_NTFS_FILESTREAM))
+		return false;
+#endif
 #ifdef RIP_USE_STREAM_SUPPORT_DETECTION
 	if (!m_FsDetect.IsStreamSupported(p_filePath.c_str()))
 #else
@@ -391,6 +396,7 @@ static size_t g_HashBufferSize = 16 * 1024 * 1024;
 // (the size of the buffer and the offset of the file must be aligned to it)
 static DWORD getSectorSize(const string& p_path) noexcept
 {
+#ifdef _WIN32
 	// the value is cached: the query of the geometry is not free and it is called
 	// for every file of the share
 	static std::mutex g_cs_sector_size;
@@ -424,10 +430,18 @@ static DWORD getSectorSize(const string& p_path) noexcept
 		g_sector_size[p_path] = l_geometry.BytesPerSector;
 	}
 	return l_geometry.BytesPerSector;
+#else
+	(void)p_path;
+	return 0;
+#endif
 }
 
 bool HashManager::Hasher::fastHash(const string& fname, uint8_t* buf, unsigned p_buf_size, TigerTree& tth, int64_t& p_size, bool p_is_link)
 {
+#ifndef _WIN32
+	(void)fname; (void)buf; (void)p_buf_size; (void)tth; (void)p_size; (void)p_is_link;
+	return false; // Win32 unbuffered/overlapped IO not available on Linux
+#else
 	int64_t l_size = p_size;
 	HANDLE h = INVALID_HANDLE_VALUE;
 	// the size of the sector of the volume: the third parameter of GetDiskFreeSpace is
@@ -621,6 +635,7 @@ cleanup:
 		LogManager::message("CloseHandle(h) error: " + Util::translateError());
 	}
 	return ok;
+#endif
 }
 
 int HashManager::Hasher::run()
@@ -687,7 +702,11 @@ int HashManager::Hasher::run()
 			{
 				l_is_virtualBuf = true;
 				l_buf_size = g_HashBufferSize * 2;
+#ifdef _WIN32
 				l_buf = (uint8_t*)VirtualAlloc(NULL, l_buf_size, MEM_COMMIT, PAGE_READWRITE);  // ������ ������� *2!
+#else
+				l_buf = new (std::nothrow) uint8_t[l_buf_size];
+#endif
 				// �����-�� %%% ������ ��� � fastHash
 			}
 #endif
@@ -842,10 +861,14 @@ int HashManager::Hasher::run()
 		
 		if (l_buf != NULL && (l_is_last || isShutdown()))
 		{
+#ifdef _WIN32
 			if (l_is_virtualBuf)
 				VirtualFree(l_buf, 0, MEM_RELEASE);
 			else
 				delete [] l_buf;
+#else
+			delete [] l_buf;
+#endif
 			l_buf = nullptr;
 		}
 	}

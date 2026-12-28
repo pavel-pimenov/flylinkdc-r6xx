@@ -18,6 +18,10 @@
 
 #include "stdinc.h"
 
+#ifndef _WIN32
+// CompatibilityManager is Windows-only; Linux build provides no implementation.
+#else
+
 #  if defined(_MSC_VER) && _MSC_VER >= 1800 && _MSC_VER < 1900 && defined(_M_X64)
 #    include <math.h> /* needed for _set_FMA3_enable */
 #  endif
@@ -1246,3 +1250,5 @@ string CompatibilityManager::getSysUptime()
 	return Util::formatTime(sysUptime, false);
 	
 }
+
+#endif // _WIN32

@@ -21,6 +21,7 @@ char* MD5Calc::CalcMD5FromFile(const wchar_t *s8_Path)
 {
 	MD5Init();
 	
+#ifdef _WIN32
 	// ++++++++++++ Read file block by block +++++++++++
 	
 	const HANDLE h_File = CreateFile(s8_Path, GENERIC_READ, FILE_SHARE_READ, 0,
@@ -63,6 +64,33 @@ char* MD5Calc::CalcMD5FromFile(const wchar_t *s8_Path)
 		return MD5FinalToString();
 	}
 	return const_cast<char*>("");
+#else
+	try
+	{
+		File l_file(Text::wideToUtf8(s8_Path), File::READ, File::OPEN);
+		const int64_t l_fileSize = l_file.getSize();
+		if (l_fileSize > 0)
+		{
+			const size_t l_ReadBufSize = (size_t)std::min<int64_t>(1000000, l_fileSize);
+			std::unique_ptr<unsigned char[]> l_buf(new unsigned char[l_ReadBufSize]);
+			int64_t l_left = l_fileSize;
+			while (l_left > 0)
+			{
+				size_t l_toRead = (size_t)std::min<int64_t>(l_left, (int64_t)l_ReadBufSize);
+				const size_t l_read = l_file.read(l_buf.get(), l_toRead);
+				if (l_read == 0)
+					return const_cast<char*>("");
+				MD5Update(l_buf.get(), (unsigned)l_read);
+				l_left -= (int64_t)l_read;
+			}
+		}
+		return MD5FinalToString();
+	}
+	catch (const FileException&)
+	{
+		return const_cast<char*>("");
+	}
+#endif
 }
 
 /*********************************************************************/

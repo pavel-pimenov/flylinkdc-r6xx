@@ -41,9 +41,9 @@ class SSLSocketException : public SocketException
 class SSLSocket : public Socket
 {
 		friend class CryptoManager;
-		
-		SSLSocket(SSL_CTX* context, Socket::Protocol proto);
 	public:
+		SSLSocket(SSL_CTX* context, Socket::Protocol proto);
+
 		SSLSocket(CryptoManager::SSLContext context, bool allowUntrusted, const string& expKP);
 		/** Creates an SSL socket without any verification */
 		SSLSocket(CryptoManager::SSLContext context);

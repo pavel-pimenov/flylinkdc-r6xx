@@ -114,8 +114,12 @@ void IpGuard::load()
 		}
 		else
 		{
+#ifdef _WIN32
 			Util::WriteTextResourceToFile(IDR_IPGUARD_EXAMPLE, Text::toT(getIPGuardFileName()));
-			l_IPGuard_log.step("IPTrust.ini restored from internal resources");
+			l_IPGuard_log.step("IPGuard.ini restored from internal resources");
+#else
+			l_IPGuard_log.step("IPGuard.ini example not available on this platform");
+#endif
 		}
 		
 		l_IPGuard_log.step("parse IPGuard.ini");
