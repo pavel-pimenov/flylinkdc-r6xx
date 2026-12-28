@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxFinishedFrame.h"
 wxFinishedFrame::wxFinishedFrame(wxWindow* p_parent, bool p_isUploads) : wxPanel(p_parent, wxID_ANY)
 {

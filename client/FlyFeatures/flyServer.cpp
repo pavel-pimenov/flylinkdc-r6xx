@@ -29,6 +29,9 @@
 #include "../client/MappingManager.h"
 #include "../client/IpGuard.h"
 #include "../client/w.h"
+#ifdef FLYLINKDC_USE_HTTPLIB
+#include "../client/FlyHttp.h"
+#endif
 
 #include "../jsoncpp/include/json/json.h"
 #include "../MediaInfoLib/Source/MediaInfo/MediaInfo_Const.h"
@@ -2275,6 +2278,59 @@ bool CFlyServerJSON::pushStatistic(const bool p_is_sync_run)
 	return l_is_flush_error;
 }
 #endif // FLYLINKDC_USE_GATHER_STATISTICS
+#ifdef FLYLINKDC_USE_HTTPLIB
+static string decodeFlyServerResponse(const std::vector<unsigned char>& p_blob,
+                                      bool p_is_disable_zlib_out,
+                                      CFlyLog& p_log)
+{
+	if (p_blob.empty())
+		return BaseUtil::emptyString;
+	if (p_is_disable_zlib_out)
+	{
+		std::vector<unsigned char> l_terminated = p_blob;
+		l_terminated.push_back(0);
+		return reinterpret_cast<const char*>(l_terminated.data());
+	}
+	const uint8_t* l_blob_data = p_blob.data();
+	const size_t l_blob_size = p_blob.size();
+	const bool l_is_gzip_data = l_blob_size >= 2 && l_blob_data[0] == 0x1f && l_blob_data[1] == 0x8b;
+	const bool l_is_zlib_data = l_blob_size >= 2 && (l_blob_data[0] & 0x0f) == 0x08 &&
+	                            ((static_cast<uint16_t>(l_blob_data[0]) << 8 | l_blob_data[1]) % 31) == 0;
+	std::vector<unsigned char> l_decompress;
+	if (l_is_zlib_data || l_is_gzip_data)
+	{
+		zng_stream l_stream = {};
+		if (zng_inflateInit2(&l_stream, MAX_WBITS + 32) == Z_OK)
+		{
+			l_stream.next_in = l_blob_data;
+			l_stream.avail_in = static_cast<uint32_t>(l_blob_size);
+			unsigned char l_buf[1 << 16];
+			int l_inflate_result = Z_OK;
+			const size_t l_max_decompress_size = 64 * 1024 * 1024;
+			do
+			{
+				l_stream.next_out = l_buf;
+				l_stream.avail_out = sizeof(l_buf);
+				l_inflate_result = zng_inflate(&l_stream, Z_NO_FLUSH);
+				l_decompress.insert(l_decompress.end(), l_buf, l_buf + (sizeof(l_buf) - l_stream.avail_out));
+			} while (l_stream.avail_out == 0 && l_inflate_result == Z_OK && l_decompress.size() < l_max_decompress_size);
+			zng_inflateEnd(&l_stream);
+			if (l_inflate_result != Z_STREAM_END)
+			{
+				l_decompress.clear();
+				p_log.step("httplib POST - uncompress error! code = " + Util::toString(l_inflate_result) +
+				           ", size = " + Util::toString(l_blob_size));
+			}
+		}
+	}
+	if (l_decompress.empty() && !l_is_zlib_data && !l_is_gzip_data)
+		l_decompress.assign(l_blob_data, l_blob_data + l_blob_size);
+	if (l_decompress.empty())
+		return BaseUtil::emptyString;
+	l_decompress.push_back(0);
+	return reinterpret_cast<const char*>(l_decompress.data());
+}
+#endif // FLYLINKDC_USE_HTTPLIB
 //======================================================================================================
 string CFlyServerJSON::postQuery(bool p_is_set,
                                  bool p_is_stat_server,
@@ -2341,6 +2397,34 @@ string CFlyServerJSON::postQuery(bool p_is_set,
 		}
 	}
 	const bool l_is_zlib = !l_post_compress_query.empty();
+#ifdef FLYLINKDC_USE_HTTPLIB
+	DWORD l_timeOut = p_time_out ? p_time_out : CFlyServerConfig::g_winet_connect_timeout;
+	if (l_timeOut < 500)
+		l_timeOut = 1000;
+	const std::string l_url = "http://" + l_Server.getIp() + ":" + Util::toString(l_Server.getPort()) + "/" + p_query;
+	FlyHttp::Options l_opts;
+	l_opts.m_userAgent = Text::fromT(g_full_user_agent);
+	l_opts.m_connect_timeout_ms = l_timeOut;
+	l_opts.m_io_timeout_ms = CFlyServerConfig::g_winet_receive_timeout;
+	std::vector<std::pair<std::string, std::string>> l_headers;
+	if (l_Server.getTimeResponse() > CFlyServerConfig::g_winet_min_response_time_for_log)
+		l_headers.emplace_back("X-fly-response", Util::toString(l_Server.getTimeResponse()));
+	const std::string l_body(l_is_zlib ? reinterpret_cast<const char*>(l_post_compress_query.data()) : p_body.data(),
+	                         l_is_zlib ? l_post_compress_query.size() : p_body.size());
+	const auto l_resp = FlyHttp::post(l_url, l_body,
+	                                  l_is_zlib ? "application/octet-stream" : "application/x-www-form-urlencoded",
+	                                  l_headers, l_opts);
+	if (l_resp.isOk())
+	{
+		l_result_query = decodeFlyServerResponse(l_resp.m_body, p_is_disable_zlib_out, l_fly_server_log);
+		p_is_send = true;
+	}
+	else
+	{
+		l_fly_server_log.step("httplib POST error: " + l_resp.m_error);
+		p_is_error = true;
+	}
+#else
 // ��������
 	CInternetHandle hSession(InternetOpen(g_full_user_agent.c_str(), INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0));
 	DWORD l_timeOut = p_time_out ? p_time_out : CFlyServerConfig::g_winet_connect_timeout;
@@ -2515,6 +2599,7 @@ string CFlyServerJSON::postQuery(bool p_is_set,
 		l_fly_server_log.step("InternetOpen error " + Util::translateError(g_last_error_code));
 		p_is_error = true;
 	}
+#endif // FLYLINKDC_USE_HTTPLIB
 	l_Server.setTimeResponse(l_fly_server_log.calcSumTime());
 	if(l_result_query.empty()) // fix AddressSanitizer (ASan) for Windows [bug?]
 		return BaseUtil::emptyString;

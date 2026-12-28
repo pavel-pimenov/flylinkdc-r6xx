@@ -24,7 +24,9 @@
 
 #include "typedefs.h"
 #include <cctype>
+#ifdef _WIN32
 #include <tchar.h>
+#endif
 #include <algorithm>
 
 /**
@@ -140,7 +142,11 @@ inline char asciiToLower(uint8_t p_c)
 
 inline wchar_t toLower(wchar_t c) noexcept
 {
+#ifdef _WIN32
 	return static_cast<wchar_t>(reinterpret_cast<ptrdiff_t>(CharLowerW((LPWSTR)c)));
+#else
+	return static_cast<wchar_t>(std::towlower(c));
+#endif
 }
 
 const wstring& toLower(const wstring& str, wstring& tmp) noexcept;
@@ -214,7 +220,7 @@ inline tstring CropStrLength(tstring p_Text, size_t p_len = 40)
 	if (p_Text.length() > p_len)
 	{
 		p_Text.erase(p_len - 1, p_Text.length());
-		p_Text += _T('…');
+		p_Text += _T('\u2026');
 	}
 	return p_Text;
 }

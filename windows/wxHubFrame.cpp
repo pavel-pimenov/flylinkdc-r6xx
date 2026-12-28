@@ -1,8 +1,12 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxHubFrame.h"
 #include "wxPMFrame.h"
+#ifdef FLYLINKDC_WITH_CORE
+#include "../client/stdinc.h"
 #include "../client/Util.h"
 #include "../client/Text.h"
+#endif
 #include <wx/notebook.h>
 #include <wx/aui/auibook.h>
 
@@ -53,16 +57,22 @@ wxHubFrame::wxHubFrame(wxWindow* p_parent, const wxString& p_address)
 
 wxHubFrame::~wxHubFrame()
 {
+#ifdef FLYLINKDC_WITH_CORE
 	if (m_pClient)
 	{
 		m_pClient->removeListener(this);
 		ClientManager::getInstance()->putClient(m_pClient);
 		m_pClient = nullptr;
 	}
+#endif
 }
 
 void wxHubFrame::connectHub()
 {
+#ifndef FLYLINKDC_WITH_CORE
+	appendLine("*** Core is not linked (UI-only build)");
+	return;
+#else
 	try
 	{
 		m_pClient = ClientManager::getInstance()->getClient(Text::fromT(m_address.ToStdWstring()), true);
@@ -81,6 +91,7 @@ void wxHubFrame::connectHub()
 	{
 		appendLine(wxString::Format("*** Connect error: %s", e.what()));
 	}
+#endif
 }
 
 void wxHubFrame::appendLine(const wxString& p_line)
@@ -91,6 +102,7 @@ void wxHubFrame::appendLine(const wxString& p_line)
 	else CallAfter(l_call);
 }
 
+#ifdef FLYLINKDC_WITH_CORE
 void wxHubFrame::on(Connecting, const Client*) noexcept
 {
 	appendLine("*** Connecting...");
@@ -101,7 +113,7 @@ void wxHubFrame::on(Connected, const Client*) noexcept
 	appendLine("*** Connected");
 	CallAfter([this]() { updateUsers(); });
 }
-void wxHubFrame::on(ClientFailed, const Client*, const string& p_reason) noexcept
+void wxHubFrame::on(ClientFailed, const Client*, const std::string& p_reason) noexcept
 {
 	m_connected = false;
 	appendLine("*** Connection failed: " + wxString::FromUTF8(p_reason.c_str()));
@@ -113,7 +125,7 @@ void wxHubFrame::on(Message, const Client*, std::unique_ptr<ChatMessage>& p_mess
 	wxString l_text = wxString::FromUTF8(p_message->m_text.c_str());
 	appendLine("<" + l_from + "> " + l_text);
 }
-void wxHubFrame::on(StatusMessage, const Client*, const string& p_message, int) noexcept
+void wxHubFrame::on(StatusMessage, const Client*, const std::string& p_message, int) noexcept
 {
 	appendLine("*** " + wxString::FromUTF8(p_message.c_str()));
 }
@@ -142,10 +154,12 @@ void wxHubFrame::updateUsers()
 	}
 	m_pUsers->Thaw();
 }
+#endif
 
 void wxHubFrame::onInputEnter(wxCommandEvent& /*p_event*/)
 {
 	const wxString l_text = m_pInput->GetValue();
+#ifdef FLYLINKDC_WITH_CORE
 	if (l_text.empty() || !m_pClient || !m_connected)
 		return;
 	try
@@ -158,6 +172,13 @@ void wxHubFrame::onInputEnter(wxCommandEvent& /*p_event*/)
 	{
 		appendLine(wxString::Format("*** Send error: %s", e.what()));
 	}
+#else
+	if (!l_text.empty())
+	{
+		appendLine("*** Hub chat requires core build (FLYLINKDC_WITH_CORE)");
+		m_pInput->Clear();
+	}
+#endif
 }
 
 void wxHubFrame::onSend(wxCommandEvent& /*p_event*/)

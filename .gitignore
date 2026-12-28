@@ -41,6 +41,7 @@ MakeDefs/MakeDefs.exe
 *.tar.gz
 GeoLite2-Country_*
 build-win
+build-wx
 
 /compiled/*.lastcodeanalysissucceeded
 /compiled/Settings/tth-history.leveldb/*.ldb

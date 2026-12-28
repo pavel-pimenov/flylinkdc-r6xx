@@ -139,11 +139,11 @@ class ClientManager : public Speaker<ClientManagerListener>,
 		public:\
 			LockInstance##CS() \
 			{\
-				ClientManager::##scope##_cs##CS->AcquireLockShared();\
+				ClientManager::scope##_cs##CS->AcquireLockShared();\
 			}\
 			~LockInstance##CS()\
 			{\
-				ClientManager::##scope##_cs##CS->ReleaseLockShared();\
+				ClientManager::scope##_cs##CS->ReleaseLockShared();\
 			}\
 			ClientManager* operator->()\
 			{\

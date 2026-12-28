@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxFavHubsFrame.h"
 #include "wxHubFrame.h"
 #include <wx/aui/auibook.h>

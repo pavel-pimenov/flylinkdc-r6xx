@@ -23,7 +23,7 @@
 #define DCPLUSPLUS_DCPP_MAPPING_MANAGER_H
 
 #include "Util.h"
-#include "..\boost\boost\logic\tribool.hpp"
+#include <boost/logic/tribool.hpp>
 
 class MappingManager
 {

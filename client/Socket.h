@@ -22,12 +22,35 @@
 #ifndef DCPLUSPLUS_DCPP_SOCKET_H
 #define DCPLUSPLUS_DCPP_SOCKET_H
 
+#ifdef _WIN32
 #include <ws2tcpip.h>
 typedef int socklen_t;
 typedef SOCKET socket_t;
+#else
+#include <arpa/inet.h>
+#include <cerrno>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#define INVALID_SOCKET (-1)
+#define SOCKET_ERROR (-1)
+typedef int socket_t;
+#define closesocket(s) ::close(s)
+#define ioctlsocket(s, cmd, argp) ::ioctl(s, cmd, argp)
+#define WSAEWOULDBLOCK EWOULDBLOCK
+#define WSAEADDRNOTAVAIL EADDRNOTAVAIL
+#define WSAEINPROGRESS EINPROGRESS
+#define WSAEISCONN EISCONN
+#define WSAENOTCONN ENOTCONN
+#define WSAETIMEDOUT ETIMEDOUT
+#define WSAECONNRESET ECONNRESET
+#define WSAEINTR EINTR
+#endif
 
 #include "Util.h"
-#include "..\boost\boost\logic\tribool.hpp"
+#include <boost/logic/tribool.hpp>
 
 /** RAII socket handle */
 class SocketHandle
@@ -225,14 +248,14 @@ class Socket
 #else
 		void setBlocking(bool block) noexcept
 		{
-			int flags = fcntl(sock, F_GETFL, 0);
+			int flags = fcntl(m_sock, F_GETFL, 0);
 			if (block)
 			{
-				fcntl(sock, F_SETFL, flags & (~O_NONBLOCK));
+				fcntl(m_sock, F_SETFL, flags & (~O_NONBLOCK));
 			}
 			else
 			{
-				fcntl(sock, F_SETFL, flags | O_NONBLOCK);
+				fcntl(m_sock, F_SETFL, flags | O_NONBLOCK);
 			}
 		}
 #endif
@@ -325,7 +348,7 @@ class Socket
 	protected:
 		static int getLastError()
 		{
-			return ::WSAGetLastError();
+			return GetLastError();
 		}
 	private:
 		void socksAuth(uint64_t timeout);
@@ -354,11 +377,13 @@ class Socket
 			}
 			return ret;
 		}
+#ifdef _WIN32
 		static void check(int ret, bool blockOk = false)
 		{
 			// [!] PVS V106 (Implicit type conversion first argument 'xxx' of function 'check' to memsize type).
 			check(static_cast<socket_t>(ret), blockOk);
 		}
+#endif
 		
 };
 

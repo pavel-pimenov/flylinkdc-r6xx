@@ -283,6 +283,8 @@
     <ClCompile Include="maxminddb\maxminddb.c">
       <Filter>Source Files\maxminddb</Filter>
     </ClCompile>
+    <ClCompile Include="client\FlyHttp.cpp" />
+    <ClCompile Include="httplib\httplib.cc" />
     <ClCompile Include="client\FlyFeatures\AutoUpdate.cpp" />
     <ClCompile Include="client\FlyFeatures\CustomMenuManager.cpp" />
     <ClCompile Include="client\FlyFeatures\FileRoadMap.cpp" />
@@ -807,6 +809,7 @@
     <ClInclude Include="maxminddb\data-pool.h">
       <Filter>Header Files\maxminddb</Filter>
     </ClInclude>
+    <ClInclude Include="client\FlyHttp.h" />
     <ClInclude Include="client\FlyFeatures\AutoUpdate.h" />
     <ClInclude Include="client\FlyFeatures\CFlyServerDialogNavigator.h" />
     <ClInclude Include="client\FlyFeatures\CFlyTorrentDialog.h" />

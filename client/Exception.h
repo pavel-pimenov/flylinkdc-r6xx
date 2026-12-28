@@ -37,7 +37,7 @@ class Exception : public std::exception
 		{
 		}
 		explicit Exception(const string& aError);
-		const char* what() const
+		const char* what() const noexcept
 		{
 			return m_error.c_str();
 		}

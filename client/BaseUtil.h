@@ -9,6 +9,7 @@
 #else
 #define PATH_SEPARATOR '/'
 #define PATH_SEPARATOR_STR "/"
+#define PATH_SEPARATOR_WSTR L"/"
 #endif
 
 template<typename T, bool flag> struct ReferenceSelector

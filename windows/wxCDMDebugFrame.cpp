@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxCDMDebugFrame.h"
 wxCDMDebugFrame::wxCDMDebugFrame(wxWindow* p_parent) : wxPanel(p_parent, wxID_ANY)
 {

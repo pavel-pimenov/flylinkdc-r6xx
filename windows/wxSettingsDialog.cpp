@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxSettingsDialog.h"
 #include <wx/statline.h>
 

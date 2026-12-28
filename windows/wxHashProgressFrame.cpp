@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxHashProgressFrame.h"
 enum { ID_HASH_TIMER = wxID_HIGHEST + 700 };
 wxBEGIN_EVENT_TABLE(wxHashProgressFrame, wxPanel)

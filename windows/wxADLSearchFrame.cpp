@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxADLSearchFrame.h"
 #include <wx/listctrl.h>
 wxADLSearchFrame::wxADLSearchFrame(wxWindow* p_parent) : wxPanel(p_parent, wxID_ANY)

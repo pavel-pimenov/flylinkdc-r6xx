@@ -23,7 +23,13 @@
 #define DCPLUSPLUS_DCPP_SEMAPHORE_H
 
 #include "Util.h"
+#ifndef _WIN32
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#endif
 
+#ifdef _WIN32
 class Semaphore
 {
 	public:
@@ -82,6 +88,41 @@ class Semaphore
 	private:
 		HANDLE h;
 };
+
+#else // !_WIN32
+class Semaphore
+{
+	public:
+		Semaphore() noexcept : m_count(0) { }
+		void signal() noexcept
+		{
+			{
+				std::lock_guard<std::mutex> l_lock(m_mutex);
+				++m_count;
+			}
+			m_cv.notify_one();
+		}
+		bool wait() noexcept
+		{
+			std::unique_lock<std::mutex> l_lock(m_mutex);
+			m_cv.wait(l_lock, [this] { return m_count > 0; });
+			--m_count;
+			return true;
+		}
+		bool wait(uint32_t millis) noexcept
+		{
+			std::unique_lock<std::mutex> l_lock(m_mutex);
+			if (!m_cv.wait_for(l_lock, std::chrono::milliseconds(millis), [this] { return m_count > 0; }))
+				return false;
+			--m_count;
+			return true;
+		}
+	private:
+		std::mutex m_mutex;
+		std::condition_variable m_cv;
+		uint32_t m_count;
+};
+#endif // _WIN32
 
 #endif // DCPLUSPLUS_DCPP_SEMAPHORE_H
 

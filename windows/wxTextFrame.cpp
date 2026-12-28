@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxTextFrame.h"
 wxTextFrame::wxTextFrame(wxWindow* p_parent, const wxString& /*p_title*/, const wxString& p_initialText, bool p_editable)
 	: wxPanel(p_parent, wxID_ANY)

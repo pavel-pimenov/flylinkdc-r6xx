@@ -23,6 +23,8 @@
 
 #include "w_flylinkdc.h"
 
+#ifdef _WIN32
+
 #ifndef STRICT
 #define STRICT 1
 #endif
@@ -56,7 +58,7 @@
 // #define WM_SPEAKER_UPDATE_USER (WM_USER + 1)
 // #define WM_SPEAKER_CONNECTED (WM_USER + 2)
 // #define WM_SPEAKER_DISCONNECTED (WM_USER + 3)
-// #define WM_SPEAKER_CHEATING_USER  (WM_USER + 4) - глючит. мигают часы
+// #define WM_SPEAKER_CHEATING_USER  (WM_USER + 4) - пїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
 // #define WM_SPEAKER_USER_REPORT  (WM_USER + 5)
 
 #define WM_SPEAKER_MERGE_FLY_SERVER  (WM_USER + 6)
@@ -115,5 +117,180 @@ inline int WINAPI MessageBox(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, LPCWS
 {
 	return ::MessageBox(hWnd, lpText, lpCaption, uType);
 }
+
+#else // !_WIN32 вЂ” POSIX compatibility layer for the shared core
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <cerrno>
+#include <cwctype>
+#include <strings.h>
+#include <thread>
+
+using ::towlower;
+#define _strnicmp strncasecmp
+#define _stricmp strcasecmp
+#define _wcsicmp wcscasecmp
+#define _wcsnicmp wcsncasecmp
+
+#define THREAD_PRIORITY_IDLE (-15)
+#define THREAD_PRIORITY_BELOW_NORMAL (-1)
+#define THREAD_PRIORITY_NORMAL 0
+#define THREAD_PRIORITY_ABOVE_NORMAL 1
+
+inline long InterlockedExchange(volatile long* p_target, long p_value)
+{
+	return __atomic_exchange_n(p_target, p_value, __ATOMIC_SEQ_CST);
+}
+
+#define WINAPI
+#define CALLBACK
+#define PASCAL
+#define __fastcall
+#define __stdcall
+#define _TRUNCATE ((size_t)-1)
+#define _snprintf_s(buf, count, trunc, ...) snprintf((buf), (count), __VA_ARGS__)
+#define _snwprintf_s(buf, count, trunc, ...) swprintf((buf), (count), __VA_ARGS__)
+
+using BYTE = uint8_t;
+using WORD = uint16_t;
+using DWORD = uint32_t;
+using DWORD64 = uint64_t;
+using UINT = unsigned int;
+using UINT32 = uint32_t;
+typedef int64_t __int64;
+typedef uint64_t __uint64;
+using BOOL = int;
+using LONG = int32_t;
+using ULONG = uint32_t;
+using ULONGLONG = uint64_t;
+using LONGLONG = int64_t;
+using LPVOID = void*;
+using LPCVOID = const void*;
+using HWND = void*;
+using HINSTANCE = void*;
+using HMODULE = void*;
+using HANDLE = void*;
+using WPARAM = uintptr_t;
+using LPARAM = intptr_t;
+using LRESULT = intptr_t;
+using UINT_PTR = uintptr_t;
+using COLORREF = DWORD;
+using LPWSTR = wchar_t*;
+using LPCWSTR = const wchar_t*;
+using LPSTR = char*;
+using LPCSTR = const char*;
+using TCHAR = wchar_t;
+using LPTSTR = wchar_t*;
+using LPCTSTR = const wchar_t*;
+
+struct NUMBERFMT
+{
+	UINT NumDigits;
+	UINT LeadingZero;
+	UINT Grouping;
+	LPTSTR lpDecimalSep;
+	LPTSTR lpThousandSep;
+	UINT NegativeOrder;
+};
+
+#ifndef TRUE
+#define TRUE 1
+#endif
+#ifndef FALSE
+#define FALSE 0
+#endif
+#ifndef MAX_PATH
+#define MAX_PATH 260
+#endif
+#ifndef INFINITE
+#define INFINITE 0xFFFFFFFFu
+#endif
+#ifndef INVALID_HANDLE_VALUE
+#define INVALID_HANDLE_VALUE ((HANDLE)-1)
+#endif
+#define WAIT_TIMEOUT 258
+#define WAIT_OBJECT_0 0
+#define MB_TOPMOST 0x00040000
+#define _UI32_MAX UINT32_MAX
+inline DWORD GetCurrentThreadId()
+{
+	return static_cast<DWORD>(std::hash<std::thread::id>()(std::this_thread::get_id()));
+}
+#ifndef _T
+#define _T(x) L##x
+#endif
+#ifndef _countof
+#define _countof(a) (sizeof(a) / sizeof((a)[0]))
+#endif
+
+#define WM_USER 0x0400
+#define WM_APP 0x8000
+#define WM_SPEAKER (WM_APP + 500)
+#define WM_SPEAKER_MERGE_FLY_SERVER (WM_USER + 6)
+#define WM_SPEAKER_AUTO_CONNECT (WM_USER + 8)
+#define MB_OK 0
+#define MB_ICONERROR 0x10
+#define MB_ICONWARNING 0x30
+
+inline DWORD GetTickCount()
+{
+	using namespace std::chrono;
+	return static_cast<DWORD>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+}
+
+inline int GetLastError()
+{
+	return errno;
+}
+
+inline void ZeroMemory(void* p_dst, size_t p_len)
+{
+	__builtin_memset(p_dst, 0, p_len);
+}
+
+class CFlyTickDelta
+{
+	private:
+		DWORD& m_tc;
+	public:
+		explicit CFlyTickDelta(DWORD& p_tc): m_tc(p_tc)
+		{
+			m_tc = GetTickCount();
+		}
+		~CFlyTickDelta()
+		{
+			m_tc = GetTickCount() - m_tc;
+		}
+};
+
+template <class T> class CFlySafeGuard
+{
+		T& m_counter;
+	public:
+		explicit CFlySafeGuard(T& p_counter) : m_counter(p_counter)
+		{
+			++m_counter;
+		}
+		~CFlySafeGuard()
+		{
+			--m_counter;
+		}
+};
+
+template <class T> bool safe_post_message(HWND, int, T* p_ptr)
+{
+	delete p_ptr;
+	return false;
+}
+
+inline int MessageBox(HWND, LPCWSTR, LPCWSTR, LPCWSTR, UINT, UINT&)
+{
+	return 0;
+}
+
+#endif // _WIN32
 
 #endif /* W_H_ */

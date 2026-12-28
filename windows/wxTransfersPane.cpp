@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxTransfersPane.h"
 #include <wx/listctrl.h>
 

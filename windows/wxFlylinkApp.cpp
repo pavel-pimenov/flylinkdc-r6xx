@@ -1,6 +1,7 @@
 ﻿#include "wxFlylinkApp.h"
 #include "wxMainFrame.h"
 
+#ifdef _WIN32
 wxIMPLEMENT_APP_NO_MAIN(wxFlylinkApp);
 
 int APIENTRY WinMain(HINSTANCE p_hInstance, HINSTANCE p_hPrevInstance, char* p_lpCmdLine, int p_nCmdShow)
@@ -8,6 +9,9 @@ int APIENTRY WinMain(HINSTANCE p_hInstance, HINSTANCE p_hPrevInstance, char* p_l
 	wxDISABLE_DEBUG_SUPPORT();
 	return wxEntry(p_hInstance, p_hPrevInstance, p_lpCmdLine, p_nCmdShow);
 }
+#else
+wxIMPLEMENT_APP(wxFlylinkApp);
+#endif
 
 bool wxFlylinkApp::OnInit()
 {

@@ -22,8 +22,10 @@
 #ifndef DCPLUSPLUS_DCPP_UTIL_H
 #define DCPLUSPLUS_DCPP_UTIL_H
 
+#ifndef FLYLINKDC_USE_HTTPLIB
 #include <wininet.h>
-#ifndef _CONSOLE
+#endif
+#if defined(_WIN32) && !defined(_CONSOLE)
 #include <atlcomtime.h>
 #endif
 
@@ -38,9 +40,11 @@
 #include <type_traits>
 #include <limits>
 
+#ifdef _WIN32
 # define PATH_SEPARATOR '\\'
 # define PATH_SEPARATOR_STR "\\"
 # define PATH_SEPARATOR_WSTR L"\\"
+#endif
 #define URI_SEPARATOR '/'
 #define URI_SEPARATOR_STR "/"
 #define URI_SEPARATOR_WSTR L"/"
@@ -68,6 +72,7 @@ class IDateReceiveReporter
 };
 
 
+#ifndef FLYLINKDC_USE_HTTPLIB
 class CInternetHandle
 {
 	public:
@@ -92,11 +97,12 @@ class CInternetHandle
 	protected:
 		const HINTERNET m_hInternet;
 };
+#endif
 
 class CFlyHTTPDownloader
 {
-		DWORD m_inet_flag;
-		DWORD m_last_error_code;
+		uint32_t m_inet_flag;
+		uint32_t m_last_error_code;
 		string m_error_message;
 		bool switchMirrorURL(string& p_url, int p_mirror);
 	public:
@@ -123,7 +129,7 @@ class CFlyHTTPDownloader
 		{
 			m_get_http_header_item.clear();
 		}
-		void setInetFlag(DWORD p_inet_flag)
+		void setInetFlag(uint32_t p_inet_flag)
 		{
 			m_inet_flag = p_inet_flag;
 		}
@@ -131,7 +137,7 @@ class CFlyHTTPDownloader
 		{
 			return m_error_message;
 		}
-		DWORD getLastErrorCode() const
+		uint32_t getLastErrorCode() const
 		{
 			return m_last_error_code;
 		}
@@ -177,11 +183,11 @@ static void ReplaceAllUriSeparatorToPathSeparator(string& p_InOutData)
 }
 static void ReplaceAllUriSeparatorToPathSeparator(wstring& p_InOutData)
 {
-	std::replace(p_InOutData.begin(), p_InOutData.end(), _T(URI_SEPARATOR), _T(PATH_SEPARATOR));
+	std::replace(p_InOutData.begin(), p_InOutData.end(), URI_SEPARATOR_WSTR, PATH_SEPARATOR_WSTR);
 }
 static void ReplaceAllPathSeparatorToUriSeparator(wstring& p_InOutData)
 {
-	std::replace(p_InOutData.begin(), p_InOutData.end(), _T(PATH_SEPARATOR), _T(URI_SEPARATOR));
+	std::replace(p_InOutData.begin(), p_InOutData.end(), PATH_SEPARATOR_WSTR, URI_SEPARATOR_WSTR);
 }
 static void ReplaceAllPathSeparatorToUriSeparator(string& p_InOutData)
 {
@@ -563,10 +569,12 @@ class Util : public BaseUtil
 		{
 			return formatBytes(double(aBytes));
 		}
+#ifdef _WIN32
 		static string formatBytes(unsigned long aBytes)
 		{
 			return formatBytes(double(aBytes));
 		}
+#endif
 		static wstring formatBytesW(int64_t aBytes);
 		
 		static wstring formatExactSize(int64_t aBytes);
@@ -839,14 +847,14 @@ class Util : public BaseUtil
 		static wstring toStringW(int64_t val)
 		{
 			wchar_t buf[64];
-			_snwprintf_s(buf, _countof(buf), _TRUNCATE, _T(I64_FMT), val);
+			_snwprintf_s(buf, _countof(buf), _TRUNCATE, LI64_FMT, val);
 			return buf;
 		}
 		
 		static wstring toStringW(uint64_t val)
 		{
 			wchar_t buf[64];
-			_snwprintf_s(buf, _countof(buf), _TRUNCATE, _T(U64_FMT), val);
+			_snwprintf_s(buf, _countof(buf), _TRUNCATE, LU64_FMT, val);
 			return buf;
 		}
 		

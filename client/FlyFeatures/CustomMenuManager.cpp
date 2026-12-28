@@ -20,7 +20,9 @@
 
 #ifdef FLYLINKDC_USE_CUSTOM_MENU
 
+#ifndef FLYLINKDC_USE_HTTPLIB
 #include <wininet.h>
+#endif
 #include "CustomMenuManager.h"
 #include "SimpleXML.h"
 //#define FRAME_BUFFER_SIZE 4096

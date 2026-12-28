@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxFlylinkTaskBarIcon.h"
 #include "wxMainFrame.h"
 #include <wx/artprov.h>

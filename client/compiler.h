@@ -74,6 +74,8 @@
 # endif
 
 # define strtoll _strtoi64
+# define LI64_FMT L"%I64d"
+# define LU64_FMT L"%I64u"
 
 #else
 # error No supported compiler found
@@ -96,12 +98,19 @@
 # define _ULL(x) x##ull
 # define I64_FMT "%lld"
 # define U64_FMT "%llu"
+# define LI64_FMT L"%lld"
+# define LU64_FMT L"%llu"
+#endif
+#ifndef memzero
+# define memzero(dest, n) memset((dest), 0, (n))
 #endif
 
 #ifndef _REENTRANT
 # define _REENTRANT 1
 #endif
 
+#ifdef _MSC_VER
 #include "compiler_flylinkdc.h"
+#endif
 
 #endif // DCPLUSPLUS_DCPP_COMPILER_H

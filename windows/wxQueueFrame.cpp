@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxQueueFrame.h"
 
 wxQueueFrame::wxQueueFrame(wxWindow* p_parent)

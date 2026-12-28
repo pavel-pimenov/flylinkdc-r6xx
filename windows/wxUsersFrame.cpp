@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxUsersFrame.h"
 
 wxUsersFrame::wxUsersFrame(wxWindow* p_parent)

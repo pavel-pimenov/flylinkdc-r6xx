@@ -20,14 +20,19 @@
 
 #include <regex>
 #include <fstream>
+#ifdef _WIN32
 #include <Mmsystem.h>
 #include <shlobj.h>
+#endif
 #include <clocale>
 #include "CompatibilityManager.h"
 #include "ShareManager.h"
 #include "idna/idna.h"
 #include "MD5Calc.h"
 #include "GeoManager.h"
+#ifdef FLYLINKDC_USE_HTTPLIB
+#include "FlyHttp.h"
+#endif
 
 const string g_tth = "TTH:";
 const time_t Util::g_startTime = time(NULL);
@@ -2503,11 +2508,19 @@ string Util::getExtInternetError()
 #endif
 void CFlyHTTPDownloader::create_error_message(const char* p_type, const string& p_url)
 {
+#ifdef FLYLINKDC_USE_HTTPLIB
+	m_last_error_code = 0;
+#else
 	m_last_error_code = GetLastError();
+#endif
 	m_error_message = p_type;
 	if (m_is_add_url)
 		m_error_message += " [ " + p_url + "] ";
+#ifdef FLYLINKDC_USE_HTTPLIB
+	m_error_message += " error = cpp-httplib";
+#else
 	m_error_message += " error = " + Util::translateError(m_last_error_code);
+#endif
 }
 bool CFlyHTTPDownloader::switchMirrorURL(string& p_url, int p_mirror)
 {
@@ -2587,6 +2600,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetSafe(const string& p_url, std:
 	return l_length;
 }
 	
+#ifndef FLYLINKDC_USE_HTTPLIB
 static void useDebugProxy(HINTERNET hInternet)
 {
 #ifdef _DEBUG
@@ -2623,15 +2637,44 @@ static void useDebugProxy(HINTERNET hInternet)
 #endif
 	
 }
+#endif
 uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_array, LONG p_time_out /*= 0*/, IDateReceiveReporter* p_reporter /*= NULL*/)
 {
 	uint64_t sumBytesRead = 0;
 	m_last_error_code = 0;
+#ifdef FLYLINKDC_USE_HTTPLIB
+	if (p_url_array.empty())
+		return 0;
+	FlyHttp::Options l_opts;
+	l_opts.m_userAgent = m_user_agent.empty() ? g_full_user_agent : Text::fromT(m_user_agent);
+	l_opts.m_connect_timeout_ms = p_time_out > 0 ? static_cast<uint32_t>(p_time_out) : 0;
+	l_opts.m_is_no_cache = !m_is_use_cache;
+	l_opts.m_response_headers = m_get_http_header_item;
+	for (auto& u : p_url_array)
+	{
+		const auto l_resp = FlyHttp::get(u.m_url, l_opts, [&](size_t p_len) -> bool
+		{
+			return !p_reporter || p_reporter->ReportResultReceive(static_cast<DWORD>(p_len)) != FALSE;
+		});
+		if (!l_resp.isOk())
+		{
+			m_error_message = "GET [ " + u.m_url + " ] error = " + l_resp.m_error;
+			LogManager::message(m_error_message);
+			return 0;
+		}
+		u.p_body = std::move(l_resp.m_body);
+		sumBytesRead += u.p_body.size();
+		for (auto& l_header : m_get_http_header_item)
+		{
+			const auto l_it = l_resp.m_headers.find(Text::toLower(l_header));
+			l_header = (l_it != l_resp.m_headers.end()) ? l_it->second : string();
+		}
+	}
+	return sumBytesRead;
+#else
 	const DWORD frameBufferSize = 4096;
 	dcassert(frameBufferSize);
 	dcassert(!p_url_array.empty());
-	if (p_url_array.empty())
-		return 0;
 	CInternetHandle hInternet(InternetOpen(m_user_agent.empty() ? g_full_user_agent.c_str() : m_user_agent.c_str(), INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0));
 	if (!hInternet)
 	{
@@ -2757,9 +2800,9 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInetArray(CFlyUrlItemArray& p_url_
 		sumBytesRead += totalBytesRead;
 	}
 	return sumBytesRead;
-	
 }
-	
+#endif
+
 uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vector<unsigned char>& p_data_out, LONG p_time_out /*=0*/, IDateReceiveReporter* p_reporter /* = NULL */)
 {
 	m_last_error_code = 0;
@@ -2769,7 +2812,30 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 	p_data_out.clear();
 	if (p_url.empty())
 		return 0;
-	
+#ifdef FLYLINKDC_USE_HTTPLIB
+	FlyHttp::Options l_opts;
+	l_opts.m_userAgent = m_user_agent.empty() ? g_full_user_agent : Text::fromT(m_user_agent);
+	l_opts.m_connect_timeout_ms = p_time_out > 0 ? static_cast<uint32_t>(p_time_out) : 0;
+	l_opts.m_is_no_cache = !m_is_use_cache;
+	l_opts.m_response_headers = m_get_http_header_item;
+	const auto l_resp = FlyHttp::get(p_url, l_opts, [&](size_t p_len) -> bool
+	{
+		return !p_reporter || p_reporter->ReportResultReceive(static_cast<DWORD>(p_len)) != FALSE;
+	});
+	if (!l_resp.isOk())
+	{
+		m_error_message = "GET [ " + p_url + " ] error = " + l_resp.m_error;
+		LogManager::message(m_error_message);
+		return 0;
+	}
+	p_data_out = std::move(l_resp.m_body);
+	for (auto& l_header : m_get_http_header_item)
+	{
+		const auto l_it = l_resp.m_headers.find(Text::toLower(l_header));
+		l_header = (l_it != l_resp.m_headers.end()) ? l_it->second : string();
+	}
+	return p_data_out.size();
+#else
 	CInternetHandle hInternet(InternetOpen(m_user_agent.empty() ? g_full_user_agent.c_str() : m_user_agent.c_str(), INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0));
 	if (!hInternet)
 	{
@@ -2894,6 +2960,7 @@ uint64_t CFlyHTTPDownloader::getBinaryDataFromInet(const string& p_url, std::vec
 	p_data_out.resize(totalBytesRead);
 	return totalBytesRead;
 }
+#endif
 	
 bool Util::getTTH_MD5(const string& p_filename, size_t p_buffSize, unique_ptr<TigerTree>* p_tth, unique_ptr<MD5Calc>* p_md5 /* = 0 */, bool p_isAbsPath/* = true*/)
 {

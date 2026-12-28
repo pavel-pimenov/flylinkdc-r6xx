@@ -21,8 +21,15 @@
 
 #pragma once
 
+#ifdef _WIN32
 #include <processthreadsapi.h>
 #include <synchapi.h>
+#else
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
+#endif
 
 #include <boost/utility.hpp>
 #include <boost/thread.hpp>
@@ -119,12 +126,13 @@ class Thread : public BaseThread
 		}
 		
 		
+#ifdef _WIN32
 		explicit Thread() : m_threadHandle(INVALID_HANDLE_VALUE) { }
 		virtual ~Thread()
 		{
 			close_handle();
 		}
-		
+
 		void start(unsigned int p_stack_size, const char* p_name = nullptr);
 		void join(const DWORD dwMilliseconds = INFINITE);
 		bool is_active(int p_wait = 0) const;
@@ -138,16 +146,16 @@ class Thread : public BaseThread
 		{
 			::Sleep(0);
 		}
-		
+
 	protected:
 		virtual int run() = 0;
-		
+
 	private:
-	
 		HANDLE m_threadHandle;
 		void close_handle();
 		static unsigned int  WINAPI starter(void* p);
 };
+
 class CFlyStopThread
 {
 	public:
@@ -172,6 +180,66 @@ class CFlyStopThread
 			return g_isBeforeShutdown;
 		}
 };
+
+#else
+		explicit Thread() : m_isFinished(true), m_isStarted(false) { }
+		virtual ~Thread()
+		{
+			close_handle();
+		}
+
+		void start(unsigned int p_stack_size, const char* p_name = nullptr);
+		void join(const DWORD dwMilliseconds = INFINITE);
+		bool is_active(int p_wait = 0) const;
+		static int getThreadsCount();
+		void setThreadPriority(Priority p);
+		static void sleep(DWORD p_millis)
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(p_millis));
+		}
+		static void yield()
+		{
+			std::this_thread::yield();
+		}
+
+	protected:
+		virtual int run() = 0;
+
+	private:
+		mutable std::mutex m_stateMutex;
+		std::condition_variable m_stateCv;
+		std::thread m_thread;
+		bool m_isFinished;
+		bool m_isStarted;
+		void close_handle();
+		static unsigned int WINAPI starter(void* p);
+};
+
+class CFlyStopThread
+{
+	public:
+		CFlyStopThread() : m_stop(false)
+		{
+		}
+		~CFlyStopThread()
+		{
+			m_stop = true;
+		}
+	protected:
+		volatile bool m_stop;
+		void stopThread(bool p_is_stop = true)
+		{
+			m_stop = p_is_stop;
+		}
+		bool isShutdown() const
+		{
+			if (m_stop)
+				return true;
+			extern volatile bool g_isBeforeShutdown;
+			return g_isBeforeShutdown;
+		}
+};
+#endif // _WIN32
 
 typedef boost::recursive_mutex  CriticalSection;
 typedef boost::lock_guard<boost::recursive_mutex> Lock;

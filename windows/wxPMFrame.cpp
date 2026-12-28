@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxPMFrame.h"
 enum { ID_PM_INPUT = wxID_HIGHEST + 500 };
 wxBEGIN_EVENT_TABLE(wxPMFrame, wxPanel)

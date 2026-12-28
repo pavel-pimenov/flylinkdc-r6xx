@@ -1,4 +1,5 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxPublicHubsFrame.h"
 wxPublicHubsFrame::wxPublicHubsFrame(wxWindow* p_parent) : wxPanel(p_parent, wxID_ANY)
 {

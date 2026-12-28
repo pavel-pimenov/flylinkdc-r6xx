@@ -22,11 +22,15 @@
 #include "IpGuard.h"
 #include "ResourceManager.h"
 #include "CompatibilityManager.h"
+#ifdef _WIN32
 #include <iphlpapi.h>
+#endif
 
 #include "../client/FlyFeatures/flyServer.h"
 
+#ifdef _WIN32
 #pragma comment(lib, "iphlpapi.lib")
+#endif
 
 
 template<typename F> static auto airdc_check(F f, bool blockOk = false) -> decltype(f()) {
@@ -36,7 +40,7 @@ template<typename F> static auto airdc_check(F f, bool blockOk = false) -> declt
 			return ret;
 		}
 		
-		auto error = ::WSAGetLastError();
+		auto error = GetLastError();
 		if (blockOk && error == WSAEWOULDBLOCK) {
 			return static_cast<decltype(ret)>(-1);
 		}
@@ -146,8 +150,10 @@ uint16_t Socket::accept(const Socket& listeningSocket)
 	check(m_sock);
 	const string l_remote_ip = inet_ntoa(sock_addr.sin_addr);
 	IpGuard::check_ip_str(l_remote_ip, this);
+#ifdef _WIN32
 	// Make sure we disable any inherited windows message things for this socket.
 	::WSAAsyncSelect(m_sock, NULL, 0, 0);
+#endif
 	
 	m_type = TYPE_TCP;
 	
@@ -946,7 +952,7 @@ bool Socket::getLocalIPPort(uint16_t& p_port, string& p_ip, bool p_is_calc_ip) c
 	}
 	else
 	{
-		const string l_error = "Error Socket::getLocalIPPort() ::WSAGetLastError() = " + Util::toString(::WSAGetLastError());
+		const string l_error = "Error Socket::getLocalIPPort() GetLastError() = " + Util::toString(GetLastError());
 		LogManager::message(l_error);
 		CFlyServerJSON::pushError(23, l_error);
 	}

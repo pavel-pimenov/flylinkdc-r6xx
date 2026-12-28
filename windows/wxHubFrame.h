@@ -3,13 +3,18 @@
 #include <wx/wx.h>
 #include <wx/listctrl.h>
 #include <wx/splitter.h>
+#ifdef FLYLINKDC_WITH_CORE
 #include "../client/ClientListener.h"
 #include "../client/Client.h"
 #include "../client/ClientManager.h"
 #include "../client/OnlineUser.h"
 #include "../client/ChatMessage.h"
+#endif
 
-class wxHubFrame : public wxPanel, private ClientListener
+class wxHubFrame : public wxPanel
+#ifdef FLYLINKDC_WITH_CORE
+	, private ClientListener
+#endif
 {
 	public:
 		wxHubFrame(wxWindow* p_parent, const wxString& p_address);
@@ -25,20 +30,24 @@ class wxHubFrame : public wxPanel, private ClientListener
 		void appendLine(const wxString& p_line);
 		void updateUsers();
 
+#ifdef FLYLINKDC_WITH_CORE
 		void on(Connecting, const Client*) noexcept override;
 		void on(Connected, const Client*) noexcept override;
-		void on(ClientFailed, const Client*, const string& p_reason) noexcept override;
+		void on(ClientFailed, const Client*, const std::string& p_reason) noexcept override;
 		void on(Message, const Client*, std::unique_ptr<ChatMessage>& p_message) noexcept override;
-		void on(StatusMessage, const Client*, const string& p_message, int) noexcept override;
+		void on(StatusMessage, const Client*, const std::string& p_message, int) noexcept override;
 		void on(UsersUpdated, const Client*, const OnlineUserList&) noexcept override;
 		void on(UserRemoved, const Client*, const OnlineUserPtr&) noexcept override;
+#endif
 
 		wxString m_address;
 		wxTextCtrl* m_pChat = nullptr;
 		wxTextCtrl* m_pInput = nullptr;
 		wxTextCtrl* m_pFilter = nullptr;
 		wxListCtrl* m_pUsers = nullptr;
+#ifdef FLYLINKDC_WITH_CORE
 		Client* m_pClient = nullptr;
+#endif
 		bool m_connected = false;
 
 		wxDECLARE_EVENT_TABLE();

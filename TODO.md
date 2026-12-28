@@ -1,6 +1,38 @@
 ﻿
 # TODO
 
+## 2026-12-28 — нативная сборка wx-оболочки на Linux + httplib-замена HTTP-клиента (RED OS 8.0.3)
+
+### A. wx-оболочка нативно под Linux
+- [x] Пакеты dnf: `gcc-c++ cmake ninja-build wxGTK-devel wxBase-devel` (+ `openssl-devel zlib-devel`, `boost-devel sqlite-devel zlib-ng-devel` для ядра).
+- [x] Отвязка `windows/wx*.cpp` от `client/stdinc.h` / `<windows.h>`; `WinMain` под `#ifdef _WIN32`; core-вызовы в `wxHubFrame`/`wxSearchFrame` под `#ifdef FLYLINKDC_WITH_CORE`.
+- [x] `wx-linux/CMakeLists.txt`, сборка `build-wx/flylinkdc_wx` (0 ошибок/предупреждений), дымовой запуск под X11.
+
+### B. Замена Windows HTTP-клиента (WinInet) на cpp-httplib 0.72.0
+Исходники пользователя: `httplib/httplib.h`, `httplib/httplib.cc` (MIT, Yuji Hirose, v0.72.0).
+Цель: один кроссплатформенный HTTP-бэкенд для `CFlyHTTPDownloader` (GET) и `CFlyServerJSON::postQuery` (POST), без `wininet.h` на Linux и с возможностью сборки на Windows (MSVC + вендорный OpenSSL).
+- [x] `httplib.cc` компилируется на GCC 13 (`-std=c++17 -DCPPHTTPLIB_OPENSSL_SUPPORT`); для Linux установлены `openssl-devel zlib-devel`.
+- [x] Адаптер `client/FlyHttp.h/.cpp`: разбор URL (http/https, IPv6, порт), User-Agent, таймауты (connect/io), proxy, `Cache-Control`, redirect, TLS-проверка сертификата, GET/POST с потоковым приёмом тела, отмена по `ChunkCallback` (поведение `isUserCancel!` сохранено), кастомные ответные заголовки.
+- [x] `client/Util.h/.cpp`: `CFlyHTTPDownloader` использует `FlyHttp` при `#ifdef FLYLINKDC_USE_HTTPLIB` (сохранение `IDateReceiveReporter`, `m_get_http_header_item`, mirror-логики); WinInet-ветка остаётся как fallback.
+- [x] `client/FlyFeatures/flyServer.cpp`: `CFlyServerJSON::postQuery` (POST + zlib-тело + `X-fly-response`) на `FlyHttp` при `FLYLINKDC_USE_HTTPLIB`; decode (zlib/gzip/plain) вынесен в `decodeFlyServerResponse`.
+- [x] `<wininet.h>` убран из `client/Util.h`, `CustomMenuManager.cpp`, `RSSManager.cpp` в httplib-сборке (на Windows остаётся под `#ifndef FLYLINKDC_USE_HTTPLIB`).
+- [x] Подключение к сборкам: `client_2022.vcxproj` (+ `.filters`) — `httplib/httplib.cc`, `client/FlyHttp.cpp`, `CPPHTTPLIB_OPENSSL_SUPPORT` (`FLYLINKDC_USE_HTTPLIB` на Windows оставлено отключённым до проверки MSVC). `wx-linux/CMakeLists.txt` — цель `flyhttp` (lib) + `flyhttp_test`, `OpenSSL::SSL`, `Threads::Threads`.
+- [x] Тест адаптатора на Linux против локального HTTP-сервера: GET, POST, кастомные заголовки, таймаут, отмена, неверный URL — `build-wx/flyhttp_test`, все PASS.
+- [ ] Проверка Windows-сборки (MSVC) после включения флага; при необходимости откат флага до проверки.
+
+### C. Порка platform-слоя ядра `client/` под POSIX (первые шаги, прогресс накоплен)
+- [x] `client/w.h`: `#ifdef _WIN32` вокруг `<windows.h>`/Win32-части; добавлен POSIX-слой: `DWORD/BOOL/HWND/...` псевдотипы, `WINAPI`/`CALLBACK` пустые макросы, `_T(x)` → `L##x`, `GetTickCount` (steady_clock), `GetLastError` (errno), `InterlockedExchange` (GCC atomics), `_stricmp/_strnicmp` и т.п., `NUMBERFMT`, `MAX_PATH`, `INFINITE`, `INVALID_HANDLE_VALUE`, `THREAD_PRIORITY_*`, `_snprintf_s/_snwprintf_s`/`_TRUNCATE`, `_UI32_MAX`, `stdinc.h` `stricmp`/`strnicmp` перенесены выше `#include "Util.h"`.
+- [x] `client/Text.h`: `#include <tchar.h>` под `_WIN32`; `_T('\x85')` → `_T('\u2026')` (U+2026, эквивалент cp1251).
+- [x] `client/CFlyThread.h/.cpp`: Win32-части под `#ifdef _WIN32`; POSIX-реализация потока через `std::thread` + `std::condition_variable` (`join(timeout)`, `is_active`, `starter`, `sleep`, `yield`, `getThreadsCount` из `/proc/self/task`). В Windows-пути нет изменений.
+- [x] `client/Semaphore.h`: Win32-части под `#ifdef _WIN32`; POSIX — `std::mutex` + `condition_variable`.
+- [x] `client/Socket.h/.cpp`: `ws2tcpip.h` под `_WIN32`; POSIX — `socket_t = int`, `INVALID_SOCKET/SOCKET_ERROR = -1`, `closesocket/ioctlsocket` макросы, errno-совместимые WSA-константы, `setBlocking` через `fcntl`, `#pragma comment(lib, "iphlpapi.lib")` и `::WSAAsyncSelect` под `_WIN32`; include `..\boost\boost\logic\tribool.hpp` → `<boost/logic/tribool.hpp>` (Socket.h, MappingManager.h, SettingsManager.h).
+- [x] MSVC-специфичные токены: `##(` в `client/OnlineUser.h`, `ClientManager::##scope` → убраны (GCC-совместимы и MSVC).
+- [x] `#include "..\client\Exception.h"` в `client/sqlite/sqlite3x.hpp` → `#include "../client/Exception.h"`.
+- [x] `compiler.h`: `#include "compiler_flylinkdc.h"` под `_MSC_VER`; GCC-ветка дополнена wide-форматы `LI64_FMT/LU64_FMT`.
+- [x] `client/Exception.h`: `what() const noexcept` (совпадение с `std::exception`).
+- [x] Решение: для файловых операций в POSIX-порке ядра использовать `std::filesystem` (вместо Win32 API); Windows-пути остаются без изменений.
+- [ ] Дальнейшие файлы: `client/File.h` (GENERIC_*, WIN32_FIND_DATA, FILETIME, HANDLE), `client/CFlylinkDBManager.h` (`__int64`), `Client.h` (`RIP_USE_CONNECTION_AUTODETECT`), остальные Win32-вызовы (registry, shlobj, Mmsystem, winhttp, iphlpapi), `client/Util.cpp` registry/WinInet без `FLYLINKDC_USE_HTTPLIB`.
+- [ ] Собрать ядро `client` нативно под Linux (CMake) и подключить к `wx-linux` (реальный чат/поиск в wx-окнах).
 ## wxWidget branch (портирование на wxWidgets)
 - [x] Создана ветка wxWidget (от master/dark-theme base).
 - [x] wxWidgets (F:\src-git\wxWidgets) submodules инициализированы (pcre/expat/jpeg/png/tiff/zlib/scintilla/lexilla/...)

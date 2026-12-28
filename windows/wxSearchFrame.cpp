@@ -1,11 +1,15 @@
-#include "../client/stdinc.h"
+#include <cstdint>
+#include <exception>
 #include "wxSearchFrame.h"
+#ifdef FLYLINKDC_WITH_CORE
+#include "../client/stdinc.h"
 #include "../client/ClientManager.h"
 #include "../client/QueueManager.h"
 #include "../client/SearchManager.h"
 #include "../client/Text.h"
 #include "../client/Util.h"
 #include "../client/SettingsManager.h"
+#endif
 #include <wx/filename.h>
 
 enum { ID_SEARCH_BTN = wxID_HIGHEST + 400, ID_SEARCH_RESULTS };
@@ -39,18 +43,26 @@ wxSearchFrame::wxSearchFrame(wxWindow* p_parent, const wxString& p_initialQuery)
 	l_pSizer->Add(m_pStatus, 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 	SetSizer(l_pSizer);
 
+#ifdef FLYLINKDC_WITH_CORE
 	SearchManager::getInstance()->addListener(this);
+#endif
 }
 
 wxSearchFrame::~wxSearchFrame()
 {
+#ifdef FLYLINKDC_WITH_CORE
 	SearchManager::getInstance()->removeListener(this);
+#endif
 }
 
 void wxSearchFrame::onSearch(wxCommandEvent& /*p_event*/)
 {
 	const wxString l_q = m_pSearchCtrl ? m_pSearchCtrl->GetValue() : wxString();
 	if (l_q.empty()) return;
+#ifndef FLYLINKDC_WITH_CORE
+	m_pStatus->SetLabel("Search requires core build (FLYLINKDC_WITH_CORE)");
+	return;
+#else
 	m_results.clear();
 	m_pResults->DeleteAllItems();
 	m_token = (uint64_t)Util::rand() | ((uint64_t)Util::rand() << 16);
@@ -73,8 +85,10 @@ void wxSearchFrame::onSearch(wxCommandEvent& /*p_event*/)
 	{
 		m_pStatus->SetLabel(wxString::Format("Search error: %s", e.what()));
 	}
+#endif
 }
 
+#ifdef FLYLINKDC_WITH_CORE
 void wxSearchFrame::on(SR, const std::unique_ptr<SearchResult>& p_result) noexcept
 {
 	if (!p_result) return;
@@ -95,6 +109,8 @@ void wxSearchFrame::addResult(const std::shared_ptr<SearchResult>& p_result)
 	m_pStatus->SetLabel(wxString::Format("%zu results", m_results.size()));
 }
 
+#endif
+
 void wxSearchFrame::onItemActivated(wxListEvent& p_event)
 {
 	doDownload(p_event.GetIndex());
@@ -102,6 +118,7 @@ void wxSearchFrame::onItemActivated(wxListEvent& p_event)
 
 void wxSearchFrame::doDownload(long p_index)
 {
+#ifdef FLYLINKDC_WITH_CORE
 	if (p_index < 0 || (size_t)p_index >= m_results.size()) return;
 	const auto& sr = m_results[(size_t)p_index];
 	try
@@ -114,4 +131,5 @@ void wxSearchFrame::doDownload(long p_index)
 	{
 		m_pStatus->SetLabel(wxString::Format("Queue error: %s", e.what()));
 	}
+#endif
 }

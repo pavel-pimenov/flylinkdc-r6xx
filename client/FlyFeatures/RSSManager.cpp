@@ -20,7 +20,9 @@
 
 #ifdef IRAINMAN_INCLUDE_RSS
 
+#ifndef FLYLINKDC_USE_HTTPLIB
 #include <wininet.h>
+#endif
 #include "RSSManager.h"
 #include "../client/SimpleXML.h"
 #include "../client/ResourceManager.h"
