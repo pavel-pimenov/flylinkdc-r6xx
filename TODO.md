@@ -1,6 +1,18 @@
 ﻿
 # TODO
 
+## 2026-12-28 - Сессия: git pull origin/wxWidget (Linux-порт) + совмещение с локальными macOS-правками
+- [x] `git pull --ff-only` ветки `wxWidget` (`7b6f1f4a` -> `27786d25`, 7 коммитов с Linux): перед pull локальные незакоммиченные правки сохранены в stash и бэкап-патч, untracked (`sockpp/`, `docs/`, `wxMiniMain.cpp`, `wxMacSmoke.cpp`) не тронуты, после pull возвращены через `git stash pop`.
+- [x] Разрешены 5 merge-конфликтов (`HISTORY.md`, `TODO.md`, `client/stdinc.h`, `client/w.h`, `windows/wxFlylinkApp.cpp`):
+  - `client/w.h`: единый POSIX-блок вместо двух параллельных (локальный macOS + Linux); убраны дубли типов, `GetTickCount`, `Sleep`, `CFlyTickDelta`, `CFlySafeGuard`, `WM_SPEAKER*`; `TCHAR = wchar_t` (совместимо с `tstring = std::wstring` и `UNICODE`); Windows-ветка без изменений.
+  - `client/stdinc.h`: оставлена версия upstream (`stricmp` через `_stricmp`/`_wcsicmp`, которые на POSIX мапятся в `w.h`), дублирующий POSIX-блок локальной версии не нужен.
+  - `windows/wxFlylinkApp.cpp`: оставлен `#include <windows.h>` под `#ifdef _WIN32`.
+  - `HISTORY.md` / `TODO.md`: сохранены оба блока записей (Linux и macOS).
+- [x] Автослияние проверено: `compiler.h` (приём clang), `compiler_flylinkdc.h` (`<cstdint>`/stdint для не-MSVC, `BOOST_USE_WINDOWS_H` под `_WIN32`), `CMakeLists.txt` (локальные macOS/Linux цели `flylinkdc_mini`/`flylinkdc_wx_mac_smoke` не пересекаются с `wx-linux/CMakeLists.txt`), `wxFlylinkAppCore.cpp`.
+- [x] Проверочная сборка на macOS arm64 после слияния: `flylinkdc_wx_mac_smoke` и `flylinkdc_mini` пересобраны CMake (Mach-O arm64); syntax-probe `w.h` (standalone) и core-файлов `BaseUtil.cpp`, `Text.cpp`, `SimpleXML.cpp` с `-DFLYLINKDC_USE_HTTPLIB` на Apple clang — PASS (0 ошибок). `wx-config` на этой машине: `/opt/local/Library/Frameworks/wxWidgets.framework/Versions/wxWidgets/3.1/bin/wx-config` (входит в HINTS CMake).
+- [x] Слить (объединить) все локальные изменения с пришедшими из `origin/wxWidget` и закоммитить их одним коммитом на ветке `wxWidget` (включая ранее untracked `sockpp/`, `docs/BUILD_MINI_MAC_LINUX.md`, `windows/wxMiniMain.cpp`, `windows/wxMacSmoke.cpp`). Push на GitHub не выполнялся (не запрашивался).
+- [ ] (Отложено, вне рамок pull) Довести оставшиеся 4 реальных блокера Linux-ядра (`Util.cpp`, `ShareManager.cpp`, `CFlylinkDBManager.cpp` — см. раздел Linux ниже) и функциональную привязку `flylinkdc_core` к wx UI — продолжение основного трека порта, не относится к слиянию.
+
 ## 2026-12-28 — нативная сборка wx-оболочки на Linux + httplib-замена HTTP-клиента (RED OS 8.0.3)
 
 ### A. wx-оболочка нативно под Linux
@@ -57,6 +69,32 @@
     - [ ] `Util.cpp` (WinInet/Win32 хвост)
     - [ ] `ShareManager.cpp` (Win32 UI/message)
     - [ ] `CFlylinkDBManager.cpp` (Win32/UI: MessageBox, _T() cp1251 strings, Win32 types; частично guarded)
+
+## 2026-12-27 - Портирование минимального клиента (macOS arm64 + Linux)
+Цель: минимальный wxWidgets-клиент, собирается на Mac и Linux, умеет подключаться к DC-хабам и качать торренты. MediaInfoLib пока отключена.
+
+- [x] Решение: для сокетов использовать sockpp (vendored `sockpp/`, commit b614a77).
+- [x] macOS arm64 smoke-build wxWidgets подтверждён (`windows/wxMacSmoke.cpp`).
+- [x] Сделать CMake target для macOS/Linux (wxWidgets + minimal core), без MediaInfoLib.
+- [x] Добавлен минимальный кроссплатформенный клиент `windows/wxMiniMain.cpp` (wxWidgets + sockpp + libtorrent-rasterbar): подключение к NMDC/ADC hub (auto-detect, chat), отправка/приём сообщений, базовый поиск, добавление magnet/.torrent, статус торрентов.
+- [x] Мини-клиент: пароль, сохранение/загрузка настроек, выбор .torrent файлом, ADC handshake/chat/search, NMDC $BadNick/$GetPass/$HubTopic/$SR.
+- [x] Мини-клиент: список пользователей, базовый PM (double-click), ADC SID->nick map.
+- [ ] Мини-клиент: TLS/ADCS, шифрование NMDC, нормальный ADC handshake (CID/PID).
+- [x] Мини-клиент: результаты поиска в таблице (базовый парсинг NMDC $SR / ADC RES), копирование по double-click.
+- [ ] Мини-клиент: скачивание из DC (порт клиента передачи файлов / C-C / ADC GET) — большой этап.
+- [x] Мини-клиент: путь сохранения торрента в UI + в конфиге.
+- [x] Мини-клиент: множественные хабы/вкладки (wxNotebook), конфиг сохраняет несколько хабов.
+- [x] Мини-клиент: избранные хабы (сохранение/автоподключение/rename tab/connect all/disconnect all).
+- [ ] Мини-клиент: отдельный UI менеджера избранных хабов (импорт/экспорт, порядок, группы).
+- [ ] Портировать legacy DC++ core (client/) на portable socket/threads/fs для полной функциональности.
+- [x] Портировать `client/w.h` / `client/stdinc.h` на portable (guard WinAPI, stricmp через POSIX-шимы `_stricmp` в `w.h`; базовый POSIX-слой объединён с Linux-портом 2026-12-28, дальнейший порт ядра — в Linux-разделе выше).
+- [ ] Убрать/защитить Win32-зависимости в минимальном наборе client-файлов для hub + torrent.
+- [x] Подключить sockpp в сборку (vendored `sockpp/`, static) для сетевого слоя мини-клиента.
+- [ ] Минимальный wx GUI: подключение к хабу (chat) + добавление/скачивание торрента.
+- [x] Проверка сборки на macOS arm64 (`flylinkdc_mini` собран, Mach-O arm64, линкуется с wxWidgets + libtorrent-rasterbar + OpenSSL; sockpp static).
+- [ ] Проверка/совместимость сборки на Linux (CMake/toolchain).
+  (Примечание: на Linux уже есть `wx-linux/CMakeLists.txt` для wx-оболочки и `flylinkdc_core`; отдельно проверить CMake-цели `flylinkdc_mini`/`flylinkdc_wx_mac_smoke` из корневого `CMakeLists.txt`.)
+
 ## wxWidget branch (портирование на wxWidgets)
 - [x] Создана ветка wxWidget (от master/dark-theme base).
 - [x] wxWidgets (F:\src-git\wxWidgets) submodules инициализированы (pcre/expat/jpeg/png/tiff/zlib/scintilla/lexilla/...)
@@ -1322,3 +1360,13 @@ lylinkdc_2022.vcxproj условно (конфигурация/флаг), не �
 - [ ] Torrent/magnet download: open magnet/.torrent, add to queue/libtorrent, show in transfers.
 - [ ] Keep UI minimal (no settings/media/extra windows).
 - [ ] Deferred: dark-theme Win10 "Sounds/Providers" gray listview remains.
+
+## 2026-12-27 - macOS (arm64, MacPorts) build attempt
+- [x] Переключено на ветку `wxWidget`.
+- [ ] Установить зависимости MacPorts: `sudo port install wxWidgets-3.2` (и при необходимости `sudo port select --set wxWidgets wxWidgets-3.2`).
+- [ ] Адаптировать CMakeLists.txt для macOS/wxWidgets (сейчас Windows-only: mingw пути, WinAPI defs/libs, нет target для wx).
+- [ ] Портировать/изолировать Windows-зависимости в `client/` и wx-обвязке для сборки на macOS (сейчас `client` тянет WinAPI; wxCore тянет winsock2/client startup).
+- [x] Фундамент: `client/w.h`, `client/stdinc.h`, `client/compiler_flylinkdc.h`, `client/compiler.h` — POSIX/clang-совместимость (probe: Text.cpp доходит до `Util.h` -> `wininet.h`).
+- [ ] Следующий блокер legacy core: `client/Util.h`/`Util.cpp` (wininet.h, WinAPI), затем Socket/BufferedSocket/Thread/File.
+- [ ] После установки wxWidgets попробовать собрать минимальный wx scaffold (отдельный target без Windows-клиентского core).
+- [ ] Сокеты: использовать `sockpp` (https://github.com/pavel-pimenov/sockpp.git) — vendored в `sockpp/` (upstream b614a77). Интегрировать в сборку/заменить WinSock-слой при портировании на macOS/Linux.

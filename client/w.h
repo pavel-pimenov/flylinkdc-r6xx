@@ -48,86 +48,23 @@
 
 #include <windows.h>
 
-// http://msdn.microsoft.com/en-us/library/windows/desktop/ms644930(v=vs.85).aspx
-// WM_USER through 0x7FFF
-// Integer messages for use by private window classes.
-// WM_APP through 0xBFFF
-// Messages available for use by applications.
-
-#define WM_SPEAKER (WM_APP + 500)
-// #define WM_SPEAKER_UPDATE_USER (WM_USER + 1)
-// #define WM_SPEAKER_CONNECTED (WM_USER + 2)
-// #define WM_SPEAKER_DISCONNECTED (WM_USER + 3)
-// #define WM_SPEAKER_CHEATING_USER  (WM_USER + 4) - ������. ������ ����
-// #define WM_SPEAKER_USER_REPORT  (WM_USER + 5)
-
-#define WM_SPEAKER_MERGE_FLY_SERVER  (WM_USER + 6)
-// #define WM_SPEAKER_FIRST_USER_JOIN (WM_USER + 7)
-#define WM_SPEAKER_AUTO_CONNECT  (WM_USER + 8)
-
-#ifndef FLYLINKDC_ADD_CHAT_LINE_USE_WIN_MESSAGES_Q
-#define WM_SPEAKER_ADD_CHAT_LINE  (WM_USER + x)
-#endif
-
-//#define WM_SPEAKER_BEGIN   WM_SPEAKER_CHEATING_USER
-//#define WM_SPEAKER_END     WM_SPEAKER_USER_REPORT
-
-class CFlyTickDelta
-{
-	private:
-		DWORD& m_tc;
-	public:
-		explicit CFlyTickDelta(DWORD& p_tc): m_tc(p_tc)
-		{
-			m_tc = GetTickCount();
-		}
-		~CFlyTickDelta()
-		{
-			m_tc = GetTickCount() - m_tc;
-		}
-};
-
-template <class T> class CFlySafeGuard
-{
-		T& m_counter;
-	public:
-		explicit CFlySafeGuard(T& p_counter) : m_counter(p_counter)
-		{
-			++m_counter;
-		}
-		~CFlySafeGuard()
-		{
-			--m_counter;
-		}
-};
-
-template <class T> bool safe_post_message(HWND p_wnd, int p_x, T* p_ptr)
-{
-	if (::PostMessage(p_wnd, WM_SPEAKER, WPARAM(p_x), LPARAM(p_ptr)) == FALSE)
-	{
-		delete p_ptr;
-		// TODO - LOG dcassert(0);
-		//dcdebug("safe_post_message error %d\n", GetLastError());
-		return false;
-	}
-	return true;
-}
-
-inline int WINAPI MessageBox(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, LPCWSTR /*lpQuestion*/, UINT uType, UINT& /*bCheck*/)
-{
-	return ::MessageBox(hWnd, lpText, lpCaption, uType);
-}
-
-#else // !_WIN32 — POSIX compatibility layer for the shared core
+#else /* POSIX */
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <cerrno>
+#include <cwchar>
 #include <cwctype>
+#include <functional>
 #include <strings.h>
 #include <thread>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
 
 using ::towlower;
 #define _strnicmp strncasecmp
@@ -147,6 +84,7 @@ inline long InterlockedExchange(volatile long* p_target, long p_value)
 
 #define WINAPI
 #define CALLBACK
+#define APIENTRY
 #define PASCAL
 #define __fastcall
 #define __stdcall
@@ -177,10 +115,6 @@ inline long InterlockedExchange(volatile long* p_target, long p_value)
 #endif
 #ifndef RGB
 #define RGB(r,g,b) ((uint32_t)(((uint8_t)(r)) | (((uint32_t)(uint8_t)(g)) << 8) | (((uint32_t)(uint8_t)(b)) << 16)))
-#endif
-#if !defined(_WIN32) && !defined(Sleep)
-#include <time.h>
-inline void Sleep(uint32_t p_ms) { struct timespec l_ts; l_ts.tv_sec = (time_t)(p_ms / 1000); l_ts.tv_nsec = (long)((p_ms % 1000) * 1000000L); nanosleep(&l_ts, nullptr); }
 #endif
 #ifndef lstrcmpi
 #define lstrcmpi wcscasecmp
@@ -241,6 +175,9 @@ struct NUMBERFMT
 	UINT NegativeOrder;
 };
 
+#ifndef NOMINMAX
+#define NOMINMAX 1
+#endif
 #ifndef TRUE
 #define TRUE 1
 #endif
@@ -272,6 +209,17 @@ typedef struct _WIN32_FIND_DATA
 {
 	DWORD dwFileAttributes;
 } WIN32_FIND_DATA;
+
+#ifndef WM_USER
+#define WM_USER 0x0400
+#endif
+#ifndef WM_APP
+#define WM_APP 0x8000
+#endif
+#define MB_OK 0
+#define MB_ICONERROR 0x10
+#define MB_ICONWARNING 0x30
+
 inline DWORD GetCurrentThreadId()
 {
 	return static_cast<DWORD>(std::hash<std::thread::id>()(std::this_thread::get_id()));
@@ -283,19 +231,18 @@ inline DWORD GetCurrentThreadId()
 #define _countof(a) (sizeof(a) / sizeof((a)[0]))
 #endif
 
-#define WM_USER 0x0400
-#define WM_APP 0x8000
-#define WM_SPEAKER (WM_APP + 500)
-#define WM_SPEAKER_MERGE_FLY_SERVER (WM_USER + 6)
-#define WM_SPEAKER_AUTO_CONNECT (WM_USER + 8)
-#define MB_OK 0
-#define MB_ICONERROR 0x10
-#define MB_ICONWARNING 0x30
-
 inline DWORD GetTickCount()
 {
 	using namespace std::chrono;
 	return static_cast<DWORD>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+}
+
+inline void Sleep(uint32_t p_ms)
+{
+	struct timespec l_ts;
+	l_ts.tv_sec = static_cast<time_t>(p_ms / 1000);
+	l_ts.tv_nsec = static_cast<long>((p_ms % 1000) * 1000000L);
+	nanosleep(&l_ts, nullptr);
 }
 
 inline int GetLastError()
@@ -307,6 +254,32 @@ inline void ZeroMemory(void* p_dst, size_t p_len)
 {
 	__builtin_memset(p_dst, 0, p_len);
 }
+
+#endif /* _WIN32 */
+
+// http://msdn.microsoft.com/en-us/library/windows/desktop/ms644930(v=vs.85).aspx
+// WM_USER through 0x7FFF
+// Integer messages for use by private window classes.
+// WM_APP through 0xBFFF
+// Messages available for use by applications.
+
+#define WM_SPEAKER (WM_APP + 500)
+// #define WM_SPEAKER_UPDATE_USER (WM_USER + 1)
+// #define WM_SPEAKER_CONNECTED (WM_USER + 2)
+// #define WM_SPEAKER_DISCONNECTED (WM_USER + 3)
+// #define WM_SPEAKER_CHEATING_USER  (WM_USER + 4) - ������. ������ ����
+// #define WM_SPEAKER_USER_REPORT  (WM_USER + 5)
+
+#define WM_SPEAKER_MERGE_FLY_SERVER  (WM_USER + 6)
+// #define WM_SPEAKER_FIRST_USER_JOIN (WM_USER + 7)
+#define WM_SPEAKER_AUTO_CONNECT  (WM_USER + 8)
+
+#ifndef FLYLINKDC_ADD_CHAT_LINE_USE_WIN_MESSAGES_Q
+#define WM_SPEAKER_ADD_CHAT_LINE  (WM_USER + x)
+#endif
+
+//#define WM_SPEAKER_BEGIN   WM_SPEAKER_CHEATING_USER
+//#define WM_SPEAKER_END     WM_SPEAKER_USER_REPORT
 
 class CFlyTickDelta
 {
@@ -337,6 +310,27 @@ template <class T> class CFlySafeGuard
 		}
 };
 
+#ifdef _WIN32
+
+template <class T> bool safe_post_message(HWND p_wnd, int p_x, T* p_ptr)
+{
+	if (::PostMessage(p_wnd, WM_SPEAKER, WPARAM(p_x), LPARAM(p_ptr)) == FALSE)
+	{
+		delete p_ptr;
+		// TODO - LOG dcassert(0);
+		//dcdebug("safe_post_message error %d\n", GetLastError());
+		return false;
+	}
+	return true;
+}
+
+inline int WINAPI MessageBox(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, LPCWSTR /*lpQuestion*/, UINT uType, UINT& /*bCheck*/)
+{
+	return ::MessageBox(hWnd, lpText, lpCaption, uType);
+}
+
+#else /* POSIX */
+
 template <class T> bool safe_post_message(HWND, int, T* p_ptr)
 {
 	delete p_ptr;
@@ -348,6 +342,6 @@ inline int MessageBox(HWND, LPCWSTR, LPCWSTR, LPCWSTR, UINT, UINT&)
 	return 0;
 }
 
-#endif // _WIN32
+#endif /* _WIN32 */
 
 #endif /* W_H_ */

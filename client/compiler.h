@@ -27,7 +27,9 @@
 #  endif
 # endif
 
-#if defined(__GNUC__)
+#if defined(__clang__)
+/* clang/AppleClang accepted */
+#elif defined(__GNUC__)
 # if __GNUC__ < 4 || (__GNUC__ == 4 && __GNUC_MINOR__ < 5)
 # error GCC 4.5 is required
 

@@ -1,11 +1,13 @@
-﻿cmake_minimum_required(VERSION 3.12)
+cmake_minimum_required(VERSION 3.16)
 project(FlylinkDC LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(BUILD_SHARED_LIBS "Build shared libraries" OFF)
+option(FLYLINK_ENABLE_MEDIAINFO "Enable MediaInfoLib" ON)
+option(FLYLINK_BUILD_WX_MINIMAL "Build minimal wxWidgets client (macOS/Linux)" OFF)
 
 # Detect target system
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -14,10 +16,139 @@ else()
     set(IS_WINDOWS FALSE)
 endif()
 
-# Cross-compilation detection
 if(CMAKE_CROSSCOMPILING)
     message(STATUS "Cross-compiling for ${CMAKE_SYSTEM_NAME}")
 endif()
+
+# ---------------------------------------------------------------------------
+# macOS / Linux minimal wxWidgets client (port in progress)
+# ---------------------------------------------------------------------------
+if(APPLE OR (UNIX AND NOT IS_WINDOWS AND NOT CMAKE_CROSSCOMPILING))
+    message(STATUS "FlylinkDC: configuring minimal wxWidgets build for ${CMAKE_SYSTEM_NAME}")
+
+    set(FLYLINK_ENABLE_MEDIAINFO OFF CACHE BOOL "Enable MediaInfoLib" FORCE)
+
+    find_program(WX_CONFIG_EXECUTABLE NAMES wx-config wx-config-3.2
+        HINTS
+            /opt/local/Library/Frameworks/wxWidgets.framework/Versions/wxWidgets/3.2/bin
+            /opt/local/Library/Frameworks/wxWidgets.framework/Versions/wxWidgets/3.1/bin
+            /opt/local/libexec/wxWidgets-3.2
+            /opt/local/bin
+            /usr/bin
+    )
+    if(NOT WX_CONFIG_EXECUTABLE)
+        message(FATAL_ERROR "wx-config not found. macOS (MacPorts): sudo port install wxWidgets-3.2; Linux: install libwxgtk3.2-dev / wxWidgets dev package")
+    endif()
+
+    execute_process(COMMAND ${WX_CONFIG_EXECUTABLE} --cxxflags OUTPUT_VARIABLE WX_CXXFLAGS OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND ${WX_CONFIG_EXECUTABLE} --libs core,base,aui,adv,net OUTPUT_VARIABLE WX_LIBS OUTPUT_STRIP_TRAILING_WHITESPACE)
+    separate_arguments(WX_CXXFLAGS_LIST NATIVE_COMMAND "${WX_CXXFLAGS}")
+    string(STRIP "${WX_LIBS}" WX_LIBS)
+
+    # MacPorts boost may be in libexec
+    set(_FLY_BOOST_HINTS
+        /opt/local/libexec/boost/1.91/include
+        /opt/local/libexec/boost/1.87/include
+        /opt/local/libexec/boost/1.81/include
+        /opt/local/include
+    )
+    set(_FLY_BOOST_INC "")
+    foreach(_p ${_FLY_BOOST_HINTS})
+        if(EXISTS "${_p}/boost/config.hpp")
+            set(_FLY_BOOST_INC "${_p}")
+            break()
+        endif()
+    endforeach()
+
+    include_directories(
+        ${CMAKE_CURRENT_SOURCE_DIR}/client
+        ${CMAKE_CURRENT_SOURCE_DIR}/sockpp/include
+        /opt/local/include
+        ${_FLY_BOOST_INC}
+    )
+    link_directories(/opt/local/lib /opt/local/libexec/boost/1.91/lib)
+
+    add_definitions(
+        -DUNICODE
+        -D_UNICODE
+        -DTORRENT_NO_DEPRECATE
+        -DFLYLINKDC_USE_SOCKPP
+        -DFLYLINKDC_NO_MEDIAINFO
+    )
+    if(APPLE)
+        add_definitions(-DFLYLINKDC_MACOS)
+    endif()
+    if(UNIX)
+        add_definitions(-DFLYLINKDC_POSIX)
+    endif()
+
+    # sockpp (static)
+    set(SOCKPP_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+    set(SOCKPP_BUILD_STATIC ON CACHE BOOL "" FORCE)
+    set(SOCKPP_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(SOCKPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(SOCKPP_BUILD_DOCUMENTATION OFF CACHE BOOL "" FORCE)
+    add_subdirectory(sockpp EXCLUDE_FROM_ALL)
+
+    # libtorrent-rasterbar (optional, from system/MacPorts)
+    find_package(PkgConfig QUIET)
+    set(FLYLINK_HAVE_LIBTORRENT OFF)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(LIBTORRENT_RB QUIET libtorrent-rasterbar)
+    endif()
+    if(LIBTORRENT_RB_FOUND)
+        set(FLYLINK_HAVE_LIBTORRENT ON)
+        message(STATUS "libtorrent-rasterbar: ${LIBTORRENT_RB_VERSION} (pkg-config)")
+    else()
+        find_library(LIBTORRENT_RB_LIBRARY NAMES torrent-rasterbar PATHS /opt/local/lib /usr/lib /usr/local/lib)
+        find_path(LIBTORRENT_RB_INCLUDE_DIR NAMES libtorrent/session.hpp PATHS /opt/local/include /usr/include /usr/local/include)
+        if(LIBTORRENT_RB_LIBRARY AND LIBTORRENT_RB_INCLUDE_DIR)
+            set(FLYLINK_HAVE_LIBTORRENT ON)
+            set(LIBTORRENT_RB_LIBRARIES ${LIBTORRENT_RB_LIBRARY})
+            set(LIBTORRENT_RB_INCLUDE_DIRS ${LIBTORRENT_RB_INCLUDE_DIR})
+            message(STATUS "libtorrent-rasterbar: ${LIBTORRENT_RB_LIBRARY}")
+        endif()
+    endif()
+
+    # Minimal standalone smoke target (always buildable with wxWidgets only)
+    add_executable(flylinkdc_wx_mac_smoke windows/wxMacSmoke.cpp)
+    target_compile_options(flylinkdc_wx_mac_smoke PRIVATE ${WX_CXXFLAGS_LIST})
+    if(WX_LIBS)
+        target_link_options(flylinkdc_wx_mac_smoke PRIVATE "SHELL:${WX_LIBS}")
+    endif()
+
+    # Minimal cross-platform client (hub chat via sockpp + torrent via libtorrent)
+    add_executable(flylinkdc_mini windows/wxMiniMain.cpp)
+    target_compile_options(flylinkdc_mini PRIVATE ${WX_CXXFLAGS_LIST})
+    if(WX_LIBS)
+        target_link_options(flylinkdc_mini PRIVATE "SHELL:${WX_LIBS}")
+    endif()
+    target_include_directories(flylinkdc_mini PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/sockpp/include)
+    target_link_libraries(flylinkdc_mini PRIVATE sockpp-static)
+    if(FLYLINK_HAVE_LIBTORRENT)
+        target_compile_definitions(flylinkdc_mini PRIVATE FLYLINKDC_WITH_LIBTORRENT)
+        target_include_directories(flylinkdc_mini PRIVATE ${LIBTORRENT_RB_INCLUDE_DIRS})
+        if(LIBTORRENT_RB_CFLAGS_OTHER)
+            target_compile_options(flylinkdc_mini PRIVATE ${LIBTORRENT_RB_CFLAGS_OTHER})
+        endif()
+        target_link_libraries(flylinkdc_mini PRIVATE ${LIBTORRENT_RB_LIBRARIES})
+        if(LIBTORRENT_RB_LIBRARY_DIRS)
+            target_link_directories(flylinkdc_mini PRIVATE ${LIBTORRENT_RB_LIBRARY_DIRS})
+        endif()
+    else()
+        message(WARNING "libtorrent-rasterbar not found; flylinkdc_mini will build without torrent support. MacPorts: sudo port install libtorrent-rasterbar boost191 openssl3")
+    endif()
+
+    message(STATUS "wx-config: ${WX_CONFIG_EXECUTABLE}")
+    message(STATUS "MediaInfo: OFF (macOS/Linux minimal build)")
+    message(STATUS "sockpp: static (vendored)")
+    message(STATUS "libtorrent: ${FLYLINK_HAVE_LIBTORRENT}")
+    return()
+endif()
+
+# ---------------------------------------------------------------------------
+# Windows / existing build (kept as-is)
+# ---------------------------------------------------------------------------
 
 # Include directories
 include_directories(
@@ -132,5 +263,4 @@ target_link_libraries(flylinkdc
     imagehlp shfolder
 )
 
-# Install target
 install(TARGETS flylinkdc DESTINATION bin)

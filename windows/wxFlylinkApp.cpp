@@ -2,6 +2,7 @@
 #include "wxMainFrame.h"
 
 #ifdef _WIN32
+#include <windows.h>
 wxIMPLEMENT_APP_NO_MAIN(wxFlylinkApp);
 
 int APIENTRY WinMain(HINSTANCE p_hInstance, HINSTANCE p_hPrevInstance, char* p_lpCmdLine, int p_nCmdShow)

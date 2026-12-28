@@ -1,8 +1,10 @@
 #include "../client/stdinc.h"
 #include "wxFlylinkApp.h"
 #include "wxMainFrame.h"
+#ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#endif
 #include "../client/DCPlusPlus.h"
 #include "../client/Util.h"
 #include "../client/ThrottleManager.h"
@@ -16,6 +18,7 @@
 #include "../client/FlyFeatures/flyServer.h"
 #include <cstring>
 
+#ifdef _WIN32
 wxIMPLEMENT_APP_NO_MAIN(wxFlylinkApp);
 
 static void guiInit(void*) {}
@@ -26,6 +29,12 @@ int APIENTRY WinMain(HINSTANCE p_hInstance, HINSTANCE p_hPrevInstance, char* p_l
 	wxDISABLE_DEBUG_SUPPORT();
 	return wxEntry(p_hInstance, p_hPrevInstance, p_lpCmdLine, p_nCmdShow);
 }
+#else
+wxIMPLEMENT_APP(wxFlylinkApp);
+
+static void guiInit(void*) {}
+static void progress(void*, const tstring&) {}
+#endif
 
 bool wxFlylinkApp::OnInit()
 {
