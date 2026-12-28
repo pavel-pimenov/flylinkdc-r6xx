@@ -903,7 +903,7 @@ bool CFlyServerConfig::SyncAntivirusDB(bool& p_is_need_reload)
 #ifdef _DEBUG
 //  CFlylinkDBManager::getInstance()->set_registry_variable_int64(e_DeleteCounterAntivirusDB,0);
 #endif
-			__int64 l_cur_merge_counter = 0;
+			int64_t l_cur_merge_counter = 0;
 			uint64_t l_result_size = 0;
 			int  l_new_delete_counter = 0;
 			for (int i = 0; i < 2; ++i)

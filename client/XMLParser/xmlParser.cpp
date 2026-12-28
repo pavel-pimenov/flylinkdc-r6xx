@@ -2329,8 +2329,8 @@ XMLNode XMLNode::parseFile(FILEAPICSTR filename, XMLCSTR tag, XMLResults *pResul
 	// the file size is kept in 64 bit until it is checked to fit into an int:
 	// a truncated value would lead to a negative malloc() size and to a NULL
 	// buffer that is dereferenced by fread() below
-	const __int64 l_fileSize = _ftelli64(f);
-	if (l_fileSize <= 0 || l_fileSize > (__int64)(0x7FFFFFFF - 4))
+	const int64_t l_fileSize = _ftelli64(f);
+	if (l_fileSize <= 0 || l_fileSize > (int64_t)(0x7FFFFFFF - 4))
 	{
 		if (pResults) pResults->error = eXMLErrorEmpty;
 		fclose(f);

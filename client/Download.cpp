@@ -50,7 +50,7 @@ Download::Download(UserConnection* p_conn, const QueueItemPtr& p_item, const str
 		bool l_check_tth_sql = false;
 		if (getTTH() != TTHValue()) // не зовем проверку на TTH = 0000000000000000000000000000000000 (файл-лист)
 		{
-			__int64 l_block_size = 0;
+			int64_t l_block_size = 0;
 			l_check_tth_sql = CFlylinkDBManager::getInstance()->get_tree(getTTH(), m_tiger_tree, l_block_size);
 			if (l_check_tth_sql && l_block_size)
 			{

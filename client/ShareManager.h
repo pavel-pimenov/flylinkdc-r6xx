@@ -461,7 +461,7 @@ class ShareManager : public Singleton<ShareManager>, private Thread, private Tim
 		string findFileAndRealPath(const string& virtualFile, TTHValue& p_tth, bool p_is_fetch_tth) const;
 		void checkShutdown(const string& virtualFile) const;
 		
-		Directory::Ptr buildTreeL(__int64& p_path_id, const string& p_path, const Directory::Ptr& p_parent, bool p_is_job);
+		Directory::Ptr buildTreeL(int64_t& p_path_id, const string& p_path, const Directory::Ptr& p_parent, bool p_is_job);
 #ifdef FLYLINKDC_USE_ONLINE_SWEEP_DB
 		bool m_sweep_guard;
 #endif
@@ -493,13 +493,13 @@ class ShareManager : public Singleton<ShareManager>, private Thread, private Tim
 		{
 			string m_path;
 			string m_file_name;
-			__int64  m_size;
-			__int64  m_path_id;
+			int64_t  m_size;
+			int64_t  m_path_id;
 			TTHValue m_tth;
 		};
 		typedef std::vector<MediainfoFile> MediainfoFileArray;
-		__int64 rebuildMediainfo(CFlyLog& p_log);
-		__int64 rebuildMediainfo(Directory& p_dir, CFlyLog& p_log, ShareManager::MediainfoFileArray& p_result);
+		int64_t rebuildMediainfo(CFlyLog& p_log);
+		int64_t rebuildMediainfo(Directory& p_dir, CFlyLog& p_log, ShareManager::MediainfoFileArray& p_result);
 #endif
 		void shutdown();
 		static void setIgnoreFileSizeHFS()

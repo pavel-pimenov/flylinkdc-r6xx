@@ -217,7 +217,7 @@ bool HashManager::checkTTH(const string& fname, const string& fpath, int64_t p_p
 		if (File::isExist(name))
 		{
 			TigerTree l_TT;
-			__int64 l_block_size;
+			int64_t l_block_size;
 			if (CFlylinkDBManager::getInstance()->get_tree(p_out_tth, l_TT, l_block_size))
 			{
 				m_streamstore.saveTree(name, l_TT);
@@ -228,7 +228,7 @@ bool HashManager::checkTTH(const string& fname, const string& fpath, int64_t p_p
 }
 #endif
 
-void HashManager::hashDone(__int64 p_path_id, const string& aFileName, int64_t aTimeStamp, const TigerTree& tth, int64_t speed,
+void HashManager::hashDone(int64_t p_path_id, const string& aFileName, int64_t aTimeStamp, const TigerTree& tth, int64_t speed,
                            bool p_is_ntfs, int64_t p_size)
 {
 	dcassert(!aFileName.empty());
@@ -280,14 +280,14 @@ void HashManager::hashDone(__int64 p_path_id, const string& aFileName, int64_t a
 }
 
 
-void HashManager::addFile(__int64 p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media)
+void HashManager::addFile(int64_t p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media)
 {
 	p_out_media.init();
 	getMediaInfo(p_file_name, p_out_media, p_size, p_tth.getRoot());
 	CFlylinkDBManager::getInstance()->add_file(p_path_id, p_file_name, p_time_stamp, p_tth, p_size, p_out_media);
 }
 
-void HashManager::Hasher::hashFile(__int64 p_path_id, const string& fileName, int64_t size)
+void HashManager::Hasher::hashFile(int64_t p_path_id, const string& fileName, int64_t size)
 {
 	CFlyFastLock(cs);
 	CFlyHashTaskItem l_task_item;

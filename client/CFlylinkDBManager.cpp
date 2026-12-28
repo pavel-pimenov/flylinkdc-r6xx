@@ -880,7 +880,7 @@ void CFlylinkDBManager::load_all_hub_into_cacheL()
 }
 //========================================================================================================
 #ifdef FLYLINKDC_USE_MEDIAINFO_SERVER
-void CFlylinkDBManager::merge_mediainfo_ext(const __int64 l_tth_id, const CFlyMediaInfo& p_media, bool p_delete_old_info)
+void CFlylinkDBManager::merge_mediainfo_ext(const int64_t l_tth_id, const CFlyMediaInfo& p_media, bool p_delete_old_info)
 {
 	if (p_delete_old_info) // TODO - никогда не работает почему-то
 	{
@@ -915,7 +915,7 @@ bool CFlylinkDBManager::load_media_info(const TTHValue& p_tth, CFlyMediaInfo& p_
 	CFlyLock(m_cs);
 	try
 	{
-		const __int64 l_tth_id = get_tth_idL(p_tth);
+		const int64_t l_tth_id = get_tth_idL(p_tth);
 		if (l_tth_id)
 		{
 			// Читаем базовую инфу (TODO - если есть в памяти попробовать забрать из нее)
@@ -1245,7 +1245,7 @@ void CFlylinkDBManager::push_dc_command_statistic(const std::string& p_hub, cons
 		CFlyLock(m_cs);
 		try
 		{
-			__int64 l_counter = 0;
+			int64_t l_counter = 0;
 			{
 				m_select_statistic_dc_command.init(m_flySQLiteDB,
 				                                   "select counter from stat_db.fly_dc_command_log where hub = ? and command = ?");
@@ -1308,7 +1308,7 @@ void CFlylinkDBManager::flush_lost_json_statistic(bool& p_is_error)
 	{
 		try
 		{
-			std::vector<__int64> l_json_array_id;
+			std::vector<int64_t> l_json_array_id;
 			if (m_count_json_stat && !ClientManager::isBeforeShutdown())
 			{
 				m_select_statistic_json.init(m_flySQLiteDB, "select id,stat_value_json,type from stat_db.fly_statistic limit 50");
@@ -1744,14 +1744,14 @@ string CFlylinkDBManager::get_registry_variable_string(eTypeSegment p_TypeSegmen
 		return BaseUtil::emptyString;
 }
 //========================================================================================================
-void CFlylinkDBManager::set_registry_variable_int64(eTypeSegment p_TypeSegment, __int64 p_value)
+void CFlylinkDBManager::set_registry_variable_int64(eTypeSegment p_TypeSegment, int64_t p_value)
 {
 	CFlyRegistryMap l_store_values;
 	l_store_values[Util::toString(p_TypeSegment)] = CFlyRegistryValue(p_value);
 	save_registry(l_store_values, p_TypeSegment, false);
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::get_registry_variable_int64(eTypeSegment p_TypeSegment)
+int64_t CFlylinkDBManager::get_registry_variable_int64(eTypeSegment p_TypeSegment)
 {
 	CFlyRegistryMap l_values;
 	load_registry(l_values, p_TypeSegment);
@@ -1783,7 +1783,7 @@ void CFlylinkDBManager::load_registry(CFlyRegistryMap& p_values, eTypeSegment p_
 	}
 }
 //========================================================================================================
-void CFlylinkDBManager::clean_registry(eTypeSegment p_Segment, __int64 p_tick)
+void CFlylinkDBManager::clean_registry(eTypeSegment p_Segment, int64_t p_tick)
 {
 	CFlyLock(m_cs);
 	try
@@ -1796,7 +1796,7 @@ void CFlylinkDBManager::clean_registry(eTypeSegment p_Segment, __int64 p_tick)
 	}
 }
 //========================================================================================================
-void CFlylinkDBManager::clean_registryL(eTypeSegment p_Segment, __int64 p_tick)
+void CFlylinkDBManager::clean_registryL(eTypeSegment p_Segment, int64_t p_tick)
 {
 	m_delete_registry.init(m_flySQLiteDB, "delete from fly_registry where segment=? and tick_count<>?");
 	m_delete_registry->bind(1, p_Segment);
@@ -1806,7 +1806,7 @@ void CFlylinkDBManager::clean_registryL(eTypeSegment p_Segment, __int64 p_tick)
 //========================================================================================================
 void CFlylinkDBManager::save_registry(const CFlyRegistryMap& p_values, eTypeSegment p_Segment, bool p_is_cleanup_old_value)
 {
-	const __int64 l_tick = GET_TICK() + Util::rand();
+	const int64_t l_tick = GET_TICK() + Util::rand();
 	CFlyLock(m_cs);
 	try
 	{
@@ -2004,7 +2004,7 @@ void CFlylinkDBManager::load_transfer_history(bool p_is_torrent, eTypeTransfer p
 	}
 }
 //========================================================================================================
-void CFlylinkDBManager::delete_transfer_history_torrent(const vector<__int64>& p_id_array)
+void CFlylinkDBManager::delete_transfer_history_torrent(const vector<int64_t>& p_id_array)
 {
 	if (!p_id_array.empty())
 	{
@@ -2029,7 +2029,7 @@ void CFlylinkDBManager::delete_transfer_history_torrent(const vector<__int64>& p
 	}
 }
 //========================================================================================================
-void CFlylinkDBManager::delete_transfer_history(const vector<__int64>& p_id_array)
+void CFlylinkDBManager::delete_transfer_history(const vector<int64_t>& p_id_array)
 {
 	if (!p_id_array.empty())
 	{
@@ -2144,7 +2144,7 @@ void CFlylinkDBManager::save_torrent_resume(const libtorrent::sha1_hash& p_sha1,
 		                            "select resume,id from queue_db.fly_queue_torrent where sha1=?");
 		m_check_resume_torrent->bind(1, p_sha1.data(), p_sha1.size(), SQLITE_STATIC);
 		bool l_is_need_update = true;
-		__int64 l_ID = 0;
+		int64_t l_ID = 0;
 		{
 			sqlite3_reader l_q_check = m_check_resume_torrent->executereader();
 			while (l_q_check.read())
@@ -2398,7 +2398,7 @@ int32_t CFlylinkDBManager::load_queue()
 #endif
 			                    ;
 			m_get_fly_queue.init(m_flySQLiteDB, l_sql);
-			vector<__int64> l_bad_targets;
+			vector<int64_t> l_bad_targets;
 			{
 				CFlyLog l_q_files_log("[Load queue files]");
 				sqlite3_reader l_q = m_get_fly_queue->executereader();
@@ -2485,7 +2485,7 @@ int32_t CFlylinkDBManager::load_queue()
 						}
 					}
 					const uint8_t l_maxSegments = uint8_t(l_q.getint(9));
-					const __int64 l_ID = l_q.getint64(0);
+					const int64_t l_ID = l_q.getint64(0);
 					m_queue_id = std::max(m_queue_id, l_ID);
 					QueueItemPtr qi = QueueManager::FileQueue::find_target(l_target); //TODO после отказа от конвертации XML варианта очереди можно удалить
 					if (!qi)
@@ -2596,7 +2596,7 @@ void CFlylinkDBManager::add_sourceL(const QueueItemPtr& p_QueueItem, const CID& 
 	}
 }
 //========================================================================================================
-void CFlylinkDBManager::delete_queue_sourcesL(const __int64 p_id)
+void CFlylinkDBManager::delete_queue_sourcesL(const int64_t p_id)
 {
 	dcassert(p_id);
 	m_del_fly_queue_source.init(m_flySQLiteDB, "delete from fly_queue_source where fly_queue_id=?");
@@ -2631,7 +2631,7 @@ void CFlylinkDBManager::remove_queue_item_array(const std::vector<int64_t>& p_id
 	l_trans.commit();
 }
 //========================================================================================================
-void CFlylinkDBManager::remove_queue_item_sourcesL(const __int64 p_id, const CID& p_cid)
+void CFlylinkDBManager::remove_queue_item_sourcesL(const int64_t p_id, const CID& p_cid)
 {
 	m_del_fly_queue_source_cid.init(m_flySQLiteDB, "delete from fly_queue_source where fly_queue_id=? and cid=?");
 	m_del_fly_queue_source_cid->bind(1, p_id);
@@ -2639,7 +2639,7 @@ void CFlylinkDBManager::remove_queue_item_sourcesL(const __int64 p_id, const CID
 	m_del_fly_queue_source_cid->executenonquery();
 }
 //========================================================================================================
-void CFlylinkDBManager::remove_queue_itemL(const __int64 p_id)
+void CFlylinkDBManager::remove_queue_itemL(const int64_t p_id)
 {
 	dcassert(p_id);
 	try
@@ -2712,7 +2712,7 @@ void CFlylinkDBManager::merge_queue_all_items(std::vector<QueueItemPtr>& p_Queue
 	}
 }
 //========================================================================================================
-void CFlylinkDBManager::merge_queue_sub_itemsL(QueueItemPtr& p_QueueItem, __int64 p_id)
+void CFlylinkDBManager::merge_queue_sub_itemsL(QueueItemPtr& p_QueueItem, int64_t p_id)
 {
 	try
 	{
@@ -2767,7 +2767,7 @@ bool CFlylinkDBManager::merge_queue_itemL(QueueItemPtr& p_QueueItem)
 	try
 	{
 		bool l_is_new_id = false;
-		__int64 l_id = p_QueueItem->getFlyQueueID();
+		int64_t l_id = p_QueueItem->getFlyQueueID();
 		if (!l_id)
 		{
 			l_id = ++m_queue_id;
@@ -2877,7 +2877,7 @@ bool CFlylinkDBManager::merge_queue_itemL(QueueItemPtr& p_QueueItem)
 #endif // FLYLINKDC_BETA
 			if (l_is_need_update)
 			{
-				auto bind_values = [](sqlite3_command * p_sql, const QueueItemPtr & p_qitem, __int64 p_id)
+				auto bind_values = [](sqlite3_command * p_sql, const QueueItemPtr & p_qitem, int64_t p_id)
 				{
 					p_sql->bind(1, p_qitem->getTarget(), SQLITE_TRANSIENT);
 					p_sql->bind(2, p_qitem->getSize());
@@ -3188,7 +3188,7 @@ uint32_t CFlylinkDBManager::get_dic_hub_id(const string& p_hub)
 //========================================================================================================
 #endif // FLYLINKDC_USE_LASTIP_AND_USER_RATIO
 #ifdef FLYLINKDC_USE_CUSTOM_LOCATIONS
-__int64 CFlylinkDBManager::get_dic_location_id(const string& p_location)
+int64_t CFlylinkDBManager::get_dic_location_id(const string& p_location)
 {
 	CFlyLock(m_cs);
 	return get_dic_idL(p_location, e_DIC_LOCATION, true);
@@ -3197,8 +3197,8 @@ __int64 CFlylinkDBManager::get_dic_location_id(const string& p_location)
 //========================================================================================================
 #ifdef FLYLINKDC_USE_LASTIP_AND_USER_RATIO
 //========================================================================================================
-void CFlylinkDBManager::store_all_ratio_internal(uint32_t p_hub_id, const __int64& p_dic_nick,
-                                                 const __int64& p_ip,
+void CFlylinkDBManager::store_all_ratio_internal(uint32_t p_hub_id, const int64_t& p_dic_nick,
+                                                 const int64_t& p_ip,
                                                  const uint64_t& p_upload,
                                                  const uint64_t& p_download
                                                 )
@@ -3234,7 +3234,7 @@ void CFlylinkDBManager::store_all_ratio_and_last_ip(uint32_t p_hub_id,
 		dcassert(p_hub_id);
 		dcassert(!p_nick.empty());
 		const bool l_is_exist_map = p_user_ratio.getUploadDownloadMap() && !p_user_ratio.getUploadDownloadMap()->empty();
-		const __int64 l_dic_nick = get_dic_idL(p_nick, e_DIC_NICK, true);
+		const int64_t l_dic_nick = get_dic_idL(p_nick, e_DIC_NICK, true);
 		// Транзакции делать нельзя
 		// sqlite3_transaction l_trans_insert(m_flySQLiteDB, p_user_ratio.getUploadDownloadMap()->size() > 1);
 		m_update_ratio.init(m_flySQLiteDB, "update fly_ratio set upload=?,download=? where dic_ip=? and dic_nick=? and dic_hub=?");
@@ -3242,7 +3242,7 @@ void CFlylinkDBManager::store_all_ratio_and_last_ip(uint32_t p_hub_id,
 		// TODO провести конвертацию в другой формат и файл БД + отказаться от DIC
 		m_update_ratio->bind(4, l_dic_nick);
 		m_update_ratio->bind(5, p_hub_id);
-		__int64 l_last_ip_id = 0;
+		int64_t l_last_ip_id = 0;
 		if (l_is_exist_map)
 		{
 			for (auto i = p_user_ratio.getUploadDownloadMap()->begin(); i != p_user_ratio.getUploadDownloadMap()->end(); ++i)
@@ -3596,14 +3596,14 @@ bool CFlylinkDBManager::is_table_exists(const string& p_table_name)
 	return l_sql->executeint() != 0;
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::find_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_cache_result)
+int64_t CFlylinkDBManager::find_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_cache_result)
 {
 	m_select_fly_dic.init(m_flySQLiteDB,
 	                      "select id from fly_dic where name=? and dic=?");
 	sqlite3_command* l_sql = m_select_fly_dic.get_sql();
 	l_sql->bind(1, p_name, SQLITE_STATIC);
 	l_sql->bind(2, p_DIC);
-	__int64 l_dic_id = l_sql->executeint64_no_throw();
+	int64_t l_dic_id = l_sql->executeint64_no_throw();
 	if (l_dic_id && p_cache_result)
 	{
 		m_DIC[p_DIC - 1][p_name] = l_dic_id;
@@ -3611,7 +3611,7 @@ __int64 CFlylinkDBManager::find_dic_idL(const string& p_name, const eTypeDIC p_D
 	return l_dic_id;
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::get_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_create)
+int64_t CFlylinkDBManager::get_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_create)
 {
 #ifdef _DEBUG
 	static int g_count = 0;
@@ -3631,7 +3631,7 @@ __int64 CFlylinkDBManager::get_dic_idL(const string& p_name, const eTypeDIC p_DI
 			else
 				return find_dic_idL(p_name, p_DIC, true);
 		}
-		__int64& l_Cache_ID = l_cache_dic[p_name];
+		int64_t& l_Cache_ID = l_cache_dic[p_name];
 		if (l_Cache_ID)
 			return l_Cache_ID;
 		l_Cache_ID = find_dic_idL(p_name, p_DIC, false);
@@ -3678,9 +3678,9 @@ void CFlylinkDBManager::IPLog(const string& p_hub_ip,
 {
  CFlyLock(m_cs);
  try {
-    const __int64 l_hub_ip =  get_dic_idL(p_hub_ip,e_DIC_HUB);
-    const __int64 l_nick =  get_dic_idL(p_nick,e_DIC_NICK);
-    const __int64 l_ip =  get_dic_idL(p_ip,e_DIC_IP);
+    const int64_t l_hub_ip =  get_dic_idL(p_hub_ip,e_DIC_HUB);
+    const int64_t l_nick =  get_dic_idL(p_nick,e_DIC_NICK);
+    const int64_t l_ip =  get_dic_idL(p_ip,e_DIC_IP);
     sqlite3_transaction l_trans(m_flySQLiteDB);
     sqlite3_command* l_sql = prepareSQL(
      "insert into fly_ip_log(DIC_HUBIP,DIC_NICK,DIC_USERIP,STAMP) values (?,?,?,?);");
@@ -3886,17 +3886,17 @@ void CFlylinkDBManager::load_path_cache()
 	
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::get_path_id(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path)
+int64_t CFlylinkDBManager::get_path_id(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path)
 {
 	CFlyLock(m_cs);
 	return get_path_idL(p_path, p_create, p_case_convet, p_is_no_mediainfo, p_sweep_path);
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::create_path_idL(const string& p_path, bool p_is_skip_dup_val_index)
+int64_t CFlylinkDBManager::create_path_idL(const string& p_path, bool p_is_skip_dup_val_index)
 {
 	try
 	{
-		__int64 l_last_path_id = 0;
+		int64_t l_last_path_id = 0;
 		{
 			m_load_path_cache_one_dir.init(m_flySQLiteDB,
 			                               "select id,name,(select count(*) from fly_file where dic_path = fly_path.id and (media_audio is not null or media_video is not null)) cnt_mediainfo from fly_path where name=?");
@@ -3931,16 +3931,16 @@ __int64 CFlylinkDBManager::create_path_idL(const string& p_path, bool p_is_skip_
 	return 0;
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::find_path_id(const string& p_path)
+int64_t CFlylinkDBManager::find_path_id(const string& p_path)
 {
 	// Этот запрос должен всегда возвращать пустоту
 	m_get_path_id.init(m_flySQLiteDB, "select id from fly_path where name=?;");
 	m_get_path_id->bind(1, p_path, SQLITE_STATIC);
-	const __int64 l_last_path_id = m_get_path_id->executeint64_no_throw();
+	const int64_t l_last_path_id = m_get_path_id->executeint64_no_throw();
 	return l_last_path_id;
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::get_path_idL(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path)
+int64_t CFlylinkDBManager::get_path_idL(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path)
 {
 	p_is_no_mediainfo = false;
 	if (m_last_path_id != 0 && m_last_path_id != -1 && p_path == m_last_path && p_sweep_path == false)
@@ -3985,7 +3985,7 @@ __int64 CFlylinkDBManager::get_path_idL(string p_path, bool p_create, bool p_cas
 }
 //========================================================================================================
 #ifdef FLYLINKDC_USE_ONLINE_SWEEP_DB
-void CFlylinkDBManager::sweep_files(__int64 p_path_id, const CFlyDirMap& p_sweep_files)
+void CFlylinkDBManager::sweep_files(int64_t p_path_id, const CFlyDirMap& p_sweep_files)
 {
 	CFlyLock(m_cs);
 	try
@@ -4011,7 +4011,7 @@ void CFlylinkDBManager::sweep_files(__int64 p_path_id, const CFlyDirMap& p_sweep
 }
 #endif
 //========================================================================================================
-void CFlylinkDBManager::load_dir(__int64 p_path_id, CFlyDirMap& p_dir_map, bool p_is_no_mediainfo)
+void CFlylinkDBManager::load_dir(int64_t p_path_id, CFlyDirMap& p_dir_map, bool p_is_no_mediainfo)
 {
 	try
 	{
@@ -4113,8 +4113,8 @@ void CFlylinkDBManager::load_dir(__int64 p_path_id, CFlyDirMap& p_dir_map, bool 
 	}
 }
 //========================================================================================================
-void CFlylinkDBManager::update_file_infoL(const string& p_fname, __int64 p_path_id,
-                                          int64_t p_Size, int64_t p_TimeStamp, __int64 p_tth_id)
+void CFlylinkDBManager::update_file_infoL(const string& p_fname, int64_t p_path_id,
+                                          int64_t p_Size, int64_t p_TimeStamp, int64_t p_tth_id)
 {
 	m_update_file.init(m_flySQLiteDB,
 	                   "update fly_file set size=?,stamp=?,tth_id=?,stamp_share=? where name=? and dic_path=?;");
@@ -4128,7 +4128,7 @@ void CFlylinkDBManager::update_file_infoL(const string& p_fname, __int64 p_path_
 	l_update_file->executenonquery();
 }
 //========================================================================================================
-bool CFlylinkDBManager::check_tth(const string& p_fname, __int64 p_path_id,
+bool CFlylinkDBManager::check_tth(const string& p_fname, int64_t p_path_id,
                                   int64_t p_Size, int64_t p_TimeStamp, TTHValue& p_out_tth)
 {
 	CFlyLock(m_cs);
@@ -4166,9 +4166,9 @@ bool CFlylinkDBManager::check_tth(const string& p_fname, __int64 p_path_id,
 	return false;
 }
 //========================================================================================================
-unsigned __int64 CFlylinkDBManager::get_block_size_sql(const TTHValue& p_root, __int64 p_size)
+uint64_t CFlylinkDBManager::get_block_size_sql(const TTHValue& p_root, int64_t p_size)
 {
-	unsigned __int64 l_blocksize = 0;
+	uint64_t l_blocksize = 0;
 	CFlyLock(m_cs);
 	try
 	{
@@ -4178,7 +4178,7 @@ unsigned __int64 CFlylinkDBManager::get_block_size_sql(const TTHValue& p_root, _
 		if (l_q.read())
 		{
 #ifdef _DEBUG
-			const __int64 l_size_file = l_q.getint64(0);
+			const int64_t l_size_file = l_q.getint64(0);
 			dcassert(l_size_file == p_size);
 #endif
 			l_blocksize = l_q.getint64(1);
@@ -4201,7 +4201,7 @@ unsigned __int64 CFlylinkDBManager::get_block_size_sql(const TTHValue& p_root, _
 	return l_blocksize;
 }
 //========================================================================================================
-bool CFlylinkDBManager::get_tree(const TTHValue& p_root, TigerTree& p_tt, __int64& p_block_size)
+bool CFlylinkDBManager::get_tree(const TTHValue& p_root, TigerTree& p_tt, int64_t& p_block_size)
 {
 	dcassert(p_root != TTHValue());
 	p_block_size = 0;
@@ -4225,7 +4225,7 @@ bool CFlylinkDBManager::get_tree(const TTHValue& p_root, TigerTree& p_tt, __int6
 		sqlite3_reader l_q = m_get_tree->executereader();
 		if (l_q.read())
 		{
-			const __int64 l_file_size = l_q.getint64(1);
+			const int64_t l_file_size = l_q.getint64(1);
 			p_block_size = l_q.getint64(2);
 			if (p_block_size == 0)
 				p_block_size = TigerTree::getMaxBlockSize(l_file_size);
@@ -4271,13 +4271,13 @@ bool CFlylinkDBManager::get_tree(const TTHValue& p_root, TigerTree& p_tt, __int6
 	return false;
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::get_tth_idL(const TTHValue& p_tth)
+int64_t CFlylinkDBManager::get_tth_idL(const TTHValue& p_tth)
 {
 	try
 	{
 		m_get_tth_id.init(m_flySQLiteDB, "select tth_id from fly_hash_block where tth=?");
 		m_get_tth_id->bind(1, p_tth.data, 24, SQLITE_STATIC);
-		const __int64 l_ID = m_get_tth_id->executeint64_no_throw();
+		const int64_t l_ID = m_get_tth_id->executeint64_no_throw();
 		return l_ID;
 	}
 	catch (const database_error& e)
@@ -4292,7 +4292,7 @@ void CFlylinkDBManager::inc_hitL(const string& p_Path, const string& p_FileName)
 	try
 	{
 		bool p_is_no_mediainfo;
-		const __int64 l_path_id = get_path_idL(p_Path, false, true, p_is_no_mediainfo, false);
+		const int64_t l_path_id = get_path_idL(p_Path, false, true, p_is_no_mediainfo, false);
 		if (!l_path_id)
 			return;
 		m_upload_file.init(m_flySQLiteDB, "update fly_file set hit=hit+1 where name=? and dic_path=?");
@@ -4307,7 +4307,7 @@ void CFlylinkDBManager::inc_hitL(const string& p_Path, const string& p_FileName)
 }
 //========================================================================================================
 #ifdef USE_REBUILD_MEDIAINFO
-bool CFlylinkDBManager::rebuild_mediainfo(const __int64 p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media, const TTHValue& p_tth)
+bool CFlylinkDBManager::rebuild_mediainfo(const int64_t p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media, const TTHValue& p_tth)
 {
 	CFlyLock(m_cs);
 	try
@@ -4315,7 +4315,7 @@ bool CFlylinkDBManager::rebuild_mediainfo(const __int64 p_path_id, const string&
 		dcassert(p_path_id);
 		if (!p_path_id)
 			return false;
-		const __int64 l_tth_id = get_tth_idL(p_tth);
+		const int64_t l_tth_id = get_tth_idL(p_tth);
 		if (!l_tth_id)
 			return false;
 		dcassert(l_tth_id);
@@ -4330,7 +4330,7 @@ bool CFlylinkDBManager::rebuild_mediainfo(const __int64 p_path_id, const string&
 }
 #endif // USE_REBUILD_MEDIAINFO
 //========================================================================================================
-void CFlylinkDBManager::add_file(__int64 p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media)
+void CFlylinkDBManager::add_file(int64_t p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media)
 {
 	dcassert(!p_file_name.empty());
 	dcassert(!Util::getFileName(p_file_name).empty());
@@ -4392,7 +4392,7 @@ void CFlylinkDBManager::flush_hash()
 	}
 }
 //========================================================================================================
-bool CFlylinkDBManager::merge_mediainfo(const __int64 p_tth_id, const __int64 p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media)
+bool CFlylinkDBManager::merge_mediainfo(const int64_t p_tth_id, const int64_t p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media)
 {
 	CFlyLock(m_cs);
 	sqlite3_transaction l_trans(m_flySQLiteDB, p_media.isMediaAttrExists());
@@ -4401,7 +4401,7 @@ bool CFlylinkDBManager::merge_mediainfo(const __int64 p_tth_id, const __int64 p_
 	return l_res;
 }
 //========================================================================================================
-bool CFlylinkDBManager::merge_mediainfoL(const __int64 p_tth_id, const __int64 p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media)
+bool CFlylinkDBManager::merge_mediainfoL(const int64_t p_tth_id, const int64_t p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media)
 {
 	try
 	{
@@ -4446,11 +4446,11 @@ bool CFlylinkDBManager::merge_mediainfoL(const __int64 p_tth_id, const __int64 p
 	return false;
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::merge_fileL(const string& p_Path, const string& p_file_name,
+int64_t CFlylinkDBManager::merge_fileL(const string& p_Path, const string& p_file_name,
                                        const int64_t p_time_stamp, const TigerTree& p_tt,
-                                       bool p_case_convet, __int64& p_path_id)
+                                       bool p_case_convet, int64_t& p_path_id)
 {
-	__int64 l_tth_id = 0;
+	int64_t l_tth_id = 0;
 	try
 	{
 		bool p_is_no_mediainfo;
@@ -4517,7 +4517,7 @@ void CFlylinkDBManager::add_tree_internal_bind_and_executeL(sqlite3_command* p_s
 	p_sql->executenonquery();
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
+int64_t CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
 {
 	{
 		CFlyFastLock(g_tth_cache_cs);
@@ -4526,7 +4526,7 @@ __int64 CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
 	try
 	{
 		sqlite3_command* l_sql = nullptr;
-		__int64 l_tth_id = 0;
+		int64_t l_tth_id = 0;
 		try
 		{
 			m_insert_fly_hash_block.init(m_flySQLiteDB,
@@ -4580,7 +4580,7 @@ void CFlylinkDBManager::tryFixBadAlloc()
 }
 //========================================================================================================
 /*
-__int64 CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
+int64_t CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
 {
     {
         CFlyFastLock(g_tth_cache_cs);
@@ -4588,8 +4588,8 @@ __int64 CFlylinkDBManager::add_treeL(const TigerTree& p_tt)
     }
     try
     {
-        const __int64 l_file_size = p_tt.getFileSize();
-        __int64 l_tth_id = 0;
+        const int64_t l_file_size = p_tt.getFileSize();
+        int64_t l_tth_id = 0;
                 m_insert_fly_hash_block.init(m_flySQLiteDB,
                                                                                         "insert or replace into fly_hash_block(file_size,tiger_tree,block_size,tth) values(?,?,?,?)");
         sqlite3_command* l_sql = m_insert_fly_hash_block.get();
@@ -4765,9 +4765,9 @@ void CFlylinkDBManager::log(const int p_area, const StringMap& p_params)
 }
 #endif // FLYLINKDC_LOG_IN_SQLITE_BASE
 //========================================================================================================
-__int64 CFlylinkDBManager::convert_tth_historyL()
+int64_t CFlylinkDBManager::convert_tth_historyL()
 {
-	__int64 l_count = 0;
+	int64_t l_count = 0;
 	try
 	{
 		m_flySQLiteDB.executenonquery("create table IF NOT EXISTS fly_tth(tth char(24) PRIMARY KEY NOT NULL);");
@@ -4838,10 +4838,10 @@ bool CFlylinkDBManager::is_delete_torrent(const libtorrent::sha1_hash& p_sha1)
 	return g_delete_torrents.find(p_sha1) != g_delete_torrents.end();
 }
 //========================================================================================================
-__int64 CFlylinkDBManager::convert_tth_history()
+int64_t CFlylinkDBManager::convert_tth_history()
 {
 #ifdef FLYLINKDC_USE_LEVELDB
-	__int64 l_count = 0;
+	int64_t l_count = 0;
 	//if (get_registry_variable_int64(e_IsTTHLevelDBConvert) == 0)
 	{
 		//CFlyLock(m_cs);

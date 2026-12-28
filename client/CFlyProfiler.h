@@ -102,7 +102,7 @@ typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
 #if defined(_MSC_VER)
-typedef unsigned __int64 u64;
+typedef uint64_t u64;
 #else
 typedef unsigned long long u64;
 #endif

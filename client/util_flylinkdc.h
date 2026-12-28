@@ -32,15 +32,15 @@
 template <class T> class CFlyTestStatistic
 {
 	public:
-		unsigned __int64 m_max_count;
-		unsigned __int64 m_count;
-		unsigned __int64 m_count_contruct;
-		unsigned __int64 m_size_alloc;
-		unsigned __int64 m_size_alloc_array;
-		unsigned __int64 m_count_alloc;
-		unsigned __int64 m_count_dealloc;
-		unsigned __int64 m_count_alloc_array;
-		unsigned __int64 m_count_dealloc_array;
+		uint64_t m_max_count;
+		uint64_t m_count;
+		uint64_t m_count_contruct;
+		uint64_t m_size_alloc;
+		uint64_t m_size_alloc_array;
+		uint64_t m_count_alloc;
+		uint64_t m_count_dealloc;
+		uint64_t m_count_alloc_array;
+		uint64_t m_count_dealloc_array;
 	private:
 		void print()
 		{
@@ -92,7 +92,7 @@ template <class T> class CFlyTestStatistic
 			m_count--;
 			return *this;
 		}
-		void addAlloc(unsigned __int64 p_alloc)
+		void addAlloc(uint64_t p_alloc)
 		{
 			++m_count_alloc;
 			m_size_alloc += p_alloc;

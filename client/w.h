@@ -160,8 +160,6 @@ using DWORD = uint32_t;
 using DWORD64 = uint64_t;
 using UINT = unsigned int;
 using UINT32 = uint32_t;
-typedef int64_t __int64;
-typedef uint64_t __uint64;
 using BOOL = int;
 using LONG = int32_t;
 using ULONG = uint32_t;

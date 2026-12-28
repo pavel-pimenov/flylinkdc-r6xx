@@ -237,10 +237,10 @@ struct CFlyFileInfo
 typedef std::unordered_map<string, CFlyFileInfo> CFlyDirMap;
 struct CFlyPathItem
 {
-	__int64 m_path_id;
+	int64_t m_path_id;
 	bool    m_is_found;
 	bool    m_is_no_mediainfo;
-	CFlyPathItem(__int64 p_path_id = 0, bool p_is_found = false, bool p_is_no_mediainfo = false)
+	CFlyPathItem(int64_t p_path_id = 0, bool p_is_found = false, bool p_is_no_mediainfo = false)
 		: m_path_id(p_path_id),
 		  m_is_found(p_is_found),
 		  m_is_no_mediainfo(p_is_no_mediainfo)
@@ -277,12 +277,12 @@ enum eTypeSegment
 struct CFlyRegistryValue
 {
 	string m_val_str;
-	__int64  m_val_int64;
-	explicit CFlyRegistryValue(__int64 p_val_int64 = 0)
+	int64_t  m_val_int64;
+	explicit CFlyRegistryValue(int64_t p_val_int64 = 0)
 		: m_val_int64(p_val_int64)
 	{
 	}
-	CFlyRegistryValue(const string &p_str, __int64 p_val_int64 = 0)
+	CFlyRegistryValue(const string &p_str, int64_t p_val_int64 = 0)
 		: m_val_int64(p_val_int64), m_val_str(p_str)
 	{
 	}
@@ -354,8 +354,8 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		                                      const bool p_is_message_count_dirty
 		                                     );
 	private:
-		void store_all_ratio_internal(uint32_t p_hub_id, const __int64& p_dic_nick,
-		                              const __int64& p_ip,
+		void store_all_ratio_internal(uint32_t p_hub_id, const int64_t& p_dic_nick,
+		                              const int64_t& p_ip,
 		                              const uint64_t& p_upload,
 		                              const uint64_t& p_download
 		                             );
@@ -365,10 +365,10 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		                             );
 		void flush_all_last_ip_and_message_count();
 		void add_tree_internal_bind_and_executeL(sqlite3_command* p_sql, const TigerTree& p_tt);
-		__int64 add_treeL(const TigerTree& p_tt);
-		__int64 get_path_idL(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path);
-		__int64 find_path_id(const string& p_path);
-		__int64 create_path_idL(const string& p_path, bool p_is_skip_dup_val_index);
+		int64_t add_treeL(const TigerTree& p_tt);
+		int64_t get_path_idL(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path);
+		int64_t find_path_id(const string& p_path);
+		int64_t create_path_idL(const string& p_path, bool p_is_skip_dup_val_index);
 	public:
 		CFlyGlobalRatioItem  m_global_ratio;
 		double get_ratio() const;
@@ -388,16 +388,16 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		
 		FileStatus get_status_file(const TTHValue& p_tth);
 		
-		bool get_tree(const TTHValue& p_root, TigerTree& p_tt, __int64& p_block_size);
-		unsigned __int64 get_block_size_sql(const TTHValue& p_root, __int64 p_size);
-		__int64 get_path_id(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path);
+		bool get_tree(const TTHValue& p_root, TigerTree& p_tt, int64_t& p_block_size);
+		uint64_t get_block_size_sql(const TTHValue& p_root, int64_t p_size);
+		int64_t get_path_id(string p_path, bool p_create, bool p_case_convet, bool& p_is_no_mediainfo, bool p_sweep_path);
 		void add_tree(const TigerTree& p_tt);
 	private:
 		void prepare_scan_folder(const tstring& p_path);
-		bool merge_mediainfoL(const __int64 p_tth_id, const __int64 p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media);
-		__int64 merge_fileL(const string& p_path, const string& p_file_name, const int64_t p_time_stamp,
+		bool merge_mediainfoL(const int64_t p_tth_id, const int64_t p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media);
+		int64_t merge_fileL(const string& p_path, const string& p_file_name, const int64_t p_time_stamp,
 		                    const TigerTree& p_tt, bool p_case_convet,
-		                    __int64& p_path_id);
+		                    int64_t& p_path_id);
 		void inc_hitL(const string& p_Path, const string& p_FileName);
 	public:
 		void flush_hash();
@@ -408,20 +408,20 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		void cleanup_transfer_historgam();
 		bool is_download_tth(const TTHValue& p_tth);
 		void save_transfer_history(bool p_is_torrent, eTypeTransfer p_type, const FinishedItemPtr& p_item);
-		void delete_transfer_history(const vector<__int64>& p_id_array);
-		void delete_transfer_history_torrent(const vector<__int64>& p_id_array);
+		void delete_transfer_history(const vector<int64_t>& p_id_array);
+		void delete_transfer_history_torrent(const vector<int64_t>& p_id_array);
 		
 		void save_torrent_resume(const libtorrent::sha1_hash& p_sha1, const std::string& p_name, const std::vector<char>& p_resume);
 		void load_torrent_resume(libtorrent::session& p_session);
 		void delete_torrent_resume(const libtorrent::sha1_hash& p_sha1);
 		
-		bool merge_mediainfo(const __int64 p_tth_id, const __int64 p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media);
+		bool merge_mediainfo(const int64_t p_tth_id, const int64_t p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media);
 #ifdef USE_REBUILD_MEDIAINFO
-		bool rebuild_mediainfo(const __int64 p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media, const TTHValue& p_tth);
+		bool rebuild_mediainfo(const int64_t p_path_id, const string& p_file_name, const CFlyMediaInfo& p_media, const TTHValue& p_tth);
 #endif
 		static void errorDB(const string& p_txt);
 		
-		bool check_tth(const string& fname, __int64 path_id, int64_t aSize, int64_t aTimeStamp, TTHValue& p_out_tth);
+		bool check_tth(const string& fname, int64_t path_id, int64_t aSize, int64_t aTimeStamp, TTHValue& p_out_tth);
 		void load_path_cache();
 		void scan_path(CFlyDirItemArray& p_directories);
 #ifdef FLYLINKDC_USE_ANTIVIRUS_DB
@@ -431,9 +431,9 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 #endif
 		size_t get_count_folders();
 		void sweep_db();
-		void load_dir(__int64 p_path_id, CFlyDirMap& p_dir_map, bool p_is_no_mediainfo);
+		void load_dir(int64_t p_path_id, CFlyDirMap& p_dir_map, bool p_is_no_mediainfo);
 #ifdef FLYLINKDC_USE_ONLINE_SWEEP_DB
-		void sweep_files(__int64 p_path_id, const CFlyDirMap& p_sweep_files);
+		void sweep_files(int64_t p_path_id, const CFlyDirMap& p_sweep_files);
 #endif
 #ifdef FLYLINKDC_LOG_IN_SQLITE_BASE
 		void log(const int p_area, const StringMap& p_params);
@@ -443,10 +443,10 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		bool merge_queue_itemL(QueueItemPtr& p_QueueItem);
 		void merge_queue_segmentL(const CFlySegment& p_QueueSegment);
 	private:
-		void merge_queue_sub_itemsL(QueueItemPtr& p_QueueItem, __int64 p_id);
-		void remove_queue_itemL(const __int64 p_id);
-		void remove_queue_item_sourcesL(const __int64 p_id, const CID& p_cid);
-		void clean_registryL(eTypeSegment p_Segment, __int64 p_tick);
+		void merge_queue_sub_itemsL(QueueItemPtr& p_QueueItem, int64_t p_id);
+		void remove_queue_itemL(const int64_t p_id);
+		void remove_queue_item_sourcesL(const int64_t p_id, const CID& p_cid);
+		void clean_registryL(eTypeSegment p_Segment, int64_t p_tick);
 	public:
 		void merge_queue_all_items(std::vector<QueueItemPtr>& p_QueueItemArray, bool p_is_disable_transaction);
 		void merge_queue_all_segments(const CFlySegmentArray& p_QueueSegmentArray);
@@ -456,10 +456,10 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		void save_ignore(const StringSet& p_ignores);
 		void load_registry(CFlyRegistryMap& p_values, eTypeSegment p_Segment);
 		void save_registry(const CFlyRegistryMap& p_values, eTypeSegment p_Segment, bool p_is_cleanup_old_value);
-		void clean_registry(eTypeSegment p_Segment, __int64 p_tick);
+		void clean_registry(eTypeSegment p_Segment, int64_t p_tick);
 		
-		void set_registry_variable_int64(eTypeSegment p_TypeSegment, __int64 p_value);
-		__int64 get_registry_variable_int64(eTypeSegment p_TypeSegment);
+		void set_registry_variable_int64(eTypeSegment p_TypeSegment, int64_t p_value);
+		int64_t get_registry_variable_int64(eTypeSegment p_TypeSegment);
 		void set_registry_variable_string(eTypeSegment p_TypeSegment, const string& p_value);
 		string get_registry_variable_string(eTypeSegment p_TypeSegment);
 		template <class T> void load_registry(T& p_values, eTypeSegment p_Segment)
@@ -491,7 +491,7 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		bool find_fly_server_cache(const TTHValue& p_tth, CFlyServerCache& p_value);
 		void save_fly_server_cache(const TTHValue& p_tth, const CFlyServerCache& p_value);
 #endif
-		void add_file(__int64 p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media);
+		void add_file(int64_t p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media);
 		
 #ifdef FLYLINKDC_USE_P2P_GUARD
 		void save_p2p_guard(const CFlyP2PGuardArray& p_p2p_guard_ip, const string&  p_manual_marker, int p_type);
@@ -519,7 +519,7 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		void push_json_statistic(const std::string& p_value, const string& p_type, bool p_is_stat_server);
 		void flush_lost_json_statistic(bool& p_is_error);
 #endif // FLYLINKDC_USE_GATHER_STATISTICS
-		__int64 convert_tth_history();
+		int64_t convert_tth_history();
 		static int32_t getCountQueueFiles()
 		{
 			return g_count_queue_files;
@@ -532,8 +532,8 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		string get_hub_name(unsigned p_hub_id);
 #endif
 	private:
-		__int64 convert_tth_historyL();
-		void delete_queue_sourcesL(const __int64 p_id);
+		int64_t convert_tth_historyL();
+		void delete_queue_sourcesL(const int64_t p_id);
 		void convert_fly_hash_block_crate_unicque_tthL(CFlyLogFile& p_convert_log);
 		void convert_fly_hash_blockL();
 		void convert_fly_hash_block_internalL();
@@ -583,7 +583,7 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		CFlySQLCommand m_load_mediainfo_base;
 		CFlySQLCommand m_insert_mediainfo;
 		
-		void merge_mediainfo_ext(const __int64 l_tth_id, const CFlyMediaInfo& p_media, bool p_delete_old_info);
+		void merge_mediainfo_ext(const int64_t l_tth_id, const CFlyMediaInfo& p_media, bool p_delete_old_info);
 #endif // FLYLINKDC_USE_MEDIAINFO_SERVER
 		
 		CFlySQLCommand m_update_base_mediainfo;
@@ -716,7 +716,7 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 			else
 				return BaseUtil::emptyString;
 		}
-		typedef std::unordered_map<string, __int64> CFlyCacheDIC;
+		typedef std::unordered_map<string, int64_t> CFlyCacheDIC;
 		std::vector<CFlyCacheDIC> m_DIC;
 		
 #ifdef FLYLINKDC_USE_CACHE_HUB_URLS
@@ -744,18 +744,18 @@ class CFlylinkDBManager : public Singleton<CFlylinkDBManager>
 		CFlySQLCommand m_select_resume_torrent;
 		CFlySQLCommand m_delete_resume_torrent;
 		
-		__int64 find_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_cache_result);
-		__int64 get_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_create);
+		int64_t find_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_cache_result);
+		int64_t get_dic_idL(const string& p_name, const eTypeDIC p_DIC, bool p_create);
 		//void clear_dic_cache(const eTypeDIC p_DIC);
 		
 		bool safeAlter(const char* p_sql, bool p_is_all_log = false);
 		void pragma_executor(const char* p_pragma);
-		void update_file_infoL(const string& p_fname, __int64 p_path_id,
-		                       int64_t p_Size, int64_t p_TimeStamp, __int64 p_tth_id);
-		__int64 get_tth_idL(const TTHValue& p_tth);
+		void update_file_infoL(const string& p_fname, int64_t p_path_id,
+		                       int64_t p_Size, int64_t p_TimeStamp, int64_t p_tth_id);
+		int64_t get_tth_idL(const TTHValue& p_tth);
 		
-		__int64 m_queue_id;
-		__int64 m_last_path_id;
+		int64_t m_queue_id;
+		int64_t m_last_path_id;
 		std::string  m_last_path;
 		int     m_convert_ftype_stop_key;
 		size_t  m_count_json_stat;

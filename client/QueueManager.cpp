@@ -765,7 +765,7 @@ void QueueManager::Rechecker::execute(const string& p_file)
 		q = QueueManager::FileQueue::find_target(p_file);
 		if (!q)
 			return;
-		__int64 l_block_size;
+		int64_t l_block_size;
 		if (!CFlylinkDBManager::getInstance()->get_tree(tth, tt, l_block_size))
 		{
 			qm->fly_fire1(QueueManagerListener::RecheckNoTree(), q->getTarget());

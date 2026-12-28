@@ -395,7 +395,7 @@ TTHValue ShareManager::getTTH(const string& virtualFile) const
 MemoryInputStream* ShareManager::getTree(const string& virtualFile) const
 {
 	TigerTree tree;
-	__int64 l_block_size;
+	int64_t l_block_size;
 	if (virtualFile.compare(0, 4, "TTH/", 4) == 0)
 	{
 		if (!CFlylinkDBManager::getInstance()->get_tree(TTHValue(virtualFile.substr(4)), tree, l_block_size))
@@ -997,7 +997,7 @@ void ShareManager::addDirectory(const string& realPath, const string& virtualNam
 #endif
 			
 			{
-				__int64 l_path_id = 0;
+				int64_t l_path_id = 0;
 				Directory::Ptr dp = buildTreeL(l_path_id, realPath, Directory::Ptr(), p_is_job);
 				
 				const string vName = validateVirtual(virtualName);
@@ -1220,7 +1220,7 @@ void ShareManager::internalCalcShareSize()
 	}
 }
 
-ShareManager::Directory::Ptr ShareManager::buildTreeL(__int64& p_path_id, const string& aName, const Directory::Ptr& aParent, bool p_is_job)
+ShareManager::Directory::Ptr ShareManager::buildTreeL(int64_t& p_path_id, const string& aName, const Directory::Ptr& aParent, bool p_is_job)
 {
 
 	bool p_is_no_mediainfo = false;
@@ -1261,7 +1261,7 @@ ShareManager::Directory::Ptr ShareManager::buildTreeL(__int64& p_path_id, const 
 			        && stricmp(newName, SETTING(LOG_DIRECTORY)) != 0
 			        && isShareFolder(newName))
 			{
-				__int64 l_path_id = 0;
+				int64_t l_path_id = 0;
 				l_dir->m_share_directories[l_file_name] = buildTreeL(l_path_id, newName, l_dir, p_is_job);
 			}
 		}
@@ -1465,14 +1465,14 @@ bool ShareManager::checkAttributs(const string& aName) const
 	return true;
 }
 #ifdef USE_REBUILD_MEDIAINFO
-__int64 ShareManager::rebuildMediainfo(Directory& p_dir, CFlyLog& p_log, ShareManager::MediainfoFileArray& p_result)
+int64_t ShareManager::rebuildMediainfo(Directory& p_dir, CFlyLog& p_log, ShareManager::MediainfoFileArray& p_result)
 {
-	__int64 l_count = 0;
+	int64_t l_count = 0;
 	for (auto i = p_dir.m_directories.cbegin(); i != p_dir.m_directories.cend(); ++i)
 	{
 		l_count += rebuildMediainfo(*i->second, p_log, p_result);
 	}
-	__int64 l_path_id = 0;
+	int64_t l_path_id = 0;
 	string l_real_path;
 	for (auto i = p_dir.m_files.cbegin(); i != p_dir.m_files.cend(); ++i)
 	{
@@ -1499,9 +1499,9 @@ __int64 ShareManager::rebuildMediainfo(Directory& p_dir, CFlyLog& p_log, ShareMa
 	}
 	return l_count;
 }
-__int64 ShareManager::rebuildMediainfo(CFlyLog& p_log)
+int64_t ShareManager::rebuildMediainfo(CFlyLog& p_log)
 {
-	__int64 l_count = 0;
+	int64_t l_count = 0;
 	ShareManager::MediainfoFileArray l_result;
 	p_log.step("Find mediainfo files...");
 	for (auto i = directories.cbegin(); i != directories.cend(); ++i)
@@ -1509,8 +1509,8 @@ __int64 ShareManager::rebuildMediainfo(CFlyLog& p_log)
 		rebuildMediainfo(**i, p_log, l_result);
 	}
 	p_log.step("l_result.size() = " + Util::toString(l_result.size()));
-	__int64 l_last_path_id = 0;
-	__int64 l_dir_count = 0;
+	int64_t l_last_path_id = 0;
+	int64_t l_dir_count = 0;
 	for (auto j = l_result.cbegin(); j != l_result.cend(); ++j)
 	{
 		if (CFlyServerConfig::isMediainfoExt(Text::toLower(Util::getFileExtWithoutDot(j->m_file_name))))
@@ -3024,7 +3024,7 @@ void ShareManager::on(QueueManagerListener::FileMoved, const string& n) noexcept
 				const string fname = Text::toLower(Util::getFileName(n));
 				const string fpath = Text::toLower(Util::getFilePath(n));
 				bool p_is_no_mediainfo;
-				const __int64 l_path_id = CFlylinkDBManager::getInstance()->get_path_id(fpath, true, false, p_is_no_mediainfo, true);
+				const int64_t l_path_id = CFlylinkDBManager::getInstance()->get_path_id(fpath, true, false, p_is_no_mediainfo, true);
 				TTHValue l_tth;
 				HashManager::getInstance()->checkTTH(fname, fpath, l_path_id, File::getSize(n), 0, l_tth);
 			}

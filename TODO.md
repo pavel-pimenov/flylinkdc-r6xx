@@ -31,7 +31,8 @@
 - [x] `compiler.h`: `#include "compiler_flylinkdc.h"` под `_MSC_VER`; GCC-ветка дополнена wide-форматы `LI64_FMT/LU64_FMT`.
 - [x] `client/Exception.h`: `what() const noexcept` (совпадение с `std::exception`).
 - [x] Решение: для файловых операций в POSIX-порке ядра использовать `std::filesystem` (вместо Win32 API); Windows-пути остаются без изменений.
-- [ ] Дальнейшие файлы: `client/File.h` (GENERIC_*, WIN32_FIND_DATA, FILETIME, HANDLE), `client/CFlylinkDBManager.h` (`__int64`), `Client.h` (`RIP_USE_CONNECTION_AUTODETECT`), остальные Win32-вызовы (registry, shlobj, Mmsystem, winhttp, iphlpapi), `client/Util.cpp` registry/WinInet без `FLYLINKDC_USE_HTTPLIB`.
+- [x] Заменены вхождения `__int64`/`unsigned __int64` на `int64_t`/`uint64_t` во всех core-файлах (CFlylinkDBManager, ShareManager, HashManager, util_flylinkdc.h, CFlyMediaInfo, XMLParser, QueueManager, flyServer и др.); блок в `client/w.h` удалён.
+- [ ] Дальнейшие файлы: `client/File.h` (GENERIC_*, WIN32_FIND_DATA, FILETIME, HANDLE), `Client.h` (`RIP_USE_CONNECTION_AUTODETECT`), остальные Win32-вызовы (registry, shlobj, Mmsystem, winhttp, iphlpapi), `client/Util.cpp` registry/WinInet без `FLYLINKDC_USE_HTTPLIB`.
 - [ ] Собрать ядро `client` нативно под Linux (CMake) и подключить к `wx-linux` (реальный чат/поиск в wx-окнах).
 ## wxWidget branch (портирование на wxWidgets)
 - [x] Создана ветка wxWidget (от master/dark-theme base).

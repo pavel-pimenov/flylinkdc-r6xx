@@ -66,7 +66,7 @@ class HashManager : public Singleton<HashManager>, public Speaker<HashManagerLis
 			hasher.join();
 		}
 		
-		void hashFile(__int64 p_path_id, const string& fileName, int64_t aSize)
+		void hashFile(int64_t p_path_id, const string& fileName, int64_t aSize)
 		{
 			//dcassert(p_path_id);
 			hasher.hashFile(p_path_id, fileName, aSize);
@@ -90,7 +90,7 @@ class HashManager : public Singleton<HashManager>, public Speaker<HashManagerLis
 		
 		void addTree(const string& aFileName, int64_t aTimeStamp, const TigerTree& tt, int64_t p_Size)
 		{
-			hashDone(0, aFileName, aTimeStamp, tt, -1, false, p_Size); // __int64 p_path_id,
+			hashDone(0, aFileName, aTimeStamp, tt, -1, false, p_Size); // int64_t p_path_id,
 		}
 		static void addTree(const TigerTree& p_tree);
 		
@@ -240,7 +240,7 @@ class HashManager : public Singleton<HashManager>, public Speaker<HashManagerLis
 					m_CurrentBytesLeft(0),
 					m_ForceMaxHashSpeed(0), dwMaxFiles(0), iMaxBytes(0), uiStartTime(0), m_last_error(0), m_last_error_overlapped(0) { }
 					
-				void hashFile(__int64 p_path_id, const string& fileName, int64_t size);
+				void hashFile(int64_t p_path_id, const string& fileName, int64_t size);
 				
 				/// @return whether hashing was already paused
 				bool pause();
@@ -367,7 +367,7 @@ class HashManager : public Singleton<HashManager>, public Speaker<HashManagerLis
 				int64_t m_paused;
 				volatile bool m_rebuild;
 				int64_t m_currentSize;
-				__int64 m_path_id;
+				int64_t m_path_id;
 				int m_ForceMaxHashSpeed;
 				size_t dwMaxFiles;
 				int64_t iMaxBytes;
@@ -380,13 +380,13 @@ class HashManager : public Singleton<HashManager>, public Speaker<HashManagerLis
 		
 		friend class Hasher;
 		
-		void addFile(__int64 p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media);
+		void addFile(int64_t p_path_id, const string& p_file_name, int64_t p_time_stamp, const TigerTree& p_tth, int64_t p_size, CFlyMediaInfo& p_out_media);
 	private:
 		void addFileFromStream(int64_t p_path_id, const string& p_name, const TigerTree& p_TT, int64_t p_size);
 		
 		Hasher hasher;
 		
-		void hashDone(__int64 p_path_id, const string& aFileName, int64_t aTimeStamp, const TigerTree& tth, int64_t speed,
+		void hashDone(int64_t p_path_id, const string& aFileName, int64_t aTimeStamp, const TigerTree& tth, int64_t speed,
 		              bool p_is_ntfs,
 		              int64_t p_Size);
 		void doRebuild()
