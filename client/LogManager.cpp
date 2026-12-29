@@ -126,7 +126,15 @@ void LogManager::logInternal(const string& p_area, const string& p_msg)
 				g_pathCache.clear();
 			}
 			
-			l_area = Util::validateFileName(p_area);
+			string l_areaNorm = p_area;
+#ifndef _WIN32
+			for (auto& l_ch : l_areaNorm)
+			{
+				if (l_ch == '\\')
+					l_ch = '/';
+			}
+#endif
+			l_area = Util::validateFileName(l_areaNorm);
 #ifdef _DEBUG
 			g_debugMissed++;
 			const std::pair<string, size_t> l_pair(l_area, 0);

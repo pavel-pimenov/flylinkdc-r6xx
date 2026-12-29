@@ -16,6 +16,11 @@
 # TODO
 
 
+
+## 2026-12-29 (5) — Linux/POSIX: совместимость путей логов
+- [x] `client/LogManager.cpp`: на POSIX перед `validateFileName()` нормализует `\` -> `/` в пути лога, чтобы старые Windows-настройки не превращались в плоское имя файла.
+- [x] Сборка `ninja -C build-wx -j4`, `flyhttp_test` — PASS.
+- [ ] Дальше: аудит оставшихся POSIX-проблем (локальные пути в Queue/Share/Download, Util/validateFileName для путей, обработка ошибок/errno, wx UI пути).
 ## 2026-12-29 (4) — Linux/POSIX: протокольные пути SearchResult, ShareManager, логи/настройки
 - [x] `client/SearchResult.cpp`: `getFilePath()/getFileName()` парсят протокольный путь по `\\` (а не по локальному `PATH_SEPARATOR`), корректно для NMDC/ADC путей на Linux; `getFilePath()` сохраняет прежнюю семантику для директорий.
 - [x] `client/QueueManager.cpp`: авто-матч partial list использует `p_sr->getFilePath()` (без локального split протокольной строки).

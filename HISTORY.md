@@ -1,6 +1,10 @@
 ﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
 
 
+
+## 2026-12-29 (5) - Linux/POSIX: совместимость Windows-путей в настройках логов
+- `client/LogManager.cpp`: на POSIX путь лога нормализует `\` в `/` до `Util::validateFileName()`. Это сохраняет совместимость со старыми Windows-настройками/шаблонами путей (`Settings\Logs\...`), которые иначе на Linux превращались бы в плоское имя файла из-за замены `\` на `_` в POSIX-ветке `validateFileName()`.
+- Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.
 ## 2026-12-29 (4) - Linux/POSIX: протокольные пути SearchResult, нормализация ShareManager, логи/preview
 - `client/SearchResult.cpp`:
   - `getFilePath()/getFileName()` теперь разбирают DC-протокольный путь по `\\` (внутреннее представление NMDC/ADC), а не по локальному `PATH_SEPARATOR`; это чинит разбор удалённых результатов поиска на Linux, где `PATH_SEPARATOR` = `/`.
