@@ -17,6 +17,11 @@
 
 
 
+
+## 2026-12-29 (6) — Linux/POSIX: findFiles путь+имя
+- [x] `client/File.cpp` (POSIX): `findFiles()` добавляет разделитель между базовым путём и именем файла при `append_path=true` (защита от склейки `dir` + `file`).
+- [x] Сборка `ninja -C build-wx -j4`, `flyhttp_test` — PASS.
+- [ ] Дальше: аудит оставшихся POSIX-проблем (локальные пути в Queue/Share/Download, Util/validateFileName для путей, обработка ошибок/errno, wx UI пути).
 ## 2026-12-29 (5) — Linux/POSIX: совместимость путей логов
 - [x] `client/LogManager.cpp`: на POSIX перед `validateFileName()` нормализует `\` -> `/` в пути лога, чтобы старые Windows-настройки не превращались в плоское имя файла.
 - [x] Сборка `ninja -C build-wx -j4`, `flyhttp_test` — PASS.

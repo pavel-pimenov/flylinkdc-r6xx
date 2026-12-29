@@ -2,6 +2,10 @@
 
 
 
+
+## 2026-12-29 (6) - Linux/POSIX: безопасная склейка пути в File::findFiles
+- `client/File.cpp` (POSIX-ветка): `File::findFiles()` при `append_path=true` нормализует базовый путь через `AppendPathSeparator()` перед добавлением имени найденного файла/каталога. Устраняет латентную склейку пути и имени, если вызывающий передал каталог без завершающего разделителя (Windows-ветка опирается на тот же контракт вызывающего, POSIX-ветка теперь устойчива).
+- Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.
 ## 2026-12-29 (5) - Linux/POSIX: совместимость Windows-путей в настройках логов
 - `client/LogManager.cpp`: на POSIX путь лога нормализует `\` в `/` до `Util::validateFileName()`. Это сохраняет совместимость со старыми Windows-настройками/шаблонами путей (`Settings\Logs\...`), которые иначе на Linux превращались бы в плоское имя файла из-за замены `\` на `_` в POSIX-ветке `validateFileName()`.
 - Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.

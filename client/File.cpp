@@ -1020,6 +1020,9 @@ string File::read()
 StringList File::findFiles(const string& p_path, const string& p_pattern, bool p_append_path /* = true */)
 {
 	StringList l_ret;
+	string l_base = p_path;
+	if (p_append_path)
+		AppendPathSeparator(l_base);
 	const string l_pattern = flyNormalizePattern(p_pattern);
 	std::error_code l_ec;
 	std::filesystem::directory_iterator l_it(p_path, l_ec);
@@ -1034,7 +1037,7 @@ StringList File::findFiles(const string& p_path, const string& p_pattern, bool p
 			const bool l_is_dir = l_it->is_directory(l_dir_ec);
 			const char* l_extra = (!l_dir_ec && l_is_dir) ? "/" : "";
 			if (p_append_path)
-				l_ret.push_back(p_path + l_name + l_extra);
+				l_ret.push_back(l_base + l_name + l_extra);
 			else
 				l_ret.push_back(l_name + l_extra);
 		}
