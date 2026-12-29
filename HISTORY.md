@@ -5,6 +5,24 @@
 
 
 
+## 2026-12-29 (10) - wxWidgets: Queue/Finished/Transfers/Users/PM подключены к ядру
+- `windows/wxQueueFrame.h/.cpp`: панель очереди подключена к `QueueManager` (чтение через `LockFileQueueShared`, слушатель `QueueManagerListener` с обновлением через `CallAfter`). Показываются цель/размер/приоритет/источники/статус/TTH, есть фильтр, удаление выбранного/всех, pause/resume, toggle auto-priority. В UI-only сборке без `FLYLINKDC_WITH_CORE` остаётся информационная заглушка.
+- `windows/wxFinishedFrame.h/.cpp`: история Finished Downloads/Uploads подключена к `FinishedManager` (`lockList`/копирование snapshot, `removeItem`/`removeAll`, `FinishedManagerListener`).
+- `windows/wxTransfersPane.h/.cpp`: нижняя панель передач показывает активные download/upload из `DownloadManagerListener::Tick`/`UploadManagerListener::Tick` (`TransferData`: пользователь, хаб, статус, скорость, размер, путь) и сводку D/U скоростей.
+- `windows/wxUsersFrame.h/.cpp`: избранные пользователи из `FavoriteManager` (`LockInstanceUsers`, фильтр, toggle auto-grant slot, remove, `FavoriteManagerListener`).
+- `windows/wxPMFrame.*`, `windows/wxHubFrame.*`, `windows/wxMainFrame.*`, `windows/wxFlylinkApp.h`: PM отправляет сообщения через `ClientManager::privateMessage` (при известном `HintedUser`); входящие приватные `ChatMessage` из `wxHubFrame` маршрутизируются в PM-вкладку главного окна (переиспользование по пользователю/вкладке).
+- Проверка: `ninja -C build-wx -j8` (macOS, `flylinkdc_core` + `flylinkdc_wx_core`) — PASS; `clang++ -fsyntax-only` для изменённых `windows/wx*.cpp` без `FLYLINKDC_WITH_CORE` — PASS (кроме `wxFlylinkAppCore.cpp`, который по смыслу core-only).
+
+## 2026-12-29 (9) - wxWidgets: избранные хабы, логи и статус ядра в wx UI
+- `client/LogManager.h/.cpp` (только POSIX): добавлен `setStatusSpeaker()` с атомарным указателем на функцию; `speak_status_message()` доставляет сообщения ядра в зарегистрированный обработчик wx (без `_WIN32` и без гонки по `g_isLogSpeakerEnabled`). Windows-ветка `PostMessage(WM_SPEAKER)` не изменена.
+- `client/Util.cpp` (macOS): `Util::getModuleFileName()` использует `_NSGetExecutablePath()` вместо несуществующего `/proc/self/exe`; исправлен путь `PATH_EXE`/`Settings/` и устранено создание лишнего каталога `flylinkdcflylinkdcSettings/` в CWD при старте.
+- `windows/wxFavHubsFrame.h/.cpp`: вместо заглушки подключён `FavoriteManager` — список из `LockInstanceHubs::getFavoriteHubs()`, диалог добавления/редактирования (имя, адрес с нормализацией `dchub://`, описание, ник, пароль, автоподключение), удаление, сохранение через `save_favorites()`, подключение в новую вкладку `wxHubFrame`, автообновление по `FavoriteManagerListener` через `CallAfter`. В UI-only сборке без `FLYLINKDC_WITH_CORE` сохранена заглушка.
+- `windows/wxMainFrame.h/.cpp`: панель логов подключена к `LogManager::setStatusSpeaker()` (на POSIX); статус-бар обновляется таймером из `DownloadManager::getRunningAverage()`, `UploadManager::getRunningAverage()/getFreeSlots()/getSlots()`, `ShareManager::getShareSize()` и числа хабов/пользователей; `onRefreshShare()` вызывает `ShareManager::refresh_share()`; быстрый поиск открывает `wxSearchFrame` и сразу запускает поиск; при старте выполняется `connectAutoFavorites()`; стартовая страница и лог отражают реальное состояние core.
+- `windows/wxFlylinkAppCore.cpp`: вызов `m_pMainFrame->connectAutoFavorites()` после инициализации ядра, заголовок окна обновлён.
+- `windows/wxSearchFrame.h/.cpp`: добавлен публичный `search()`; путь загрузки нормализуется через `AppendPathSeparator()` перед склейкой с именем файла (аналогично правкам в `QueueManager`/`DirectoryListing`).
+- `windows/wxHubFrame.h/.cpp`: фильтр онлайн-пользователей по нику (`EVT_TEXT` + кэш строк) и `getOnlineCount()` для статус-бара.
+- Проверка: `cmake -S . -B build-wx -G Ninja -DFLYLINK_BUILD_CORE_WX=ON`, `ninja -C build-wx -j8 flylinkdc_core flylinkdc_wx_core` — PASS; `clang++ -fsyntax-only` для изменённых `windows/wx*.cpp` без `FLYLINKDC_WITH_CORE` — PASS; смоук-запуск `build-wx/flylinkdc_wx_core` с чистым `Settings/` — без падений, конфигурация и `Logs/System.log` создаются рядом с exe. Windows MSVC-сборка на этой машине недоступна.
+
 ## 2026-12-29 (8) - Linux/POSIX: нормализация целевого пути при скачивании DirectoryListing
 - `client/DirectoryListing.cpp`: `DirectoryListing::download()` нормализует локальный `aTarget` через `AppendPathSeparator()` и добавляет имя подкаталога с `PATH_SEPARATOR_STR` только для не-root директорий. Устраняет латентную склейку локального пути (`/downloads` + `DirName`) при скачивании папок из file list.
 - Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.

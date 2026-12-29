@@ -4,6 +4,7 @@
 #include "wxFavHubsFrame.h"
 #include "wxSearchFrame.h"
 #include "wxHubFrame.h"
+#include "wxPMFrame.h"
 #include "wxQueueFrame.h"
 #include "wxTransfersPane.h"
 #include "wxUsersFrame.h"
@@ -21,6 +22,11 @@
 #include "../client/stdinc.h"
 #include "../client/version.h"
 #include "../client/Util.h"
+#include "../client/DownloadManager.h"
+#include "../client/UploadManager.h"
+#include "../client/ShareManager.h"
+#include "../client/FavoriteManager.h"
+#include "../client/LogManager.h"
 #endif
 #include <wx/textdlg.h>
 #include <wx/splitter.h>
@@ -91,11 +97,18 @@ wxMainFrame::wxMainFrame(const wxString& p_title)
 	if (l_icon.IsOk())
 		m_pTray->SetIcon(l_icon, "FlylinkDC++ (wxWidgets)");
 
+#if defined(FLYLINKDC_WITH_CORE) && !defined(_WIN32)
+	LogManager::setStatusSpeaker(&wxMainFrame::onCoreLogMessage);
+#endif
+
 	m_aui.Update();
 }
 
 wxMainFrame::~wxMainFrame()
 {
+#if defined(FLYLINKDC_WITH_CORE) && !defined(_WIN32)
+	LogManager::setStatusSpeaker(nullptr);
+#endif
 	m_uiTimer.Stop();
 	if (m_pTray)
 	{
@@ -190,24 +203,32 @@ void wxMainFrame::createMainArea()
 	l_pSizer->Add(l_pTitle, 0, wxALL, 12);
 
 	wxTextCtrl* l_pInfo = new wxTextCtrl(l_pStart, wxID_ANY,
-		"Migration status (autonomous session):\n"
-		"- [x] wxWidgets static x64 libs built (F:\\src-git\\wxWidgets\\lib\\vc_x64_lib, v143 /MT)\n"
-		"- [x] wx scaffold project builds and runs (compiled/FlylinkDC_wx_x64.exe)\n"
+		"FlylinkDC++ wxWidgets migration:\n"
+#ifdef FLYLINKDC_WITH_CORE
+		"- [x] Core startup/shutdown and event bridge (FLYLINKDC_WITH_CORE)\n"
+		"- [x] Hub tabs: connect, chat, online user list, PM tabs\n"
+		"- [x] Search tab: send search, results, queue download\n"
+		"- [x] Favorite Hubs tab: add/edit/remove/connect/autoconnect\n"
+		"- [x] Status bar and log pane fed by core\n"
+		"- [ ] Port remaining WTL windows (Queue / Finished / Users / ADL / Public Hubs / Transfers / Settings)\n"
+		"- [ ] Replace WTL/WinMain flow with wx entry in main project\n",
+#else
+		"- [ ] Core is not linked (UI-only build; define FLYLINKDC_WITH_CORE)\n"
 		"- [x] AUI main frame shell (menus, toolbar, tabs, log pane, transfers pane, status bar)\n"
-		"- [x] Stub windows: Favorite Hubs / Search / Queue / Finished / Users / ADL / Notepad / Stats\n"
-		"- [x] Hub tab stub (chat/input/filter/users list) via Quick Connect\n"
-		"- [x] Settings dialog with tree + pages (stub)\n"
-		"- [ ] Port real MainFrame logic from WTL (windows/MainFrm.*)\n"
-		"- [ ] Port Hub/PM/Search/Queue windows to wx\n"
-		"- [ ] Port settings dialogs/pages to wx\n"
-		"- [ ] Wire full dcpp startup/shutdown and event bridge (needs ABI-compatible build)\n"
-		"- [ ] Replace WinMain/MDI flow with wx entry in main project\n",
+		"- [x] Stub windows for future WTL ports\n",
+#endif
 		wxDefaultPosition, wxDefaultSize, wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
 	l_pSizer->Add(l_pInfo, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 12);
 	l_pStart->SetSizer(l_pSizer);
 	m_pNotebook->AddPage(l_pStart, "Start", true);
 
-	m_pLog = new wxTextCtrl(this, wxID_ANY, "Ready.\nCore not wired yet (standalone wx scaffold).\n", wxDefaultPosition, wxSize(-1, 140), wxTE_MULTILINE | wxTE_READONLY);
+	m_pLog = new wxTextCtrl(this, wxID_ANY,
+#ifdef FLYLINKDC_WITH_CORE
+		"Ready. Core log messages will appear here.\n",
+#else
+		"Ready.\nCore not wired yet (standalone wx scaffold).\n",
+#endif
+		wxDefaultPosition, wxSize(-1, 140), wxTE_MULTILINE | wxTE_READONLY);
 	m_pTransfers = new wxTransfersPane(this);
 
 	m_aui.AddPane(m_pNotebook, wxAuiPaneInfo().CenterPane().Name("main").CaptionVisible(false));
@@ -237,6 +258,41 @@ void wxMainFrame::activateOrAddPage(wxWindow* p_page, const wxString& p_title, b
 	}
 	m_pNotebook->AddPage(p_page, p_title, true);
 }
+
+#ifdef FLYLINKDC_WITH_CORE
+void wxMainFrame::showPrivateMessage(const HintedUser& p_user, const wxString& p_nick,
+	const wxString& p_text, bool p_thirdPerson)
+{
+	if (!p_user.user) return;
+	const wxString l_title = "PM: " + p_nick;
+	wxPMFrame* l_pPM = nullptr;
+	for (size_t i = 0; i < m_pNotebook->GetPageCount(); ++i)
+	{
+		if (m_pNotebook->GetPageText(i) != l_title)
+			continue;
+		auto* l_pCandidate = dynamic_cast<wxPMFrame*>(m_pNotebook->GetPage(i));
+		if (l_pCandidate && l_pCandidate->getUser().user == p_user.user)
+		{
+			l_pPM = l_pCandidate;
+			break;
+		}
+	}
+	if (!l_pPM)
+	{
+		l_pPM = new wxPMFrame(m_pNotebook, p_nick, p_user);
+		m_pNotebook->AddPage(l_pPM, l_title, true);
+	}
+	else
+	{
+		m_pNotebook->SetSelection(m_pNotebook->FindPage(l_pPM));
+	}
+	if (!p_text.empty())
+	{
+		const wxString l_line = p_thirdPerson ? "* " + p_nick + " " + p_text : "<" + p_nick + "> " + p_text;
+		l_pPM->appendMessage(l_line);
+	}
+}
+#endif
 
 void wxMainFrame::onExit(wxCommandEvent& /*p_event*/) { Close(true); }
 
@@ -299,8 +355,21 @@ void wxMainFrame::onToggleTransfers(wxCommandEvent& /*p_event*/)
 
 void wxMainFrame::onRefreshShare(wxCommandEvent& /*p_event*/)
 {
+#ifdef FLYLINKDC_WITH_CORE
+	try
+	{
+		ShareManager::getInstance()->refresh_share();
+		logLine("Share refresh requested.");
+		SetStatusText("Share refresh started", 0);
+	}
+	catch (const std::exception& e)
+	{
+		logLine(wxString::Format("Share refresh error: %s", e.what()));
+	}
+#else
 	if (m_pLog) m_pLog->AppendText("Refresh file list requested (core not wired).\n");
 	SetStatusText("Refresh requested", 0);
+#endif
 }
 
 void wxMainFrame::onQuickSearch(wxCommandEvent& /*p_event*/)
@@ -308,18 +377,97 @@ void wxMainFrame::onQuickSearch(wxCommandEvent& /*p_event*/)
 	if (!m_pQuickSearch) return;
 	const wxString l_text = m_pQuickSearch->GetValue();
 	if (l_text.empty()) return;
-	wxSearchFrame* l_pSearch = new wxSearchFrame(m_pNotebook);
+	wxSearchFrame* l_pSearch = new wxSearchFrame(m_pNotebook, l_text);
 	m_pNotebook->AddPage(l_pSearch, "Search: " + l_text, true);
+#ifdef FLYLINKDC_WITH_CORE
+	l_pSearch->search();
+#else
 	if (m_pLog) m_pLog->AppendText("Quick search: " + l_text + " (core not wired)\n");
+#endif
+}
+
+void wxMainFrame::logLine(const wxString& p_line)
+{
+	if (m_pLog)
+		m_pLog->AppendText(p_line + "\n");
+}
+
+#if defined(FLYLINKDC_WITH_CORE) && !defined(_WIN32)
+void wxMainFrame::onCoreLogMessage(const string& p_msg)
+{
+	if (!wxTheApp) return;
+	const wxString l_line = wxString::FromUTF8(p_msg.c_str());
+	const auto l_append = [l_line]()
+	{
+		if (!wxTheApp) return;
+		auto* l_frame = wxDynamicCast(wxTheApp->GetTopWindow(), wxMainFrame);
+		if (l_frame)
+			l_frame->logLine(l_line);
+	};
+	if (wxThread::IsMain())
+		l_append();
+	else
+		wxTheApp->CallAfter(l_append);
+}
+#endif
+
+void wxMainFrame::connectAutoFavorites()
+{
+#ifdef FLYLINKDC_WITH_CORE
+	std::vector<wxString> l_addresses;
+	{
+		FavoriteManager::LockInstanceHubs l_lock;
+		for (const auto* l_entry : FavoriteManager::LockInstanceHubs::getFavoriteHubs())
+		{
+			if (l_entry->getConnect())
+				l_addresses.push_back(wxString::FromUTF8(l_entry->getServer().c_str()));
+		}
+	}
+	for (const auto& l_addr : l_addresses)
+	{
+		if (l_addr.empty()) continue;
+		bool l_exists = false;
+		for (size_t i = 0; i < m_pNotebook->GetPageCount(); ++i)
+		{
+			if (m_pNotebook->GetPageText(i) == l_addr) { l_exists = true; break; }
+		}
+		if (!l_exists)
+			m_pNotebook->AddPage(new wxHubFrame(m_pNotebook, l_addr), l_addr, true);
+		logLine("Auto-connect favorite hub: " + l_addr);
+	}
+#endif
 }
 
 void wxMainFrame::onUiTimer(wxTimerEvent& /*p_event*/)
 {
-	// Placeholder: real app updates speeds/slots/shared bytes from core.
 	static unsigned long l_ticks = 0;
 	++l_ticks;
+#ifdef FLYLINKDC_WITH_CORE
+	const int64_t l_down = DownloadManager::getRunningAverage();
+	const int64_t l_up = UploadManager::getRunningAverage();
+	SetStatusText(wxString::Format("D: %s/s  U: %s/s",
+		wxString::FromUTF8(Util::formatBytes(l_down).c_str()),
+		wxString::FromUTF8(Util::formatBytes(l_up).c_str())), 2);
+	SetStatusText(wxString::Format("Slots: %d/%d",
+		UploadManager::getFreeSlots(), UploadManager::getSlots()), 3);
+	SetStatusText(wxString::FromUTF8(Util::formatBytes(ShareManager::getShareSize()).c_str()) + " shared", 4);
+	int l_hubs = 0;
+	int l_online = 0;
+	for (size_t i = 0; i < m_pNotebook->GetPageCount(); ++i)
+	{
+		if (auto* l_hub = dynamic_cast<wxHubFrame*>(m_pNotebook->GetPage(i)))
+		{
+			++l_hubs;
+			l_online += l_hub->getOnlineCount();
+		}
+	}
+	SetStatusText(wxString::Format("H:%d/%d S:%d/0", l_hubs, l_hubs, l_online), 1);
+	if ((l_ticks % 5) == 0)
+		SetStatusText(wxString::Format("Connected: %d hub(s), uptime %lus", l_hubs, l_ticks), 0);
+#else
 	if ((l_ticks % 5) == 0)
 		SetStatusText(wxString::Format("Uptime: %lus (stub)", l_ticks), 0);
+#endif
 }
 
 void wxMainFrame::onCloseTab(wxAuiNotebookEvent& /*p_event*/) { /* allow close */ }

@@ -57,6 +57,11 @@ wxSearchFrame::~wxSearchFrame()
 
 void wxSearchFrame::onSearch(wxCommandEvent& /*p_event*/)
 {
+	search();
+}
+
+void wxSearchFrame::search()
+{
 	const wxString l_q = m_pSearchCtrl ? m_pSearchCtrl->GetValue() : wxString();
 	if (l_q.empty()) return;
 #ifndef FLYLINKDC_WITH_CORE
@@ -123,7 +128,9 @@ void wxSearchFrame::doDownload(long p_index)
 	const auto& sr = m_results[(size_t)p_index];
 	try
 	{
-		string l_target = SETTING(DOWNLOAD_DIRECTORY) + sr->getFileName();
+		string l_target = SETTING(DOWNLOAD_DIRECTORY);
+		AppendPathSeparator(l_target);
+		l_target += sr->getFileName();
 		QueueManager::getInstance()->add(0, l_target, sr->getSize(), sr->getTTH(), sr->getHintedUser(), 0);
 		m_pStatus->SetLabel("Queued: " + wxString::FromUTF8(sr->getFileName().c_str()));
 	}

@@ -38,6 +38,13 @@ FastCriticalSection LogManager::g_csFileArea;
 CFlyMessagesBuffer LogManager::g_LogFilesBuffer;
 FastCriticalSection LogManager::g_csLogFilesBuffer;
 HWND LogManager::g_mainWnd = nullptr;
+#ifndef _WIN32
+std::atomic<LogManager::StatusSpeaker> LogManager::g_statusSpeaker{ nullptr };
+void LogManager::setStatusSpeaker(StatusSpeaker p_speaker)
+{
+	g_statusSpeaker.store(p_speaker);
+}
+#endif
 int  LogManager::g_LogMessageID = 0;
 bool LogManager::g_isLogSpeakerEnabled = false;
 
@@ -357,7 +364,11 @@ void LogManager::speak_status_message(const string& p_msg)
 		}
 	}
 #else
-	(void)p_msg;
+	const auto l_speaker = LogManager::g_statusSpeaker.load();
+	if (l_speaker && ClientManager::isStartup() == false && ClientManager::isBeforeShutdown() == false)
+	{
+		l_speaker(p_msg);
+	}
 #endif
 }
 

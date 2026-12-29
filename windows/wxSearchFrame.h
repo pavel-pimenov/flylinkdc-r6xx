@@ -21,6 +21,8 @@ class wxSearchFrame : public wxPanel
 		explicit wxSearchFrame(wxWindow* p_parent, const wxString& p_initialQuery = wxEmptyString);
 		~wxSearchFrame() override;
 
+		void search();
+
 	private:
 		void onSearch(wxCommandEvent& p_event);
 		void onItemActivated(wxListEvent& p_event);

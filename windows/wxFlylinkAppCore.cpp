@@ -74,8 +74,9 @@ bool wxFlylinkApp::OnInit()
 	{
 		l_startupError = "unknown error";
 	}
-	m_pMainFrame = new wxMainFrame(wxString("FlylinkDC++ r6xx [wx mini]"));
+	m_pMainFrame = new wxMainFrame(wxString("FlylinkDC++ r6xx [wx]"));
 	m_pMainFrame->Show(true);
+	m_pMainFrame->connectAutoFavorites();
 	if (!l_startupError.empty())
 		wxMessageBox("Core startup failed: " + l_startupError, "FlylinkDC++ wx", wxICON_ERROR | wxOK, m_pMainFrame);
 	return true;

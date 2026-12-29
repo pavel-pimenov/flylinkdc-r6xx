@@ -23,6 +23,8 @@
 #ifdef _WIN32
 #include <Mmsystem.h>
 #include <shlobj.h>
+#elif defined(__APPLE__)
+#include <mach-o/dyld.h>
 #endif
 #include <clocale>
 #include "CompatibilityManager.h"
@@ -200,11 +202,19 @@ const tstring Util::getModuleFileName()
 		g_module_file_name = tstring(l_buf.data(), x);
 #else
 		char l_buf[PATH_MAX] = {0};
+#ifdef __APPLE__
+		uint32_t l_size = static_cast<uint32_t>(sizeof(l_buf));
+		if (::_NSGetExecutablePath(l_buf, &l_size) == 0)
+			g_module_file_name = Text::toT(string(l_buf));
+		else
+			g_module_file_name = _T("flylinkdc");
+#else
 		const ssize_t l_len = ::readlink("/proc/self/exe", l_buf, sizeof(l_buf) - 1);
 		if (l_len > 0)
 			g_module_file_name = Text::toT(string(l_buf, l_len));
 		else
 			g_module_file_name = _T("flylinkdc");
+#endif
 #endif
 	}
 	return g_module_file_name;

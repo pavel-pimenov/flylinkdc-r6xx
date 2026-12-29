@@ -24,6 +24,9 @@
 
 #include "Util.h"
 #include <unordered_map>
+#ifndef _WIN32
+#include <atomic>
+#endif
 
 typedef std::unordered_map<string, string> CFlyMessagesBuffer;
 class LogMessage
@@ -78,6 +81,11 @@ class LogManager
 		static HWND g_mainWnd;
 		static bool g_isLogSpeakerEnabled;
 		static int  g_LogMessageID;
+#ifndef _WIN32
+		typedef void (*StatusSpeaker)(const string& p_msg);
+		static void setStatusSpeaker(StatusSpeaker p_speaker);
+		static std::atomic<StatusSpeaker> g_statusSpeaker;
+#endif
 		static void flush_all_log();
 	private:
 		static void flush_file(const string& p_area, const string& p_msg);

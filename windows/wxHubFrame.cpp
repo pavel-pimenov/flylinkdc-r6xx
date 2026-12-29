@@ -2,6 +2,8 @@
 #include <exception>
 #include "wxHubFrame.h"
 #include "wxPMFrame.h"
+#include "wxFlylinkApp.h"
+#include "wxMainFrame.h"
 #ifdef FLYLINKDC_WITH_CORE
 #include "../client/stdinc.h"
 #include "../client/Util.h"
@@ -13,11 +15,13 @@
 enum
 {
 	ID_HUB_INPUT = wxID_HIGHEST + 300,
+	ID_HUB_FILTER,
 	ID_HUB_USERS
 };
 
 wxBEGIN_EVENT_TABLE(wxHubFrame, wxPanel)
 	EVT_TEXT_ENTER(ID_HUB_INPUT, wxHubFrame::onInputEnter)
+	EVT_TEXT(ID_HUB_FILTER, wxHubFrame::onFilterText)
 	EVT_LIST_ITEM_ACTIVATED(ID_HUB_USERS, wxHubFrame::onUserActivated)
 wxEND_EVENT_TABLE()
 
@@ -39,7 +43,7 @@ wxHubFrame::wxHubFrame(wxWindow* p_parent, const wxString& p_address)
 
 	wxPanel* l_pRight = new wxPanel(l_pSplit);
 	wxBoxSizer* l_pRightSizer = new wxBoxSizer(wxVERTICAL);
-	m_pFilter = new wxTextCtrl(l_pRight, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, 0);
+	m_pFilter = new wxTextCtrl(l_pRight, ID_HUB_FILTER, "", wxDefaultPosition, wxDefaultSize, 0);
 	m_pFilter->SetHint("Filter users...");
 	m_pUsers = new wxListCtrl(l_pRight, ID_HUB_USERS, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
 	m_pUsers->InsertColumn(0, "Nick", wxLIST_FORMAT_LEFT, 160);
@@ -123,6 +127,14 @@ void wxHubFrame::on(Message, const Client*, std::unique_ptr<ChatMessage>& p_mess
 	if (!p_message) return;
 	wxString l_from = p_message->m_from ? wxString::FromUTF8(p_message->m_from->getIdentity().getNick().c_str()) : wxString("?");
 	wxString l_text = wxString::FromUTF8(p_message->m_text.c_str());
+	if (p_message->isPrivate() && p_message->m_from)
+	{
+		const HintedUser l_hinted(p_message->m_from->getUser(), p_message->m_from->getClientBase().getHubUrl());
+		auto* l_pApp = static_cast<wxFlylinkApp*>(wxApp::GetInstance());
+		if (l_pApp && l_pApp->getMainFrame())
+			l_pApp->getMainFrame()->showPrivateMessage(l_hinted, l_from, l_text, p_message->thirdPerson);
+		return;
+	}
 	appendLine("<" + l_from + "> " + l_text);
 }
 void wxHubFrame::on(StatusMessage, const Client*, const std::string& p_message, int) noexcept
@@ -141,20 +153,49 @@ void wxHubFrame::on(UserRemoved, const Client*, const OnlineUserPtr&) noexcept
 void wxHubFrame::updateUsers()
 {
 	if (!m_pUsers || !m_pClient) return;
-	m_pUsers->Freeze();
-	m_pUsers->DeleteAllItems();
+	m_rows.clear();
 	OnlineUserList l_users;
 	m_pClient->getUserList(l_users);
-	long l_idx = 0;
 	for (const auto& ou : l_users)
 	{
 		const auto& id = ou->getIdentity();
-		long i = m_pUsers->InsertItem(l_idx++, wxString::FromUTF8(id.getNick().c_str()));
-		m_pUsers->SetItem(i, 1, wxString::FromUTF8(Util::formatBytes(id.getBytesShared()).c_str()));
+		UserRow l_row;
+		l_row.m_nick = wxString::FromUTF8(id.getNick().c_str());
+		l_row.m_shared = wxString::FromUTF8(Util::formatBytes(id.getBytesShared()).c_str());
+		l_row.m_user = HintedUser(ou->getUser(), m_pClient->getHubUrl());
+		m_rows.push_back(std::move(l_row));
+	}
+	rebuildUsers();
+}
+#endif
+
+void wxHubFrame::rebuildUsers()
+{
+	if (!m_pUsers) return;
+	wxString l_filter = m_pFilter ? m_pFilter->GetValue().Trim(true).Trim(false) : wxString();
+	l_filter.MakeLower();
+	m_pUsers->Freeze();
+	m_pUsers->DeleteAllItems();
+	long l_idx = 0;
+	for (const auto& l_row : m_rows)
+	{
+		if (!l_filter.empty())
+		{
+			wxString l_nick = l_row.m_nick;
+			l_nick.MakeLower();
+			if (!l_nick.Contains(l_filter))
+				continue;
+		}
+		long i = m_pUsers->InsertItem(l_idx++, l_row.m_nick);
+		m_pUsers->SetItem(i, 1, l_row.m_shared);
 	}
 	m_pUsers->Thaw();
 }
-#endif
+
+void wxHubFrame::onFilterText(wxCommandEvent& /*p_event*/)
+{
+	rebuildUsers();
+}
 
 void wxHubFrame::onInputEnter(wxCommandEvent& /*p_event*/)
 {
@@ -194,8 +235,22 @@ void wxHubFrame::onUserActivated(wxListEvent& p_event)
 	wxWindow* l_pParent = GetParent();
 	wxAuiNotebook* l_pBook = nullptr;
 	if (l_pParent && l_pParent->GetClassInfo() && l_pParent->GetClassInfo()->IsKindOf(wxCLASSINFO(wxAuiNotebook))) l_pBook = static_cast<wxAuiNotebook*>(l_pParent);
-	if (l_pBook)
+	if (!l_pBook) return;
+
+#ifdef FLYLINKDC_WITH_CORE
+	for (const auto& l_row : m_rows)
 	{
-		l_pBook->AddPage(new wxPMFrame(l_pBook, l_nick), "PM: " + l_nick, true);
+		if (l_row.m_nick == l_nick)
+		{
+			auto* l_pApp = static_cast<wxFlylinkApp*>(wxApp::GetInstance());
+			if (l_pApp && l_pApp->getMainFrame())
+			{
+				l_pApp->getMainFrame()->showPrivateMessage(l_row.m_user, l_nick, wxEmptyString, false);
+				return;
+			}
+			break;
+		}
 	}
+#endif
+	l_pBook->AddPage(new wxPMFrame(l_pBook, l_nick), "PM: " + l_nick, true);
 }

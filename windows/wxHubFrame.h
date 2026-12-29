@@ -3,6 +3,8 @@
 #include <wx/wx.h>
 #include <wx/listctrl.h>
 #include <wx/splitter.h>
+#include <utility>
+#include <vector>
 #ifdef FLYLINKDC_WITH_CORE
 #include "../client/stdinc.h"
 #include "../client/ClientListener.h"
@@ -22,14 +24,17 @@ class wxHubFrame : public wxPanel
 		~wxHubFrame() override;
 
 		wxString GetAddress() const { return m_address; }
+		int getOnlineCount() const { return (int)m_rows.size(); }
 
 	private:
 		void onSend(wxCommandEvent& p_event);
 		void onInputEnter(wxCommandEvent& p_event);
+		void onFilterText(wxCommandEvent& p_event);
 		void onUserActivated(wxListEvent& p_event);
 		void connectHub();
 		void appendLine(const wxString& p_line);
 		void updateUsers();
+		void rebuildUsers();
 
 #ifdef FLYLINKDC_WITH_CORE
 		void on(Connecting, const Client*) noexcept override;
@@ -41,11 +46,21 @@ class wxHubFrame : public wxPanel
 		void on(UserRemoved, const Client*, const OnlineUserPtr&) noexcept override;
 #endif
 
+		struct UserRow
+		{
+			wxString m_nick;
+			wxString m_shared;
+#ifdef FLYLINKDC_WITH_CORE
+			HintedUser m_user;
+#endif
+		};
+
 		wxString m_address;
 		wxTextCtrl* m_pChat = nullptr;
 		wxTextCtrl* m_pInput = nullptr;
 		wxTextCtrl* m_pFilter = nullptr;
 		wxListCtrl* m_pUsers = nullptr;
+		std::vector<UserRow> m_rows;
 #ifdef FLYLINKDC_WITH_CORE
 		Client* m_pClient = nullptr;
 #endif

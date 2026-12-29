@@ -1,5 +1,24 @@
 ﻿
 
+## 2026-12-29 (10) — wxWidgets: Queue/Finished/Transfers/Users/PM подключены к ядру
+- [x] `windows/wxQueueFrame.*`: реальная очередь `QueueManager` (`LockFileQueueShared`, `QueueManagerListener` + `CallAfter`), фильтр, remove/remove all, pause/resume/auto priority, колонки size/status/users/TTH.
+- [x] `windows/wxFinishedFrame.*`: реальные списки `FinishedManager` (DL/UL, `lockList`/`removeItem`/`removeAll`, фильтр, `FinishedManagerListener`).
+- [x] `windows/wxTransfersPane.*`: снимки активных передач из `DownloadManagerListener::Tick`/`UploadManagerListener::Tick` (`TransferData`: пользователь/хаб/статус/скорость/размер/путь), сводка скоростей.
+- [x] `windows/wxUsersFrame.*`: избранные пользователи `FavoriteManager` (`LockInstanceUsers`, toggle auto-grant slot, remove, фильтр, `FavoriteManagerListener`).
+- [x] `windows/wxPMFrame.*` + `wxHubFrame.*` + `wxMainFrame.*`: отправка PM через `ClientManager::privateMessage`, входящие приватные `ChatMessage` открывают/переиспользуют вкладку PM.
+- [x] Сборка `ninja -C build-wx -j8` (macOS, core+wx) — PASS; UI-only `clang++ -fsyntax-only` для изменённых `windows/wx*.cpp` — PASS.
+- [ ] Дальше: ADL Search / Public Hubs / Waiting Users / реальный Settings, проверка Windows MSVC `flylinkdc_wx_core.vcxproj`.
+
+## 2026-12-29 (9) — wxWidgets: подключение избранных хабов, логов и статуса ядра к wx UI
+- [x] `client/LogManager.h/.cpp`: POSIX-хук `setStatusSpeaker()` (атомарный указатель на функцию) для доставки сообщений ядра в wx-панель логов; Windows-ветка не изменена.
+- [x] `client/Util.cpp`: macOS `_NSGetExecutablePath` в `Util::getModuleFileName()` (вместо `/proc/self/exe`) — исправляет путь `Settings/` и создаёт каталог рядом с исполняемым файлом.
+- [x] `windows/wxFavHubsFrame.*`: реальные данные `FavoriteManager` (загрузка, добавление/редактирование/удаление, авто-коннект, подключение в новую вкладку `wxHubFrame`, обновление по `FavoriteManagerListener`).
+- [x] `windows/wxMainFrame.*`: панель логов из ядра, статус-бар со скоростями/слотами/шарой/хабами, `onRefreshShare` → `ShareManager::refresh_share`, быстрый поиск с автозапуском, авто-коннект избранных хабов.
+- [x] `windows/wxSearchFrame.cpp`: безопасная склейка каталога загрузки с именем файла (`AppendPathSeparator`), публичный `search()` для быстрого поиска.
+- [x] `windows/wxHubFrame.cpp`: фильтр пользователей в списке онлайна, `getOnlineCount()` для статус-бара.
+- [x] Сборка `flylinkdc_core` + `flylinkdc_wx_core` (macOS, Ninja), проверка UI-only ветки без `FLYLINKDC_WITH_CORE`, смоук-запуск; запись в HISTORY.md.
+- [ ] Дальше: перенести оставшиеся WTL-окна (Queue / Finished / Users / ADL / Public Hubs / Transfers / Settings / PM), проверить Windows MSVC-сборку `flylinkdc_wx_core.vcxproj`.
+
 ## 2026-12-29 (3) — Linux/POSIX: Socket wait/waitConnected на poll()
 - [x] `client/Socket.cpp`: POSIX `Socket::wait()`/`waitConnected()` через `poll()` вместо `select()`/`FD_SET`, без лимита `FD_SETSIZE`; таймаут/`EINTR`/невалидный fd, `POLLHUP|POLLERR|POLLNVAL`, проверка `SO_ERROR` и закрытие сокета при ошибке connect.
 - [x] Windows-ветка `select()` оставлена без изменений.
