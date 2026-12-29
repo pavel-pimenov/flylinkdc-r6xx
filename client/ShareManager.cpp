@@ -911,30 +911,33 @@ void ShareManager::addDirectory(const string& realPath, const string& virtualNam
 	{
 		throw ShareException(STRING(NO_DIRECTORY_SPECIFIED), realPath);
 	}
-	
-	if (!File::isExist(realPath))
+
+	string l_normalizedPath = realPath;
+	AppendPathSeparator(l_normalizedPath);
+
+	if (!File::isExist(l_normalizedPath))
 	{
-		throw ShareException(STRING(DIRECTORY_NOT_EXIST), realPath);
+		throw ShareException(STRING(DIRECTORY_NOT_EXIST), l_normalizedPath);
 	}
-	
-	const string l_realPathWoPS = realPath.substr(0, realPath.size() - 1);
-	
+
+	const string l_realPathWoPS = l_normalizedPath.substr(0, l_normalizedPath.size() - 1);
+
 	if (!checkHidden(l_realPathWoPS))
 	{
 		throw ShareException(STRING(DIRECTORY_IS_HIDDEN), l_realPathWoPS);
 	}
-	
+
 	if (!checkSystem(l_realPathWoPS))
 	{
 		throw ShareException(STRING(DIRECTORY_IS_SYSTEM), l_realPathWoPS);
 	}
-	
+
 	if (!checkVirtual(l_realPathWoPS))
 	{
 		throw ShareException(STRING(DIRECTORY_IS_VIRTUAL), l_realPathWoPS);
 	}
 	const string l_temp_download_dir = SETTING(TEMP_DOWNLOAD_DIRECTORY);
-	if (stricmp(l_temp_download_dir, realPath) == 0)
+	if (stricmp(l_temp_download_dir, l_normalizedPath) == 0)
 	{
 		throw ShareException(STRING(DONT_SHARE_TEMP_DIRECTORY), l_realPathWoPS);
 	}
@@ -942,12 +945,12 @@ void ShareManager::addDirectory(const string& realPath, const string& virtualNam
 #ifdef _WIN32
 	for (size_t i = 0; i < _countof(g_forbiddenPaths); ++i)
 	{
-		if (Util::locatedInSysPath(g_forbiddenPaths[i].m_pathId, realPath))
+		if (Util::locatedInSysPath(g_forbiddenPaths[i].m_pathId, l_normalizedPath))
 		{
 			string l_error;
 			l_error.resize(FULL_MAX_PATH);
-			_snprintf(&l_error[0], l_error.size(), CSTRING(CHECK_FORBIDDEN_DIR), realPath.c_str(), g_forbiddenPaths[i].m_descr);
-			throw ShareException(l_error, realPath);
+			_snprintf(&l_error[0], l_error.size(), CSTRING(CHECK_FORBIDDEN_DIR), l_normalizedPath.c_str(), g_forbiddenPaths[i].m_descr);
+			throw ShareException(l_error, l_normalizedPath);
 		}
 	}
 #endif
@@ -967,8 +970,8 @@ void ShareManager::addDirectory(const string& realPath, const string& virtualNam
 		for (auto i = a.cbegin(); i != a.cend(); ++i)
 		{
 			if (
-			    strnicmp(realPath, i->first, i->first.length()) == 0 || // Trying to share an already shared directory
-			    strnicmp(realPath, i->first, realPath.length()) == 0    // Trying to share a parent directory
+			    strnicmp(l_normalizedPath, i->first, i->first.length()) == 0 || // Trying to share an already shared directory
+			    strnicmp(l_normalizedPath, i->first, l_normalizedPath.length()) == 0    // Trying to share a parent directory
 			)
 			{
 				removeList.push_front(i->first);
@@ -984,7 +987,7 @@ void ShareManager::addDirectory(const string& realPath, const string& virtualNam
 	HashManager::HashPauser pauser;
 	{
 		CFlyDirItemArray directories;
-		directories.emplace_back(CFlyDirItem(virtualName, realPath, 0));
+		directories.emplace_back(CFlyDirItem(virtualName, l_normalizedPath, 0));
 		if (!p_is_job)
 		{
 			CFlylinkDBManager::getInstance()->scan_path(directories);
@@ -1000,12 +1003,12 @@ void ShareManager::addDirectory(const string& realPath, const string& virtualNam
 			
 			{
 				int64_t l_path_id = 0;
-				Directory::Ptr dp = buildTreeL(l_path_id, realPath, Directory::Ptr(), p_is_job);
+				Directory::Ptr dp = buildTreeL(l_path_id, l_normalizedPath, Directory::Ptr(), p_is_job);
 				
 				const string vName = validateVirtual(virtualName);
 				dp->setNameAndLower(vName);
 				
-				g_shares.insert(std::make_pair(realPath, CFlyBaseDirItem(vName, l_path_id)));
+				g_shares.insert(std::make_pair(l_normalizedPath, CFlyBaseDirItem(vName, l_path_id)));
 				{
 					CFlyLock(g_csTTHIndex);
 					updateIndicesDirL(*get_mergeL(dp));
@@ -1096,8 +1099,11 @@ void ShareManager::removeDirectory(const string& realPath)
 {
 	if (realPath.empty())
 		return;
+
+	string l_realPath = realPath;
+	AppendPathSeparator(l_realPath);
 		
-	HashManager::getInstance()->stopHashing(realPath);
+	HashManager::getInstance()->stopHashing(l_realPath);
 	
 	{
 		CFlyBusy l_busy(g_RebuildIndexes);
@@ -1107,7 +1113,7 @@ void ShareManager::removeDirectory(const string& realPath)
 		CFlyLock(g_csShare);
 #endif
 		
-		auto i = g_shares.find(realPath);
+		auto i = g_shares.find(l_realPath);
 		if (i == g_shares.end())
 		{
 			return;

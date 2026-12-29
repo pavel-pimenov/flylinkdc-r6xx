@@ -1150,7 +1150,11 @@ void SettingsManager::setDefaults()
 	setDefault(INT_PREVIEW_SERVER_PORT, 550);
 	setDefault(INT_PREVIEW_SERVER_SPEED, 500);
 	// setDefault(INT_PREVIEW_CLIENT_PATH, "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe");
+#ifdef _WIN32
 	setDefault(INT_PREVIEW_CLIENT_PATH, "C:\\Program Files\\SMPlayer\\smplayer.exe");
+#else
+	setDefault(INT_PREVIEW_CLIENT_PATH, "smplayer");
+#endif
 	setDefault(INT_PREVIEW_USE_VIDEO_SCROLL, TRUE);
 	setDefault(INT_PREVIEW_START_CLIENT, TRUE);
 #ifdef FLYLINKDC_USE_ANTIVIRUS_DB

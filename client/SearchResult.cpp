@@ -172,23 +172,32 @@ void SearchResult::checkTTH()
 
 string SearchResult::getFilePath() const
 {
+	// getFile() is a DC protocol path (NMDC/ADC normalized) that uses '\\' separators.
+	const string& l_file = getFile();
+	const string::size_type i = l_file.rfind('\\');
 	if (getType() == TYPE_FILE)
-		return Util::getFilePath(getFile());
-	else
-		return BaseUtil::emptyString;
+	{
+		return (i != string::npos) ? l_file.substr(0, i + 1) : BaseUtil::emptyString;
+	}
+	// For directories return the directory path itself (including trailing separator when present).
+	return (i != string::npos) ? l_file.substr(0, i + 1) : l_file;
 }
 
 string SearchResult::getFileName() const
 {
+	const string& l_file = getFile();
 	if (getType() == TYPE_FILE)
-		return Util::getFileName(getFile());
-		
-	if (getFile().size() < 2)
-		return getFile();
-		
-	const string::size_type i = getFile().rfind('\\', getFile().length() - 2);
+	{
+		const string::size_type i = l_file.rfind('\\');
+		return (i != string::npos) ? l_file.substr(i + 1) : l_file;
+	}
+
+	if (l_file.size() < 2)
+		return l_file;
+
+	const string::size_type i = l_file.rfind('\\', l_file.length() - 2);
 	if (i == string::npos)
-		return getFile();
-		
-	return getFile().substr(i + 1);
+		return l_file;
+
+	return l_file.substr(i + 1);
 }

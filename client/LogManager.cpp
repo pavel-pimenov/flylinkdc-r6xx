@@ -197,7 +197,12 @@ void LogManager::flush_all_log()
 		catch (const FileException&)
 		{
 			const auto l_code = GetLastError();
-			if (l_code == 3) // ERROR_PATH_NOT_FOUND
+#ifdef _WIN32
+			const bool l_pathNotFound = (l_code == 3); // ERROR_PATH_NOT_FOUND
+#else
+			const bool l_pathNotFound = (l_code == ENOENT || l_code == ENOTDIR);
+#endif
+			if (l_pathNotFound)
 			{
 				try
 				{

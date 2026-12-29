@@ -1057,7 +1057,8 @@ void DownloadManager::onTorrentAlertNotify()
 #endif
 								lt::torrent_status const& s = j;
 #ifdef _DEBUG
-								const std::string l_log = "[" + Util::toString(l_alert_pos) + " - " + Util::toString(l_pos) + "] Status: " + st->message() + " [ " + s.save_path + "\\" + s.name
+								const std::string l_savePath = s.save_path.empty() || s.save_path.back() == PATH_SEPARATOR ? s.save_path : (s.save_path + PATH_SEPARATOR_STR);
+								const std::string l_log = "[" + Util::toString(l_alert_pos) + " - " + Util::toString(l_pos) + "] Status: " + st->message() + " [ " + l_savePath + s.name
 								                          + " ] Download: " + Util::toString(s.download_payload_rate / 1000) + " kB/s "
 								                          + " ] Upload: " + Util::toString(s.upload_payload_rate / 1000) + " kB/s "
 								                          + Util::toString(s.total_done / 1000) + " kB ("

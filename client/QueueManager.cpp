@@ -3008,7 +3008,7 @@ void QueueManager::on(SearchManagerListener::SR, const std::unique_ptr<SearchRes
 		{
 			try
 			{
-				const string path = Util::getFilePath(p_sr->getFile());
+				const string path = p_sr->getFilePath();
 				addList(p_sr->getUser(), QueueItem::FLAG_MATCH_QUEUE | (path.empty() ? 0 : QueueItem::FLAG_PARTIAL_LIST), path);
 			}
 			catch (const Exception&)

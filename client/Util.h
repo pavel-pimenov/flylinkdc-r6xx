@@ -438,7 +438,13 @@ class Util : public BaseUtil
 		static string getFileExtWithoutDot(const string& path)
 		{
 			const auto i = path.rfind('.');
-			return i != string::npos ? path.substr(i + 1) : BaseUtil::emptyString;
+			if (i != string::npos)
+			{
+				const auto l_res = path.substr(i + 1);
+				if (l_res.rfind(PATH_SEPARATOR) == string::npos)
+					return l_res;
+			}
+			return BaseUtil::emptyString;
 		}
 		static string getFileDoubleExtWithoutDot(const string& path)
 		{
@@ -449,7 +455,8 @@ class Util : public BaseUtil
 				if (i != string::npos)
 				{
 					const auto l_res_2exe = path.substr(i + 1);
-					return l_res_2exe;
+					if (l_res_2exe.rfind(PATH_SEPARATOR) == string::npos)
+						return l_res_2exe;
 				}
 			}
 			return BaseUtil::emptyString;

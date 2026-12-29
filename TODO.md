@@ -15,6 +15,17 @@
 - [ ] Дальше: POSIX `Socket::wait/waitConnected` через `poll()` (обойти `FD_SETSIZE`), проверка loopback-соединения; аудит путей share/download.
 # TODO
 
+
+## 2026-12-29 (4) — Linux/POSIX: протокольные пути SearchResult, ShareManager, логи/настройки
+- [x] `client/SearchResult.cpp`: `getFilePath()/getFileName()` парсят протокольный путь по `\\` (а не по локальному `PATH_SEPARATOR`), корректно для NMDC/ADC путей на Linux; `getFilePath()` сохраняет прежнюю семантику для директорий.
+- [x] `client/QueueManager.cpp`: авто-матч partial list использует `p_sr->getFilePath()` (без локального split протокольной строки).
+- [x] `client/SettingsManager.cpp`: дефолт `INT_PREVIEW_CLIENT_PATH` под Windows сохранён, на POSIX — `smplayer`.
+- [x] `client/LogManager.cpp`: retry создания каталога лога на POSIX проверяет `ENOENT/ENOTDIR` (а не только Windows code 3).
+- [x] `client/DownloadManager.cpp`: debug-лог торрент-статуса собирает путь через `PATH_SEPARATOR_STR`.
+- [x] `client/Util.h`: `getFileExtWithoutDot/getFileDoubleExtWithoutDot` (string) отклоняют точку в компоненте каталога, как wstring-варианты.
+- [x] `client/ShareManager.cpp`: `addDirectory/removeDirectory` нормализуют путь через `AppendPathSeparator` (корректный поиск/добавление без завершающего `/` на POSIX; сравнения в addDirectory по нормализованному пути).
+- [x] Сборка `ninja -C build-wx -j4`, `flyhttp_test`, smoke `flylinkdc_wx_core` (`--help`, 8с под `DISPLAY=:1`) — PASS.
+- [ ] Дальше: аудит оставшихся POSIX-проблем (локальные пути в Queue/Share/Download, Util::getFileExt для имён с `\` на Linux, обработка ошибок/errno, wx UI пути).
 ## 2026-12-29 — Linux/POSIX раунд: File/FileFindIter, сокеты, пути
 - [x] `client/File.cpp` POSIX: `FileFindIter` (exact-path + wildcard через `fnmatch` + trailing `/` листинг, `lstat`/`stat`, hidden/link/dir/size/time), `findFiles`/`deleteFiles`/`calcFilesSize` (glob, `*.*`, каталоги с `/`, symlink), `read()` seek 0, `getTimeStamp`/`setTimeStamp` (Unix seconds + `utimensat`), `init` режимы OPEN/CREATE/TRUNCATE, `renameFile` fallback copy+delete, `isExist`/`getSize`/`isAbsolute`.
 - [x] `client/CFlylinkDBManager.cpp`: `prepare_scan_folder` POSIX передаёт `<dir>/*` в `FileFindIter`.

@@ -1,5 +1,17 @@
 ﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
 
+
+## 2026-12-29 (4) - Linux/POSIX: протокольные пути SearchResult, нормализация ShareManager, логи/preview
+- `client/SearchResult.cpp`:
+  - `getFilePath()/getFileName()` теперь разбирают DC-протокольный путь по `\\` (внутреннее представление NMDC/ADC), а не по локальному `PATH_SEPARATOR`; это чинит разбор удалённых результатов поиска на Linux, где `PATH_SEPARATOR` = `/`.
+  - `getFilePath()` сохраняет прежнюю семантику для директорий (возвращает путь каталога, включая завершающий разделитель, если он есть).
+- `client/QueueManager.cpp`: авто-матч partial list после поиска берёт каталог через `p_sr->getFilePath()` вместо локального split по протокольной строке.
+- `client/ShareManager.cpp`: `addDirectory()`/`removeDirectory()` нормализуют путь через `AppendPathSeparator()`; `addDirectory()` использует нормализованный путь во всех проверках/сравнениях/вставке. Исправляет добавление/удаление шары без завершающего `/` на POSIX и ложное совпадение префикса sibling-каталогов.
+- `client/SettingsManager.cpp`: дефолт `INT_PREVIEW_CLIENT_PATH` оставлен Windows-путём только под `_WIN32`; на POSIX по умолчанию `smplayer`.
+- `client/LogManager.cpp`: retry при ошибке записи лога создаёт каталог на POSIX при `ENOENT`/`ENOTDIR` (раньше проверялся только Windows code 3).
+- `client/DownloadManager.cpp`: debug-лог статуса торрента собирает `save_path`/`name` через `PATH_SEPARATOR_STR` (вместо жёсткого `\\`).
+- `client/Util.h`: `getFileExtWithoutDot()`/`getFileDoubleExtWithoutDot()` для `std::string` отклоняют точку, найденную в компоненте каталога (как wstring-варианты).
+- Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED, smoke `build-wx/flylinkdc_wx_core --help` и 8с под `DISPLAY=:1` (timeout 124) — без падений.
 ## 2026-12-29 (3) - Linux/POSIX: Socket::wait/waitConnected через poll()
 - `client/Socket.cpp` (POSIX-ветка, Windows не затронута):
   - `Socket::wait()` и `Socket::waitConnected()` переведены с `select()`/`FD_SET` на `poll()`; снято ограничение `FD_SETSIZE` (1024) и устранено неопределённое поведение при дескрипторах >= 1024.
