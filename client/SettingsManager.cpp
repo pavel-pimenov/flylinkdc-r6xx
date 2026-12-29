@@ -515,9 +515,9 @@ void SettingsManager::setDefaults()
 #ifdef RIP_USE_LOG_PROTOCOL
 	setDefault(LOG_FORMAT_PROTOCOL, "[%Y-%m-%d %H:%M:%S] %[message]");
 #endif
-	setDefault(LOG_FILE_MAIN_CHAT, "%Y-%m\\%[hubURL].log");
-	setDefault(LOG_FILE_STATUS, "%Y-%m\\%[hubURL]_status.log");
-	setDefault(LOG_FILE_PRIVATE_CHAT, "PM\\%Y-%m\\%[userNI]-%[hubURL].log");
+	setDefault(LOG_FILE_MAIN_CHAT, "%Y-%m" PATH_SEPARATOR_STR "%[hubURL].log");
+	setDefault(LOG_FILE_STATUS, "%Y-%m" PATH_SEPARATOR_STR "%[hubURL]_status.log");
+	setDefault(LOG_FILE_PRIVATE_CHAT, "PM" PATH_SEPARATOR_STR "%Y-%m" PATH_SEPARATOR_STR "%[userNI]-%[hubURL].log");
 	setDefault(LOG_FILE_UPLOAD, "Uploads.log");
 	setDefault(LOG_FILE_DOWNLOAD, "Downloads.log");
 	setDefault(LOG_FILE_SYSTEM, "System.log");
@@ -1421,7 +1421,7 @@ void SettingsManager::load(const string& aFileName)
 	//  set(PM_PASSWORD_HINT, STRING(DEF_PASSWORD_HINT));    //Жёстко заменить всю строку.
 	
 	//удалить через несколько релизов
-	if (strstr(get(TEMP_DOWNLOAD_DIRECTORY).c_str(), "%[targetdir]\\") != 0)
+	if (strstr(get(TEMP_DOWNLOAD_DIRECTORY).c_str(), "%[targetdir]") != 0)
 		set(TEMP_DOWNLOAD_DIRECTORY, "");
 		
 	const auto& l_path = SETTING(TLS_TRUSTED_CERTIFICATES_PATH);
@@ -1549,10 +1549,13 @@ bool SettingsManager::set(StrSetting key, const std::string& value)
 			l_auto |= Text::safe_strftime_translate(l_new_value);
 			strSettings[key - STR_FIRST] = l_new_value;
 			const string l_template_pm_folder = "PM\\%B - %Y\\";
-			if (key == LOG_FILE_PRIVATE_CHAT && l_new_value.find(l_template_pm_folder) != string::npos)
+			const string l_template_pm_folder_posix = "PM/%B - %Y/";
+			if (key == LOG_FILE_PRIVATE_CHAT &&
+			        (l_new_value.find(l_template_pm_folder) != string::npos || l_new_value.find(l_template_pm_folder_posix) != string::npos))
 			{
 				l_auto = false;
-				Text::replace_all(l_new_value, l_template_pm_folder, "PM\\%Y-%m\\");
+				Text::replace_all(l_new_value, l_template_pm_folder, "PM" PATH_SEPARATOR_STR "%Y-%m" PATH_SEPARATOR_STR);
+				Text::replace_all(l_new_value, l_template_pm_folder_posix, "PM" PATH_SEPARATOR_STR "%Y-%m" PATH_SEPARATOR_STR);
 				strSettings[key - STR_FIRST] = l_new_value;
 			}
 		}

@@ -1,4 +1,12 @@
 ﻿
+
+## 2026-12-29 (2) — Linux/POSIX: пути настроек, логов, загрузок
+- [x] `client/File.cpp` POSIX `ensureDirectory`: родительские каталоги до последнего разделителя, без создания каталога с именем файла (чинит `Logs/System.log`, нулевые загрузки, сертификаты).
+- [x] `client/Util.cpp`: создание `Settings/` перед проверкой записи; POSIX fallback в `~/.config/FlylinkDC++/` при любом I/O-отказе (не только Windows error 5); `migrate`/`BackupSettings` через `PATH_SEPARATOR_STR`.
+- [x] `client/SettingsManager.cpp`: шаблоны логов по умолчанию через `PATH_SEPARATOR_STR`, миграция PM-шаблона для обоих разделителей, `%[targetdir]` без привязки к `\`.
+- [x] `client/QueueItem.cpp`: `targetdrive` только Windows-логика, на POSIX `/`.
+- [x] Сборка и проверка: `ninja -C build-wx -j4`, `flyhttp_test` PASS, smoke из read-only каталога создал `~/.config/FlylinkDC++/Logs/System.log` как файл.
+- [ ] Дальше: POSIX `Socket::wait/waitConnected` через `poll()` (обойти `FD_SETSIZE`), проверка loopback-соединения; аудит путей share/download.
 # TODO
 
 ## 2026-12-29 — Linux/POSIX раунд: File/FileFindIter, сокеты, пути

@@ -1,5 +1,14 @@
 ﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
 
+## 2026-12-29 (2) - Linux/POSIX: пути настроек, логов и загрузок, ensureDirectory
+- `client/File.cpp` (POSIX-ветка): `File::ensureDirectory()` теперь повторяет семантику Windows — создаёт только родительские каталоги до последнего разделителя и не создаёт каталог с именем файла. Ранее при передаче полного пути к файлу (логи, `QueueManager::add`, сертификаты) на Linux создавался каталог `System.log`/`<file>`, из-за чего лог не писался, а нулевые загрузки падали на открытии.
+- `client/Util.cpp`:
+  - при первом запуске рядом с exe создаётся `Settings/` до проверки на запись; если каталог недоступен для записи (установка в `/usr/bin` и т.п.), на POSIX выполняется fallback в `~/.config/FlylinkDC++/` с `moveSettings()` (раньше проверялся только Windows-код ошибки 5, поэтому fallback на Linux не срабатывал);
+  - `Util::migrate()` и `Util::BackupSettings()` используют `PATH_SEPARATOR_STR` вместо жёсткого `\\`.
+- `client/SettingsManager.cpp`: шаблоны логов по умолчанию (`LOG_FILE_MAIN_CHAT`, `LOG_FILE_STATUS`, `LOG_FILE_PRIVATE_CHAT`) собираются через `PATH_SEPARATOR_STR`; миграция старого шаблона PM-логов понимает оба разделителя; проверка `%[targetdir]` не зависит от разделителя.
+- `client/QueueItem.cpp`: `targetdrive` для `TEMP_DOWNLOAD_DIRECTORY` вычисляется как `C:\` только под `_WIN32`; на POSIX используется `/`.
+- Проверка на Linux: `ninja -C build-wx -j4` — все цели собраны; `flyhttp_test` — все тесты PASS; запуск `flylinkdc_wx_core` из read-only каталога с чистым `HOME` создал конфигурацию в `~/.config/FlylinkDC++/` и обычный файл `Logs/System.log` (не каталог).
+
 ## 2026-12-29 - Linux/POSIX: File/FileFindIter, сокеты и пути
 - `client/File.cpp` (POSIX-ветка, Windows не затронута):
   - `FileFindIter` переписан: точный путь возвращает один элемент (как `FindFirstFile`), wildcard-шаблоны (`*`, `?`, `[...]`) обрабатываются через `fnmatch` по basename, путь с завершающим `/` листит каталог; `lstat`+`stat` дают корректные `isLink()`/`isDirectory()`/`getSize()`, для висячей symlink размер 0; dot-файлы помечаются hidden.

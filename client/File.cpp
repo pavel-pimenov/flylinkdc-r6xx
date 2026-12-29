@@ -977,7 +977,21 @@ bool File::isExist(const tstring& p_filename, int64_t& p_outFileSize, int64_t& p
 
 void File::ensureDirectory(const tstring& p_dir)
 {
-	std::error_code l_ec; std::filesystem::create_directories(Text::fromT(p_dir), l_ec);
+	// Mirror the Windows implementation: create every parent directory up to
+	// the last separator, but never the final path component itself unless the
+	// path ends with a separator. The function is also called with full file
+	// paths (logs, downloads, certificates) and must not create a directory
+	// with the file name.
+	const string l_path = Text::fromT(p_dir);
+	size_t l_pos = l_path.find_first_of("/\\");
+	if (l_pos == string::npos)
+		return;
+	while (l_pos != string::npos)
+	{
+		std::error_code l_ec;
+		std::filesystem::create_directories(l_path.substr(0, l_pos + 1), l_ec);
+		l_pos = l_path.find_first_of("/\\", l_pos + 1);
+	}
 }
 void File::addTrailingSlash(string& p_path)
 {

@@ -399,10 +399,15 @@ const string& QueueItem::getTempTarget()
 		if (!SETTING(TEMP_DOWNLOAD_DIRECTORY).empty() && File::getSize(getTarget()) == -1)
 		{
 			::StringMap sm;
+#ifdef _WIN32
 			if (m_Target.length() >= 3 && m_Target[1] == ':' && m_Target[2] == '\\')
 				sm["targetdrive"] = m_Target.substr(0, 3);
 			else
 				sm["targetdrive"] = Util::getLocalPath().substr(0, 3);
+#else
+			// On POSIX the root directory is the equivalent of the "targetdrive" placeholder.
+			sm["targetdrive"] = "/";
+#endif
 				
 			setTempTarget(Util::formatParams(SETTING(TEMP_DOWNLOAD_DIRECTORY), sm, false) + l_dc_temp_name);
 			

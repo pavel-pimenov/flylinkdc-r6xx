@@ -298,6 +298,10 @@ void Util::initialize()
 	{
 		// �������� ����� ������
 		g_paths[PATH_USER_CONFIG] = g_paths[PATH_GLOBAL_CONFIG] + "Settings" PATH_SEPARATOR_STR;
+#ifndef _WIN32
+		// Make sure the settings directory exists before probing it for writability.
+		File::ensureDirectory(g_paths[PATH_USER_CONFIG]);
+#endif
 		const auto l_marker_file = g_paths[PATH_USER_CONFIG] + ".flylinkdc-test-readonly.tmp";
 		try
 		{
@@ -309,7 +313,13 @@ void Util::initialize()
 		catch (const FileException&)
 		{
 			const DWORD l_error = GetLastError();
-			if (l_error == 5)
+			const bool l_fallbackToProfileConfig =
+#ifdef _WIN32
+			    l_error == 5; // ERROR_ACCESS_DENIED
+#else
+			    true; // Any I/O error means the executable directory is not writable
+#endif
+			if (l_fallbackToProfileConfig)
 			{
 #ifdef FLYLINKDC_USE_MEDIAINFO_SERVER
 				//CFlyServerJSON::pushError(11, "Error create/write + " + l_marker_file);
@@ -728,7 +738,7 @@ void Util::migrate(const string& p_file)
 	if (File::getSize(p_file) != -1)
 		return;
 	string fname = getFileName(p_file);
-	string old = g_paths[PATH_GLOBAL_CONFIG] + "Settings\\" + fname;
+	string old = g_paths[PATH_GLOBAL_CONFIG] + "Settings" PATH_SEPARATOR_STR + fname;
 	if (File::getSize(old) == -1)
 		return;
 	LogManager::message("Util::migrate old = " + old + " new = " + p_file);
@@ -3145,7 +3155,7 @@ bool Util::getTTH_MD5(const string& p_filename, size_t p_buffSize, unique_ptr<Ti
 	
 void Util::BackupSettings()
 {
-	const string bkpath = formatTime(getConfigPath() + "BackUp\\%Y-%m-%d\\", time(NULL));
+	const string bkpath = formatTime(getConfigPath() + "BackUp" PATH_SEPARATOR_STR "%Y-%m-%d" PATH_SEPARATOR_STR, time(NULL));
 	const string& sourcepath = getConfigPath();
 	File::ensureDirectory(bkpath);
 	for (size_t i = 0; i < _countof(g_configFileLists); ++i)
