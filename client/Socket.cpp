@@ -24,6 +24,9 @@
 #include "CompatibilityManager.h"
 #ifdef _WIN32
 #include <iphlpapi.h>
+#else
+#include <climits>
+#include <poll.h>
 #endif
 
 #include "../client/FlyFeatures/flyServer.h"
@@ -745,7 +748,39 @@ int Socket::writeTo(const string& aAddr, uint16_t aPort, const void* aBuffer, in
  * @return pair with read/write state respectively
  * @throw SocketException Select or the connection attempt failed.
  */
+#ifndef _WIN32
+static int pollSocketWait(uint64_t p_millis, short p_events, socket_t p_sock, short& p_revents)
+{
+	p_revents = 0;
+	if (p_millis > static_cast<uint64_t>(INT_MAX))
+		p_millis = INT_MAX;
+	struct pollfd l_pfd;
+	// poll() ignores negative descriptors; this matches the select() behavior
+	// of sleeping for the requested timeout on a closed/invalid socket.
+	l_pfd.fd = (p_sock == INVALID_SOCKET || p_events == 0) ? -1 : p_sock;
+	l_pfd.events = p_events;
+	l_pfd.revents = 0;
+	const int l_ret = airdc_check([&] { return ::poll(&l_pfd, 1, static_cast<int>(p_millis)); });
+	if (l_ret > 0)
+		p_revents = l_pfd.revents;
+	return l_ret;
+}
+#endif
+
 std::pair<bool, bool> Socket::wait(uint64_t millis, bool checkRead, bool checkWrite) {
+#ifndef _WIN32
+	short l_events = 0;
+	if (checkRead)
+		l_events |= POLLIN;
+	if (checkWrite)
+		l_events |= POLLOUT;
+	short l_revents = 0;
+	pollSocketWait(millis, l_events, m_sock, l_revents);
+	// POLLHUP/POLLERR/POLLNVAL are reported as readiness by select() as well.
+	const bool l_read = checkRead && (l_revents & (POLLIN | POLLHUP | POLLERR | POLLNVAL)) != 0;
+	const bool l_write = checkWrite && (l_revents & (POLLOUT | POLLHUP | POLLERR | POLLNVAL)) != 0;
+	return std::make_pair(l_read, l_write);
+#else
 	timeval tv;
 	tv.tv_sec = static_cast<long>(millis / 1000);
 	tv.tv_usec = (millis % 1000) * 1000;
@@ -792,9 +827,23 @@ std::pair<bool, bool> Socket::wait(uint64_t millis, bool checkRead, bool checkWr
 //    return std::make_pair(
 //        rfdp && ((sock4.valid() && FD_ISSET(sock4, rfdp)) || (sock6.valid() && FD_ISSET(sock6, rfdp))),
 //        wfdp && ((sock4.valid() && FD_ISSET(sock4, wfdp)) || (sock6.valid() && FD_ISSET(sock6, wfdp))));
+#endif
 }
 
 bool Socket::waitConnected(uint64_t millis) {
+#ifndef _WIN32
+	short l_revents = 0;
+	const int l_ret = pollSocketWait(millis, POLLOUT, m_sock, l_revents);
+	if (l_ret > 0 && m_sock != INVALID_SOCKET &&
+	        (l_revents & (POLLOUT | POLLHUP | POLLERR | POLLNVAL)) != 0)
+	{
+		const int l_err = getSocketOptInt2(m_sock, SO_ERROR);
+		if (l_err == 0)
+			return true;
+		close(); // the handle of the socket must be released, otherwise it is leaked
+	}
+	return false;
+#else
 	timeval tv;
 	tv.tv_sec = static_cast<long>(millis / 1000);
 	tv.tv_usec = (millis % 1000) * 1000;
@@ -843,6 +892,7 @@ bool Socket::waitConnected(uint64_t millis) {
 	}
 	
 	return false;
+#endif
 }
 
 

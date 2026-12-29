@@ -1,5 +1,12 @@
 ﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
 
+## 2026-12-29 (3) - Linux/POSIX: Socket::wait/waitConnected через poll()
+- `client/Socket.cpp` (POSIX-ветка, Windows не затронута):
+  - `Socket::wait()` и `Socket::waitConnected()` переведены с `select()`/`FD_SET` на `poll()`; снято ограничение `FD_SETSIZE` (1024) и устранено неопределённое поведение при дескрипторах >= 1024.
+  - добавлен `pollSocketWait()`: таймаут клампится до `INT_MAX`, `EINTR` повторяется через `airdc_check`, невалидный сокет/пустой набор событий ждёт таймаут (как `select` с пустым набором fd), `POLLHUP`/`POLLERR`/`POLLNVAL` трактуются как готовность чтения/записи аналогично `select`.
+  - `waitConnected()` проверяет `SO_ERROR`; при ошибке соединения сокет закрывается и возвращается `false`.
+- Проверка: `ninja -C build-wx -j4`; `build-wx/flyhttp_test` — ALL TESTS PASSED; POSIX-тест сокетов (loopback connect/accept, timeout `wait(read)`, `wait(write)`, приём данных, EOF/HUP, невалидный сокет, дескриптор >= 1100 через `F_DUPFD`, отказ соединения) — PASS; smoke-запуск `build-wx/flylinkdc_wx_core` — без падений.
+
 ## 2026-12-29 (2) - Linux/POSIX: пути настроек, логов и загрузок, ensureDirectory
 - `client/File.cpp` (POSIX-ветка): `File::ensureDirectory()` теперь повторяет семантику Windows — создаёт только родительские каталоги до последнего разделителя и не создаёт каталог с именем файла. Ранее при передаче полного пути к файлу (логи, `QueueManager::add`, сертификаты) на Linux создавался каталог `System.log`/`<file>`, из-за чего лог не писался, а нулевые загрузки падали на открытии.
 - `client/Util.cpp`:

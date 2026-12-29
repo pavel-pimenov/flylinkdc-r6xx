@@ -1,5 +1,11 @@
 ﻿
 
+## 2026-12-29 (3) — Linux/POSIX: Socket wait/waitConnected на poll()
+- [x] `client/Socket.cpp`: POSIX `Socket::wait()`/`waitConnected()` через `poll()` вместо `select()`/`FD_SET`, без лимита `FD_SETSIZE`; таймаут/`EINTR`/невалидный fd, `POLLHUP|POLLERR|POLLNVAL`, проверка `SO_ERROR` и закрытие сокета при ошибке connect.
+- [x] Windows-ветка `select()` оставлена без изменений.
+- [x] Сборка `ninja -C build-wx -j4`, `flyhttp_test`, POSIX socket loopback test (в т.ч. fd >= 1100, timeout, read/write, EOF, refused connect), smoke `flylinkdc_wx_core` — PASS.
+- [ ] Дальше: аудит оставшихся Windows-путей/разделителей в POSIX-ветках (очередь/share/download/list), проверить `Socket::resolve`/`ServerSocket` и пути/переводы строк в wx UI.
+
 ## 2026-12-29 (2) — Linux/POSIX: пути настроек, логов, загрузок
 - [x] `client/File.cpp` POSIX `ensureDirectory`: родительские каталоги до последнего разделителя, без создания каталога с именем файла (чинит `Logs/System.log`, нулевые загрузки, сертификаты).
 - [x] `client/Util.cpp`: создание `Settings/` перед проверкой записи; POSIX fallback в `~/.config/FlylinkDC++/` при любом I/O-отказе (не только Windows error 5); `migrate`/`BackupSettings` через `PATH_SEPARATOR_STR`.
