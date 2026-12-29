@@ -1164,7 +1164,11 @@ void QueueManager::add(int64_t p_FlyQueueID, const string& aTarget, int64_t aSiz
 		if (File::isAbsolute(aTarget))
 			l_target = aTarget;
 		else
-			l_target = FavoriteManager::getDownloadDirectory(Util::getFileExt(aTarget)) + aTarget;
+		{
+			string l_dlDir = FavoriteManager::getDownloadDirectory(Util::getFileExt(aTarget));
+			AppendPathSeparator(l_dlDir);
+			l_target = l_dlDir + aTarget;
+		}
 		l_target = checkTarget(l_target, -1);
 	}
 	

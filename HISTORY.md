@@ -3,6 +3,10 @@
 
 
 
+
+## 2026-12-29 (7) - Linux/POSIX: разделитель при сборке пути загрузки
+- `client/QueueManager.cpp`: при формировании локальной цели загрузки (`FavoriteManager::getDownloadDirectory(ext) + aTarget`) каталог загрузки нормализуется через `AppendPathSeparator()`. Устраняет латентную склейку каталога и имени файла, если каталог загрузки/настройка задан без завершающего разделителя (актуально для POSIX, безопасно для Windows).
+- Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.
 ## 2026-12-29 (6) - Linux/POSIX: безопасная склейка пути в File::findFiles
 - `client/File.cpp` (POSIX-ветка): `File::findFiles()` при `append_path=true` нормализует базовый путь через `AppendPathSeparator()` перед добавлением имени найденного файла/каталога. Устраняет латентную склейку пути и имени, если вызывающий передал каталог без завершающего разделителя (Windows-ветка опирается на тот же контракт вызывающего, POSIX-ветка теперь устойчива).
 - Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.
