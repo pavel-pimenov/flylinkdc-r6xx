@@ -4,6 +4,10 @@
 
 
 
+
+## 2026-12-29 (8) - Linux/POSIX: нормализация целевого пути при скачивании DirectoryListing
+- `client/DirectoryListing.cpp`: `DirectoryListing::download()` нормализует локальный `aTarget` через `AppendPathSeparator()` и добавляет имя подкаталога с `PATH_SEPARATOR_STR` только для не-root директорий. Устраняет латентную склейку локального пути (`/downloads` + `DirName`) при скачивании папок из file list.
+- Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.
 ## 2026-12-29 (7) - Linux/POSIX: разделитель при сборке пути загрузки
 - `client/QueueManager.cpp`: при формировании локальной цели загрузки (`FavoriteManager::getDownloadDirectory(ext) + aTarget`) каталог загрузки нормализуется через `AppendPathSeparator()`. Устраняет латентную склейку каталога и имени файла, если каталог загрузки/настройка задан без завершающего разделителя (актуально для POSIX, безопасно для Windows).
 - Проверка: `ninja -C build-wx -j4`, `build-wx/flyhttp_test` — ALL TESTS PASSED.

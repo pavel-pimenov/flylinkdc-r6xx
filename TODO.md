@@ -19,6 +19,11 @@
 
 
 
+
+## 2026-12-29 (8) — Linux/POSIX: путь скачивания листинга
+- [x] `client/DirectoryListing.cpp`: `download()` нормализует локальный целевой каталог через `AppendPathSeparator()` перед добавлением имени подкаталога (защита от склейки пути).
+- [x] Сборка `ninja -C build-wx -j4`, `flyhttp_test` — PASS.
+- [ ] Дальше: аудит оставшихся POSIX-проблем (локальные пути в Queue/Share/Download, CWD-зависимые относительные пути, wx UI пути).
 ## 2026-12-29 (7) — Linux/POSIX: безопасная склейка каталога загрузки
 - [x] `client/QueueManager.cpp`: при сборке цели загрузки из `FavoriteManager::getDownloadDirectory()` добавляет разделитель пути перед именем файла (защита от склейки `Downloads` + `file`).
 - [x] Сборка `ninja -C build-wx -j4`, `flyhttp_test` — PASS.

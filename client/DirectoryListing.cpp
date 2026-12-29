@@ -576,7 +576,10 @@ string DirectoryListing::getPath(const Directory* d) const
 
 void DirectoryListing::download(Directory* aDir, const string& aTarget, bool highPrio, QueueItem::Priority prio, bool p_first_file)
 {
-	string target = (aDir == getRoot()) ? aTarget : aTarget + aDir->getName() + PATH_SEPARATOR;
+	string target = aTarget;
+	AppendPathSeparator(target);
+	if (aDir != getRoot())
+		target += aDir->getName() + PATH_SEPARATOR_STR;
 	if (!aDir->getComplete())
 	{
 		// folder is not completed (partial list?), so we need to download it first
