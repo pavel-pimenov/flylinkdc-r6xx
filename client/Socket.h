@@ -370,7 +370,7 @@ class Socket
 			if (ret == SOCKET_ERROR)
 			{
 				const int error = getLastError();
-				if (blockOk && error == WSAEWOULDBLOCK)
+				if (blockOk && (error == WSAEWOULDBLOCK || error == WSAEINPROGRESS))
 				{
 					return INVALID_SOCKET;
 				}

@@ -175,8 +175,8 @@ target_include_directories(flylinkdc_core BEFORE PUBLIC
     "${FLY_POSIX_ROOT}/selene/include"
     "${FLY_POSIX_ROOT}/lua"
     "${FLY_POSIX_ROOT}/libtorrent/include"
-    "${FLY_POSIX_ROOT}/MediaInfoLib/Source"
-    "${FLY_POSIX_ROOT}/ZenLib/Source"
+    "${FLY_POSIX_ROOT}/mediainfolib/Source"
+    "${FLY_POSIX_ROOT}/Zenlib/Source"
     "${FLY_POSIX_ROOT}/maxminddb"
 )
 

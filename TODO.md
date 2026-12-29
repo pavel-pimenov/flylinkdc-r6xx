@@ -1,6 +1,15 @@
 ﻿
 # TODO
 
+## 2026-12-29 — Linux/POSIX раунд: File/FileFindIter, сокеты, пути
+- [x] `client/File.cpp` POSIX: `FileFindIter` (exact-path + wildcard через `fnmatch` + trailing `/` листинг, `lstat`/`stat`, hidden/link/dir/size/time), `findFiles`/`deleteFiles`/`calcFilesSize` (glob, `*.*`, каталоги с `/`, symlink), `read()` seek 0, `getTimeStamp`/`setTimeStamp` (Unix seconds + `utimensat`), `init` режимы OPEN/CREATE/TRUNCATE, `renameFile` fallback copy+delete, `isExist`/`getSize`/`isAbsolute`.
+- [x] `client/CFlylinkDBManager.cpp`: `prepare_scan_folder` POSIX передаёт `<dir>/*` в `FileFindIter`.
+- [x] `client/ShareManager.cpp`: `isShareFolder` использует `PATH_SEPARATOR`.
+- [x] `client/DownloadManager.cpp`: `get_torrent_name` использует `PATH_SEPARATOR`.
+- [x] `client/Socket.cpp/.h`: POSIX timeouts как `timeval`; `WSAEINPROGRESS`.
+- [x] Сборка `ninja -C build-wx -j4` успешна (все цели), `flyhttp_test` PASS, временный POSIX File-тест PASS, smoke `flylinkdc_wx_core` 8 с без падений.
+- [ ] Дальше: аудит оставшихся Windows-путей/поведения в POSIX-ветках (Util/Queue/Share/DownloadManager), функциональная проверка share-сканирования и загрузок в wx-клиенте.
+
 ## 2026-12-28 (продолжение) — OpenSSL 3 + сборка ядра и wx-клиента с ядром на macOS и Linux
 - [x] `git push origin wxWidget` — коммит `cf18970e` (Linux-порт + macOS mini + vendored `sockpp/`) на GitHub.
 - [x] Порт ядра и wx-клиента с ядром на macOS arm64 (Apple clang, OpenSSL 3):

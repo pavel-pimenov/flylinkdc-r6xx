@@ -781,11 +781,68 @@ FILE* dcpp_fopen(const char* filename, const char* mode)
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <fnmatch.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <filesystem>
 #include <system_error>
 #include <chrono>
+
+namespace
+{
+string flyJoinPath(const string& p_dir, const string& p_name)
+{
+	if (p_dir.empty() || p_dir == ".")
+		return p_dir == "." ? "./" + p_name : p_name;
+	if (p_dir.back() == '/')
+		return p_dir + p_name;
+	return p_dir + "/" + p_name;
+}
+
+string flyNormalizePattern(const string& p_pattern)
+{
+	size_t l_pos = 0;
+	while (l_pos < p_pattern.size() && (p_pattern[l_pos] == '/' || p_pattern[l_pos] == '\\'))
+		++l_pos;
+	string l_res = p_pattern.substr(l_pos);
+	if (l_res.empty())
+		l_res = "*";
+	return l_res;
+}
+
+bool flyPatternMatch(const string& p_name, const string& p_pattern)
+{
+	if (p_pattern.empty() || p_pattern == "*" || p_pattern == "*.*")
+		return true;
+	return ::fnmatch(p_pattern.c_str(), p_name.c_str(), 0) == 0;
+}
+
+void flyFillDirData(const string& p_dir, const string& p_name, FileFindIter::DirData& p_data)
+{
+	p_data = FileFindIter::DirData();
+	p_data.m_fileName = p_name;
+	const string l_full = flyJoinPath(p_dir, p_name);
+	struct stat l_lst;
+	struct stat l_st;
+	const bool l_have_lstat = (::lstat(l_full.c_str(), &l_lst) == 0);
+	const bool l_have_stat = (::stat(l_full.c_str(), &l_st) == 0);
+	p_data.m_isLink = l_have_lstat && S_ISLNK(l_lst.st_mode);
+	if (l_have_stat)
+	{
+		p_data.m_isDirectory = S_ISDIR(l_st.st_mode);
+		p_data.m_size = static_cast<int64_t>(l_st.st_size);
+		p_data.m_lastWriteTime = static_cast<int64_t>(l_st.st_mtime);
+	}
+	else if (l_have_lstat)
+	{
+		p_data.m_isDirectory = S_ISDIR(l_lst.st_mode);
+		// A dangling symlink must not expose the length of its target path as a file size.
+		p_data.m_size = p_data.m_isLink ? 0 : static_cast<int64_t>(l_lst.st_size);
+		p_data.m_lastWriteTime = static_cast<int64_t>(l_lst.st_mtime);
+	}
+	p_data.m_isHidden = !p_name.empty() && p_name[0] == '.';
+}
+} // namespace
 
 void File::init(const tstring& p_fileName, int p_access, int p_mode, bool /*p_isAbsolutePath*/)
 {
@@ -795,7 +852,13 @@ void File::init(const tstring& p_fileName, int p_access, int p_mode, bool /*p_is
 	if (l_read && l_write) l_flags = O_RDWR;
 	else if (l_write) l_flags = O_WRONLY;
 	else l_flags = O_RDONLY;
-	if (p_mode & CREATE) l_flags |= O_CREAT;
+	if (p_mode & CREATE)
+	{
+		l_flags |= O_CREAT;
+		// CREATE without OPEN is CREATE_NEW on Windows unless TRUNCATE requests CREATE_ALWAYS.
+		if (!(p_mode & OPEN) && !(p_mode & TRUNCATE))
+			l_flags |= O_EXCL;
+	}
 	if (p_mode & TRUNCATE) l_flags |= O_TRUNC;
 	const string l_path = Text::fromT(p_fileName);
 	m_fd = ::open(l_path.c_str(), l_flags, 0644);
@@ -853,37 +916,62 @@ void File::copyFile(const tstring& p_src, const tstring& p_target)
 }
 bool File::renameFile(const tstring& p_source, const tstring& p_target)
 {
-	std::error_code l_ec; std::filesystem::rename(Text::fromT(p_source), Text::fromT(p_target), l_ec); return !l_ec;
+	std::error_code l_ec;
+	std::filesystem::rename(Text::fromT(p_source), Text::fromT(p_target), l_ec);
+	if (!l_ec)
+		return true;
+	// Match the Windows implementation: fall back to copy + delete (also works across filesystems).
+	copyFile(p_source, p_target);
+	return deleteFileT(p_source);
 }
 bool File::deleteFileT(const tstring& p_fileName) noexcept
 {
-	std::error_code l_ec; return std::filesystem::remove(Text::fromT(p_fileName), l_ec);
+	return ::unlink(Text::fromT(p_fileName).c_str()) == 0;
 }
 
 int64_t File::getSize(const tstring& p_fileName) noexcept
 {
-	std::error_code l_ec; const auto l_size = std::filesystem::file_size(Text::fromT(p_fileName), l_ec); return l_ec ? -1 : static_cast<int64_t>(l_size);
+	struct stat l_st;
+	if (::stat(Text::fromT(p_fileName).c_str(), &l_st) != 0)
+		return -1;
+	return static_cast<int64_t>(l_st.st_size);
 }
 int64_t File::getTimeStamp(const string& p_fileName)
 {
-	std::error_code l_ec; const auto l_time = std::filesystem::last_write_time(p_fileName, l_ec); if (l_ec) return 0;
-	return std::chrono::duration_cast<std::chrono::seconds>(l_time.time_since_epoch()).count();
+	struct stat l_st;
+	if (::stat(p_fileName.c_str(), &l_st) != 0)
+		throw FileException(BaseUtil::translateError(errno) + ": " + p_fileName);
+	// Keep the Unix seconds used by getLastWriteTime()/isExist() on POSIX.
+	return static_cast<int64_t>(l_st.st_mtime);
 }
-void File::setTimeStamp(const string& /*p_fileName*/, const uint64_t /*p_stamp*/) { /* TODO POSIX */ }
+void File::setTimeStamp(const string& p_fileName, const uint64_t p_stamp)
+{
+	struct timespec l_times[2];
+	l_times[0].tv_sec = static_cast<time_t>(p_stamp);
+	l_times[0].tv_nsec = 0;
+	l_times[1] = l_times[0];
+	if (::utimensat(AT_FDCWD, p_fileName.c_str(), l_times, 0) != 0)
+		throw FileException(BaseUtil::translateError(errno) + ": " + p_fileName);
+}
 
 bool File::isExist(const tstring& p_fileName) noexcept
 {
-	std::error_code l_ec; return std::filesystem::exists(Text::fromT(p_fileName), l_ec);
+	struct stat l_st;
+	return ::lstat(Text::fromT(p_fileName).c_str(), &l_st) == 0;
 }
 bool File::isExist(const tstring& p_filename, int64_t& p_outFileSize, int64_t& p_outFiletime, bool& p_is_link)
 {
-	std::error_code l_ec;
-	const auto l_status = std::filesystem::symlink_status(Text::fromT(p_filename), l_ec);
-	if (l_ec || !std::filesystem::exists(l_status)) return false;
-	p_is_link = std::filesystem::is_symlink(l_status);
-	p_outFileSize = p_is_link ? 0 : static_cast<int64_t>(std::filesystem::file_size(Text::fromT(p_filename), l_ec));
-	const auto l_time = std::filesystem::last_write_time(Text::fromT(p_filename), l_ec);
-	p_outFiletime = l_ec ? 0 : std::chrono::duration_cast<std::chrono::seconds>(l_time.time_since_epoch()).count();
+	const string l_path = Text::fromT(p_filename);
+	struct stat l_lst;
+	if (::lstat(l_path.c_str(), &l_lst) != 0)
+		return false;
+	p_is_link = S_ISLNK(l_lst.st_mode);
+	struct stat l_st;
+	const struct stat* l_ref = &l_lst;
+	if (::stat(l_path.c_str(), &l_st) == 0)
+		l_ref = &l_st;
+	p_outFileSize = p_is_link ? 0 : static_cast<int64_t>(l_ref->st_size);
+	p_outFiletime = static_cast<int64_t>(l_ref->st_mtime);
 	return true;
 }
 
@@ -911,50 +999,82 @@ string File::read(size_t p_len)
 }
 string File::read()
 {
-	const int64_t l_sz = getSize(); if (l_sz < 0) return string(); return read(static_cast<size_t>(l_sz));
+	setPos(0);
+	const int64_t l_sz = getSize(); if (l_sz <= 0) return string(); return read(static_cast<size_t>(l_sz));
 }
 
 StringList File::findFiles(const string& p_path, const string& p_pattern, bool p_append_path /* = true */)
 {
 	StringList l_ret;
+	const string l_pattern = flyNormalizePattern(p_pattern);
 	std::error_code l_ec;
-	for (const auto& l_entry : std::filesystem::directory_iterator(p_path, l_ec))
+	std::filesystem::directory_iterator l_it(p_path, l_ec);
+	const std::filesystem::directory_iterator l_end;
+	while (!l_ec && l_it != l_end)
 	{
-		if (l_ec) break;
-		if (l_entry.is_directory(l_ec)) continue;
-		const string l_name = l_entry.path().filename().string();
-		if ((p_pattern == "*" || p_pattern.empty() || l_name.find(p_pattern) != string::npos))
-			l_ret.push_back(p_append_path ? (p_path + l_name) : l_name);
+		const auto& l_path = l_it->path();
+		const string l_name = l_path.filename().string();
+		if (flyPatternMatch(l_name, l_pattern))
+		{
+			std::error_code l_dir_ec;
+			const bool l_is_dir = l_it->is_directory(l_dir_ec);
+			const char* l_extra = (!l_dir_ec && l_is_dir) ? "/" : "";
+			if (p_append_path)
+				l_ret.push_back(p_path + l_name + l_extra);
+			else
+				l_ret.push_back(l_name + l_extra);
+		}
+		l_it.increment(l_ec);
 	}
 	return l_ret;
 }
 void File::deleteFiles(const string& p_path, const string& p_pattern)
 {
+	const string l_pattern = flyNormalizePattern(p_pattern);
 	std::error_code l_ec;
-	for (const auto& l_entry : std::filesystem::directory_iterator(p_path, l_ec))
+	std::filesystem::directory_iterator l_it(p_path, l_ec);
+	const std::filesystem::directory_iterator l_end;
+	while (!l_ec && l_it != l_end)
 	{
-		if (l_ec) break;
-		if (l_entry.is_regular_file(l_ec))
+		const auto& l_path = l_it->path();
+		const string l_name = l_path.filename().string();
+		if (flyPatternMatch(l_name, l_pattern))
 		{
-			const string l_name = l_entry.path().filename().string();
-			if ((p_pattern == "*" || p_pattern.empty() || l_name.find(p_pattern) != string::npos))
-				std::filesystem::remove(l_entry.path(), l_ec);
+			std::error_code l_status_ec;
+			const auto l_status = l_it->symlink_status(l_status_ec);
+			if (!l_status_ec && l_status.type() != std::filesystem::file_type::directory)
+			{
+				std::error_code l_remove_ec;
+				std::filesystem::remove(l_path, l_remove_ec);
+			}
 		}
+		l_it.increment(l_ec);
 	}
 }
 uint64_t File::calcFilesSize(const string& p_path, const string& p_pattern)
 {
 	uint64_t l_res = 0;
+	const string l_pattern = flyNormalizePattern(p_pattern);
 	std::error_code l_ec;
-	for (const auto& l_entry : std::filesystem::directory_iterator(p_path, l_ec))
+	std::filesystem::directory_iterator l_it(p_path, l_ec);
+	const std::filesystem::directory_iterator l_end;
+	while (!l_ec && l_it != l_end)
 	{
-		if (l_ec) break;
-		if (l_entry.is_regular_file(l_ec))
+		const auto& l_path = l_it->path();
+		const string l_name = l_path.filename().string();
+		if (flyPatternMatch(l_name, l_pattern))
 		{
-			const string l_name = l_entry.path().filename().string();
-			if ((p_pattern == "*" || p_pattern.empty() || l_name.find(p_pattern) != string::npos))
-				l_res += static_cast<uint64_t>(l_entry.file_size(l_ec));
+			std::error_code l_status_ec;
+			const auto l_status = l_it->symlink_status(l_status_ec);
+			if (!l_status_ec && l_status.type() != std::filesystem::file_type::directory)
+			{
+				std::error_code l_size_ec;
+				const auto l_size = l_it->file_size(l_size_ec);
+				if (!l_size_ec)
+					l_res += static_cast<uint64_t>(l_size);
+			}
 		}
+		l_it.increment(l_ec);
 	}
 	return l_res;
 }
@@ -977,72 +1097,104 @@ const FileFindIter FileFindIter::end;
 FileFindIter::~FileFindIter()
 {
 	auto* l_dir = static_cast<DIR*>(m_handle);
-	if (l_dir) closedir(l_dir);
+	if (l_dir) ::closedir(l_dir);
 }
 
 void FileFindIter::init(const tstring& p_path)
 {
+	m_handle = nullptr;
+	m_isSingle = false;
+	m_basePath.clear();
+	m_pattern.clear();
+	m_data = DirData();
+
 	string l_path = Text::fromT(p_path);
-	while (!l_path.empty() && (l_path.back() == '*' || l_path.back() == '/' || l_path.back() == '\\'))
-		l_path.pop_back();
-	if (l_path.empty()) l_path = ".";
-	m_basePath = l_path;
-	DIR* l_dir = opendir(l_path.c_str());
-	m_handle = l_dir;
-	if (!l_dir) return;
-	for (;;)
+	if (l_path.empty())
+		return;
+
+	// A path ending with a separator lists the content of the directory, like "dir/*".
+	if (l_path.back() == '/' || l_path.back() == '\\')
 	{
-		dirent* l_ent = readdir(l_dir);
-		if (!l_ent) { closedir(l_dir); m_handle = nullptr; return; }
-		if (strcmp(l_ent->d_name, ".") == 0 || strcmp(l_ent->d_name, "..") == 0) continue;
-		m_data.m_fileName = l_ent->d_name;
-		struct stat l_st;
-		const string l_full = m_basePath + "/" + l_ent->d_name;
-		if (::stat(l_full.c_str(), &l_st) == 0)
+		while (!l_path.empty() && (l_path.back() == '/' || l_path.back() == '\\'))
+			l_path.pop_back();
+		if (l_path.empty())
+			l_path = "/";
+		m_basePath = l_path;
+		m_pattern = "*";
+	}
+	else
+	{
+		const size_t l_sep = l_path.find_last_of("/\\");
+		if (l_sep == string::npos)
 		{
-			m_data.m_isDirectory = S_ISDIR(l_st.st_mode);
-			m_data.m_size = l_st.st_size;
-			m_data.m_lastWriteTime = static_cast<int64_t>(l_st.st_mtime);
-			m_data.m_isLink = S_ISLNK(l_st.st_mode);
+			m_basePath = ".";
+			m_pattern = l_path;
 		}
 		else
 		{
-			m_data.m_isDirectory = (l_ent->d_type == DT_DIR);
-			m_data.m_size = 0; m_data.m_lastWriteTime = 0; m_data.m_isLink = (l_ent->d_type == DT_LNK);
+			m_basePath = l_path.substr(0, l_sep);
+			if (m_basePath.empty())
+				m_basePath = "/";
+			m_pattern = l_path.substr(l_sep + 1);
 		}
-		m_data.m_isHidden = !m_data.m_fileName.empty() && m_data.m_fileName[0] == '.';
+	}
+	if (m_pattern.empty())
+		m_pattern = "*";
+
+	if (m_pattern.find_first_of("*?[") != string::npos)
+	{
+		DIR* l_dir = ::opendir(m_basePath.c_str());
+		m_handle = l_dir;
+		if (!l_dir)
+			return;
+		++(*this);
 		return;
 	}
+
+	// No wildcard: FindFirstFile-like semantics return the item itself, if it exists.
+	const string l_full = flyJoinPath(m_basePath, m_pattern);
+	struct stat l_st;
+	if (::lstat(l_full.c_str(), &l_st) != 0)
+		return;
+	flyFillDirData(m_basePath, m_pattern, m_data);
+	m_isSingle = true;
 }
 
 FileFindIter& FileFindIter::operator++()
 {
+	if (m_isSingle)
+	{
+		m_isSingle = false;
+		m_data = DirData();
+		return *this;
+	}
 	auto* l_dir = static_cast<DIR*>(m_handle);
-	if (!l_dir) return *this;
-	dirent* l_ent = readdir(l_dir);
-	while (l_ent && (strcmp(l_ent->d_name, ".") == 0 || strcmp(l_ent->d_name, "..") == 0))
-		l_ent = readdir(l_dir);
-	if (!l_ent) { closedir(l_dir); m_handle = nullptr; return *this; }
-	m_data.m_fileName = l_ent->d_name;
-	struct stat l_st;
-	const string l_full = m_basePath + "/" + l_ent->d_name;
-	if (::stat(l_full.c_str(), &l_st) == 0)
+	if (!l_dir)
+		return *this;
+	for (;;)
 	{
-		m_data.m_isDirectory = S_ISDIR(l_st.st_mode);
-		m_data.m_size = l_st.st_size;
-		m_data.m_lastWriteTime = static_cast<int64_t>(l_st.st_mtime);
-		m_data.m_isLink = S_ISLNK(l_st.st_mode);
+		dirent* l_ent = ::readdir(l_dir);
+		if (!l_ent)
+		{
+			::closedir(l_dir);
+			m_handle = nullptr;
+			m_data = DirData();
+			return *this;
+		}
+		const string l_name = l_ent->d_name;
+		if (l_name == "." || l_name == "..")
+			continue;
+		if (!flyPatternMatch(l_name, m_pattern))
+			continue;
+		flyFillDirData(m_basePath, l_name, m_data);
+		return *this;
 	}
-	else
-	{
-		m_data.m_isDirectory = (l_ent->d_type == DT_DIR);
-		m_data.m_size = 0; m_data.m_lastWriteTime = 0; m_data.m_isLink = (l_ent->d_type == DT_LNK);
-	}
-	m_data.m_isHidden = !m_data.m_fileName.empty() && m_data.m_fileName[0] == '.';
-	return *this;
 }
 
-bool FileFindIter::operator!=(const FileFindIter& p_rhs) const { return m_handle != p_rhs.m_handle; }
+bool FileFindIter::operator!=(const FileFindIter& p_rhs) const
+{
+	return m_handle != p_rhs.m_handle || m_isSingle != p_rhs.m_isSingle;
+}
 
 FileFindIter::DirData::DirData() {}
 

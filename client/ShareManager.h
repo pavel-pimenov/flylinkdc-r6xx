@@ -473,7 +473,7 @@ class ShareManager : public Singleton<ShareManager>, private Thread, private Tim
 		void rebuildIndicesL(bool p_is_clear_cache);
 		
 		bool updateIndicesDirL(Directory& aDirectory);
-		bool updateIndicesFileL(Directory& dir, const Directory::ShareFile::Set::iterator& i);
+		bool updateIndicesFileL(Directory& dir, const Directory::ShareFile::Set::const_iterator& i);
 		
 		Directory::Ptr get_mergeL(const Directory::Ptr& directory);
 		

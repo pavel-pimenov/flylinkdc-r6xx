@@ -34,10 +34,10 @@
 #endif
 
 #include "../jsoncpp/include/json/json.h"
-#include "../MediaInfoLib/Source/MediaInfo/MediaInfo_Const.h"
+#include "../mediainfolib/Source/MediaInfo/MediaInfo_Const.h"
 #ifdef _WIN32
-#include "../MediaInfoLib/Source/MediaInfo/MediaInfo.h"
-#include "../MediaInfoLib/Source/MediaInfo/MediaInfo_Config.h"
+#include "../mediainfolib/Source/MediaInfo/MediaInfo.h"
+#include "../mediainfolib/Source/MediaInfo/MediaInfo_Config.h"
 #endif
 
 #include "../windows/resource.h"

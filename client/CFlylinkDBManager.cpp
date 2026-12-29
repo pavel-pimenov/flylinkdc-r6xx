@@ -3881,7 +3881,11 @@ void CFlylinkDBManager::prepare_scan_folder(const tstring& p_path)
 		}
 #else
 		const string l_base_path = Text::fromT(p_path);
-		for (FileFindIter i(Text::toT(l_base_path)); i != FileFindIter::end; ++i)
+		string l_scan_path = l_base_path;
+		if (!l_scan_path.empty() && l_scan_path.back() != '/')
+			l_scan_path += '/';
+		l_scan_path += '*';
+		for (FileFindIter i(Text::toT(l_scan_path)); i != FileFindIter::end; ++i)
 		{
 			if (ClientManager::isBeforeShutdown())
 				break;

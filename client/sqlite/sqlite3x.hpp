@@ -134,6 +134,11 @@ namespace sqlite3x {
 		void bind(int index);
 		void bind(int index, int data);
 		void bind(int index, long long data);
+		// On LP64 platforms int64_t is 'long' (not 'long long'); avoid ambiguity.
+		void bind(int index, long data)
+		{
+			bind(index, (long long)data);
+		}
 		void bind(int index, unsigned long long data)
 		{
 			bind(index, (long long) data); // TODO

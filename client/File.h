@@ -164,7 +164,11 @@ class File : public IOStream
 		
 		static bool isAbsolute(const string& path) noexcept
 		{
+#ifdef _WIN32
 			return path.size() > 2 && (path[1] == ':' || path[0] == '/' || path[0] == '\\' || (path[0] == '\\' && path[1] == '\\'));
+#else
+			return !path.empty() && path[0] == '/';
+#endif
 		}
 		
 		// http://msdn.microsoft.com/en-us/library/aa365247(VS.85).aspx#maxpath
@@ -277,6 +281,8 @@ class FileFindIter
 #else
 		void* m_handle;
 		string m_basePath;
+		string m_pattern;
+		bool m_isSingle = false;
 #endif
 		void init(const tstring& path);
 		DirData m_data;

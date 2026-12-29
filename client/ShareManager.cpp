@@ -1601,7 +1601,7 @@ void ShareManager::rebuildIndicesL(bool p_is_clear_cache)
 	}
 }
 
-bool ShareManager::updateIndicesFileL(Directory& dir, const Directory::ShareFile::Set::iterator& i)
+bool ShareManager::updateIndicesFileL(Directory& dir, const Directory::ShareFile::Set::const_iterator& i)
 {
 	if (!ClientManager::isBeforeShutdown())
 	{
@@ -3278,8 +3278,8 @@ bool ShareManager::isShareFolder(const string& path, bool thoroughCheck /* = fal
 				return true;
 			else if (path.size() > l_shares.size()) // this might be a subfolder of a shared folder
 			{
-				// if the left-hand side matches and there is a \ in the remainder then it is a subfolder
-				if (Text::isEqualsSubstringIgnoreCase(path, l_shares) && path.find('\\', l_shares.size()) != string::npos)
+				// if the left-hand side matches and there is a separator in the remainder then it is a subfolder
+				if (Text::isEqualsSubstringIgnoreCase(path, l_shares) && path.find(PATH_SEPARATOR, l_shares.size()) != string::npos)
 				{
 					result = true;
 					break;
@@ -3300,7 +3300,7 @@ bool ShareManager::isShareFolder(const string& path, bool thoroughCheck /* = fal
 		{
 			if (path.size() > j->size())
 			{
-				if (Text::isEqualsSubstringIgnoreCase(path, *j) && path[j->size()] == '\\')
+				if (Text::isEqualsSubstringIgnoreCase(path, *j) && path[j->size()] == PATH_SEPARATOR)
 					return false;
 			}
 		}

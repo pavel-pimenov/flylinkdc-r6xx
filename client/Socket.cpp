@@ -41,7 +41,7 @@ template<typename F> static auto airdc_check(F f, bool blockOk = false) -> declt
 		}
 		
 		auto error = GetLastError();
-		if (blockOk && error == WSAEWOULDBLOCK) {
+		if (blockOk && (error == WSAEWOULDBLOCK || error == WSAEINPROGRESS)) {
 			return static_cast<decltype(ret)>(-1);
 		}
 		
@@ -404,8 +404,24 @@ int Socket::getSocketOptInt(int p_option) const
 void Socket::setSocketOpt(int option, int val)
 {
 	dcassert(val > 0);
-	int len = sizeof(val); // x64 - x86 int разный размер
+#ifdef _WIN32
+	int len = sizeof(val); // x64 - x86 int
 	check(::setsockopt(m_sock, SOL_SOCKET, option, (char*)&val, len));
+#else
+	if (option == SO_SNDTIMEO || option == SO_RCVTIMEO)
+	{
+		// On POSIX SO_SNDTIMEO/SO_RCVTIMEO expect struct timeval, not milliseconds.
+		struct timeval l_tv;
+		l_tv.tv_sec = val / 1000;
+		l_tv.tv_usec = (val % 1000) * 1000;
+		check(::setsockopt(m_sock, SOL_SOCKET, option, reinterpret_cast<const char*>(&l_tv), sizeof(l_tv)));
+	}
+	else
+	{
+		socklen_t l_len = sizeof(val);
+		check(::setsockopt(m_sock, SOL_SOCKET, option, reinterpret_cast<const char*>(&val), l_len));
+	}
+#endif
 }
 
 int Socket::read(void* aBuffer, int aBufLen)

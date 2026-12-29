@@ -1,5 +1,16 @@
 ﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
 
+## 2026-12-29 - Linux/POSIX: File/FileFindIter, сокеты и пути
+- `client/File.cpp` (POSIX-ветка, Windows не затронута):
+  - `FileFindIter` переписан: точный путь возвращает один элемент (как `FindFirstFile`), wildcard-шаблоны (`*`, `?`, `[...]`) обрабатываются через `fnmatch` по basename, путь с завершающим `/` листит каталог; `lstat`+`stat` дают корректные `isLink()`/`isDirectory()`/`getSize()`, для висячей symlink размер 0; dot-файлы помечаются hidden.
+  - `findFiles`/`deleteFiles`/`calcFilesSize`: нормализация ведущих `/`/`\` в шаблоне, glob-семантика Windows (`*.*` = все файлы), каталоги в `findFiles` с суффиксом `/`, symlink-to-dir не считается каталогом в delete/calc, исправлен пропуск инкремента итератора.
+  - `File::read()` ищет в начало файла (как в Windows); `getTimeStamp`/`setTimeStamp` на Unix seconds через `stat`/`utimensat`; `getSize`/`isExist` согласованы с Windows-семантикой; `init` учитывает `CREATE_NEW`/`CREATE_ALWAYS`/`OPEN_ALWAYS`/`TRUNCATE_EXISTING`; `renameFile` при ошибке делает copy+delete (в т.ч. между ФС); `deleteFileT` использует `unlink`; `isAbsolute` на POSIX принимает любой путь, начинающийся с `/`.
+- `client/CFlylinkDBManager.cpp`: `prepare_scan_folder` POSIX передаёт в `FileFindIter` явный шаблон `<dir>/*`.
+- `client/ShareManager.cpp`: `isShareFolder` использует `PATH_SEPARATOR` вместо жёсткого `'\\'`.
+- `client/DownloadManager.cpp`: `get_torrent_name` склеивает путь через `PATH_SEPARATOR`.
+- `client/Socket.cpp`/`Socket.h`: POSIX `SO_SNDTIMEO`/`SO_RCVTIMEO` задаются как `struct timeval` (мс -> сек/мкс), `WSAEINPROGRESS` обрабатывается как non-blocking.
+- Проверка на Linux (g++ 13.3.1, OpenSSL 3.5.9, wxGTK 3.2.8): `ninja -C build-wx -j4` — все цели собраны; `build-wx/flyhttp_test` — все тесты PASS; временный POSIX-тест `File`/`FileFindIter` (wildcard, symlink, timestamps, read/seek, rename, find/delete/calc) — PASS; smoke-запуск `flylinkdc_wx_core` под `DISPLAY=:1` 8 с — без падений.
+
 ## 2026-12-28 - Полная сборка ядра и wx-клиента с ядром на macOS (OpenSSL 3), портабельные фиксы и CMake-модуль для POSIX
 - `cmake/FlylinkPosixCore.cmake` (новый, общий для macOS и Linux; подключён в корневом `CMakeLists.txt` и `wx-linux/CMakeLists.txt`): цели `flyhttp` (`httplib/httplib.cc` + `client/FlyHttp.cpp`, `CPPHTTPLIB_OPENSSL_SUPPORT`, OpenSSL 3 `find_package(OpenSSL 3 REQUIRED)`), `flylinkdc_core` и статические вендорные зависимости `flylinkdc_zlib` (`zlib-ng` без `ZLIB_COMPAT`, с `arch/generic` и `WITH_GZFILEOP`), `flylinkdc_bzip2`, `flylinkdc_leveldb` (`LEVELDB_PLATFORM_POSIX`), `flylinkdc_lua` (Lua 5.5 из `lua/`), `flylinkdc_libtorrent` (вендорный libtorrent 2.1.3, статически с `TORRENT_USE_OPENSSL`/`TORRENT_USE_LIBCRYPTO`/`BOOST_ASIO_NO_DEPRECATED`), `flylinkdc_boost_thread` (Boost 1.93 pthread/future из репо).
 - Цель `flylinkdc_wx_core` (19 файлов `windows/wx*.cpp` из `flylinkdc_wx_core.vcxproj`, `FLYLINKDC_USE_WX` + `FLYLINKDC_WITH_CORE`) собирается как в корневом CMake (через `wx-config`), так и в `wx-linux/CMakeLists.txt` (через `find_package(wxWidgets 3.2)`). В `wx-linux` glob исключает точки входа mini/smoke, добавлены `flyhttp_test` и опция `FLYLINK_BUILD_WX_CORE`.
