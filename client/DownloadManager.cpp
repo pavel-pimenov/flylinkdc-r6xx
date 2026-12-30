@@ -1426,7 +1426,11 @@ std::string DownloadManager::get_torrent_name(const libtorrent::sha1_hash& p_sha
 		if (h.is_valid())
 		{
 			const torrent_status st = h.status(torrent_handle::query_name | torrent_handle::query_save_path); // );
-			return st.save_path + PATH_SEPARATOR + st.name;
+			if (st.save_path.empty())
+				return st.name;
+			if (st.save_path.back() == PATH_SEPARATOR)
+				return st.save_path + st.name;
+			return st.save_path + PATH_SEPARATOR_STR + st.name;
 		}
 	}
 	return "";

@@ -1,11 +1,8 @@
-﻿# ╨Ш╤Б╤В╨╛╤А╨╕╤П ╨╕╨╖╨╝╨╡╨╜╨╡╨╜╨╕╨╣ FlylinkDC++
+﻿## 2026-12-30 (1) - Linux/POSIX: безопасная склейка пути торрента
+- `client/DownloadManager.cpp`: `get_torrent_name()` теперь собирает путь сохранения торрента безопасно (`save_path` пустой -> только имя; есть завершающий разделитель -> конкатенация без дублирования; иначе вставляется `PATH_SEPARATOR_STR`). Устраняет латентную склейку `save_path + name` без разделителя на POSIX/Windows.
+- Проверка: `cmake --build build-wx -j4` (`flylinkdc_core`, `flylinkdc_wx`, `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED.
 
-
-
-
-
-
-## 2026-12-29 (10) - wxWidgets: Queue/Finished/Transfers/Users/PM подключены к ядру
+## 2026-12-29 (10) - wxWidgets: Queue/Finished/Transfers/Users/PM подключены к ядруs: Queue/Finished/Transfers/Users/PM подключены к ядру
 - `windows/wxQueueFrame.h/.cpp`: панель очереди подключена к `QueueManager` (чтение через `LockFileQueueShared`, слушатель `QueueManagerListener` с обновлением через `CallAfter`). Показываются цель/размер/приоритет/источники/статус/TTH, есть фильтр, удаление выбранного/всех, pause/resume, toggle auto-priority. В UI-only сборке без `FLYLINKDC_WITH_CORE` остаётся информационная заглушка.
 - `windows/wxFinishedFrame.h/.cpp`: история Finished Downloads/Uploads подключена к `FinishedManager` (`lockList`/копирование snapshot, `removeItem`/`removeAll`, `FinishedManagerListener`).
 - `windows/wxTransfersPane.h/.cpp`: нижняя панель передач показывает активные download/upload из `DownloadManagerListener::Tick`/`UploadManagerListener::Tick` (`TransferData`: пользователь, хаб, статус, скорость, размер, путь) и сводку D/U скоростей.

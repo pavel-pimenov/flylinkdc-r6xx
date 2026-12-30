@@ -1,6 +1,9 @@
-﻿
+﻿## 2026-12-30 (1) — Linux/POSIX: безопасная склейка пути торрента
+- [x] `client/DownloadManager.cpp`: `get_torrent_name()` собирает путь как `save_path + PATH_SEPARATOR_STR + name` с проверкой пустого `save_path` и наличия завершающего разделителя (защита от склейки `dir` + `name` на POSIX/Windows).
+- [x] Сборка `cmake --build build-wx -j4` (`flylinkdc_core` + `flylinkdc_wx` + `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED.
+- [ ] Дальше: аудит остальных POSIX-проблем (локальные пути в Queue/Share/DirectoryListing протокольные `\`, `File::isAbsolute`/Win32-предположения в core, wx UI пути/настройки), smoke-запуск `flylinkdc_wx_core` на Linux.
 
-## 2026-12-29 (10) — wxWidgets: Queue/Finished/Transfers/Users/PM подключены к ядру
+## 2026-12-29 (10) — wxWidgets: Queue/Finished/Transfers/Users/PM подключены к ядруру
 - [x] `windows/wxQueueFrame.*`: реальная очередь `QueueManager` (`LockFileQueueShared`, `QueueManagerListener` + `CallAfter`), фильтр, remove/remove all, pause/resume/auto priority, колонки size/status/users/TTH.
 - [x] `windows/wxFinishedFrame.*`: реальные списки `FinishedManager` (DL/UL, `lockList`/`removeItem`/`removeAll`, фильтр, `FinishedManagerListener`).
 - [x] `windows/wxTransfersPane.*`: снимки активных передач из `DownloadManagerListener::Tick`/`UploadManagerListener::Tick` (`TransferData`: пользователь/хаб/статус/скорость/размер/путь), сводка скоростей.
