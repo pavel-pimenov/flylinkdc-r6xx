@@ -1,4 +1,9 @@
-﻿## 2026-12-30 (3) - Linux/POSIX: регистронезависимые wildcard-паттерны File/FileFindIter
+﻿## 2026-12-30 (4) - Linux/POSIX: единая проверка границы пути в ShareManager
+- `client/Util.h`: добавлены `Util::isPathSeparator()` и `Util::isPathInside(path, prefix)` — общий case-insensitive helper для проверки, что путь совпадает с префиксом каталога или находится внутри него; граница принимается только по `/`, `\` или `PATH_SEPARATOR`, поэтому префикс без завершающего разделителя обрабатывается корректно.
+- `client/ShareManager.cpp`: `destinationShared()`, `isShareFolder()`, `addExcludeFolder()`, `removeExcludeFolder()` используют `Util::isPathInside()` вместо разрозненных префиксных сравнений. Исправляет ложные срабатывания вида `.../share2` как подкаталог `.../share` и делает логику исключений/проверки шары одинаковой для POSIX и Windows-путей.
+- Проверка: `cmake --build build-wx -j4` (`flylinkdc_core`, `flylinkdc_wx`, `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED; отдельный smoke-test `Util::isPathInside` (границы `/`/`\`, case-insensitive, корень без завершающего разделителя) — PASS.
+
+## 2026-12-30 (3) - Linux/POSIX: регистронезависимые wildcard-паттерны File/FileFindIter
 - `client/File.cpp` (POSIX-ветка): `flyPatternMatch()` передаёт `FNM_CASEFOLD` в `fnmatch()`, приводя поведение `File::findFiles()`/`FileFindIter` к Windows-register-insensitive wildcard-поиску (`*.xml*`, `*.XML`, `*.log`). Сохранена special-case обработка `*`/`*.*` как «все файлы».
 - Проверка: `cmake --build build-wx -j4` (`flylinkdc_core`, `flylinkdc_wx`, `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED; отдельный POSIX-тест `File::findFiles()`/`FileFindIter` на смешанном регистре (`Mix.XML`, `list.xml.bz2`, `*.*`, `*.XML`) — PASS.
 

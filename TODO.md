@@ -1,4 +1,10 @@
-﻿## 2026-12-30 (3) — Linux/POSIX: регистронезависимые wildcard-паттерны File/FileFindIter
+﻿## 2026-12-30 (4) — Linux/POSIX: единая проверка границы пути в ShareManager
+- [x] `client/Util.h`: добавлен helper `Util::isPathSeparator()` / `Util::isPathInside(path, prefix)` — case-insensitive проверка "тот же путь или внутри каталога" с границей по `/`/`\`/`PATH_SEPARATOR` (поддержка корня без завершающего разделителя).
+- [x] `client/ShareManager.cpp`: `destinationShared()`, `isShareFolder()`, `addExcludeFolder()`, `removeExcludeFolder()` переведены на `Util::isPathInside()`; закрыт ложный match префикса (`share2` внутри `share`) и унифицирована обработка исключений share на POSIX/Windows.
+- [x] Проверка: `cmake --build build-wx -j4` (`flylinkdc_core`, `flylinkdc_wx`, `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED; отдельный smoke-test `Util::isPathInside` (POSIX/Windows-смешанные разделители, case-insensitive, no-trailing-sep) — PASS.
+- [ ] Дальше: smoke-запуск `flylinkdc_wx_core` на Linux (GUI/настройки/шары), аудит wx UI путей и оставшихся мест с сырой склейкой/сравнением путей без boundary-check.
+
+## 2026-12-30 (3) — Linux/POSIX: регистронезависимые wildcard-паттерны File/FileFindIter
 - [x] `client/File.cpp` (POSIX): `flyPatternMatch()` использует `FNM_CASEFOLD`, чтобы `File::findFiles()` и `FileFindIter` вели себя как Windows-шаблоны (`*.xml*`, `*.XML`, `*.log`) при сканировании шары/списков файлов/логов.
 - [x] Проверка: `cmake --build build-wx -j4` — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED; отдельный POSIX-тест `File::findFiles`/`FileFindIter` с `Mix.XML`, `list.xml.bz2`, `*.*`, `*.XML` — PASS.
 - [ ] Дальше: smoke-запуск `flylinkdc_wx_core` на Linux, аудит wx UI-путей/настроек и протокольных `\\` в DirectoryListing.

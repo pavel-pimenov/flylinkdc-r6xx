@@ -237,15 +237,8 @@ bool ShareManager::destinationShared(const string& file_or_dir_name)
 		// the name of the share can be empty and the path can be shorter than the name
 		if (i->first.empty() || file_or_dir_name.size() < i->first.size())
 			continue;
-		if (strnicmp(i->first, file_or_dir_name, i->first.size()) == 0)
-		{
-			if (file_or_dir_name.size() == i->first.size())
-				return true;
-			const bool l_shareEndsWithSep = (i->first.back() == PATH_SEPARATOR || i->first.back() == '/' || i->first.back() == '\\');
-			const char l_boundary = file_or_dir_name[i->first.size()];
-			if (l_shareEndsWithSep || l_boundary == PATH_SEPARATOR || l_boundary == '/' || l_boundary == '\\')
-				return true;
-		}
+		if (Util::isPathInside(file_or_dir_name, i->first))
+			return true;
 	}
 	return false;
 }
@@ -3284,19 +3277,11 @@ bool ShareManager::isShareFolder(const string& path, bool thoroughCheck /* = fal
 		for (auto i = g_shares.cbegin(); i != g_shares.cend(); ++i)
 		{
 			const auto &l_shares = i->first;
-			// is it a perfect match
-			if (path.size() == l_shares.size() && stricmp(path, l_shares) == 0)
-				return true;
-			else if (path.size() > l_shares.size()) // this might be a subfolder of a shared folder
+			// exact match or a subfolder of a shared folder (directory boundary enforced)
+			if (Util::isPathInside(path, l_shares))
 			{
-				// Accept both normalized roots ending with a separator and roots without one.
-				const bool l_shareEndsWithSep = !l_shares.empty() && (l_shares.back() == PATH_SEPARATOR || l_shares.back() == '/' || l_shares.back() == '\\');
-				const char l_boundary = path[l_shares.size()];
-				if (Text::isEqualsSubstringIgnoreCase(path, l_shares) && (l_shareEndsWithSep || l_boundary == PATH_SEPARATOR || l_boundary == '/' || l_boundary == '\\'))
-				{
-					result = true;
-					break;
-				}
+				result = true;
+				break;
 			}
 		}
 		if (!result)
@@ -3309,16 +3294,8 @@ bool ShareManager::isShareFolder(const string& path, bool thoroughCheck /* = fal
 		if (stricmp(path, *j) == 0)
 			return false;
 			
-		if (thoroughCheck)
-		{
-			if (path.size() > j->size())
-			{
-				const bool l_exEndsWithSep = !j->empty() && (j->back() == PATH_SEPARATOR || j->back() == '/' || j->back() == '\\');
-				const char l_boundary = path[j->size()];
-				if (Text::isEqualsSubstringIgnoreCase(path, *j) && (l_exEndsWithSep || l_boundary == PATH_SEPARATOR || l_boundary == '/' || l_boundary == '\\'))
-					return false;
-			}
-		}
+		if (thoroughCheck && Util::isPathInside(path, *j))
+			return false;
 	}
 	return true;
 }
@@ -3331,44 +3308,35 @@ int64_t ShareManager::addExcludeFolder(const string &path)
 	bool result = false;
 	for (auto i = g_shares.cbegin(); i != g_shares.cend(); ++i)
 	{
-		if (path.size() > i->first.size())
+		if (path.size() > i->first.size() && Util::isPathInside(path, i->first))
 		{
-			if (Text::isEqualsSubstringIgnoreCase(path, i->first))
-			{
-				result = true;
-				break;
-			}
+			result = true;
+			break;
 		}
 	}
 	
 	if (!result)
 		return 0;
 		
-	// Make sure this not a subfolder of an already excluded folder
+	// Make sure this is not the same as or a subfolder of an already excluded folder
 	for (auto j = g_notShared.cbegin(); j != g_notShared.cend(); ++j)
 	{
-		if (path.size() >= j->size())
-		{
-			if (Text::isEqualsSubstringIgnoreCase(path, *j))
-				return 0;
-		}
+		if (Util::isPathInside(path, *j))
+			return 0;
 	}
 	
 	// remove all sub folder excludes
 	int64_t bytesNotCounted = 0;
 	for (auto j = g_notShared.cbegin(); j != g_notShared.cend(); ++j)
 	{
-		if (path.size() < j->size())
+		if (path.size() < j->size() && Util::isPathInside(*j, path))
 		{
-			if (Text::isEqualsSubstringIgnoreCase(*j, path))
-			{
-				bytesNotCounted += Util::getDirSize(*j);
-				j = g_notShared.erase(j);
-				if (g_notShared.empty())
-					break;
-				if (j != g_notShared.begin())
-					--j;
-			}
+			bytesNotCounted += Util::getDirSize(*j);
+			j = g_notShared.erase(j);
+			if (g_notShared.empty())
+				break;
+			if (j != g_notShared.begin())
+				--j;
 		}
 	}
 	
@@ -3386,19 +3354,16 @@ int64_t ShareManager::removeExcludeFolder(const string &path, bool returnSize /*
 	// remove all sub folder excludes
 	for (auto j = g_notShared.cbegin(); j != g_notShared.cend(); ++j)
 	{
-		if (path.size() <= j->size())
+		if (Util::isPathInside(*j, path))
 		{
-			if (Text::isEqualsSubstringIgnoreCase(*j, path))
-			{
-				if (returnSize) // this needs to be false if the files don't exist anymore
-					bytesAdded += Util::getDirSize(*j);
-					
-				j = g_notShared.erase(j);
-				if (g_notShared.empty())
-					break;
-				if (j != g_notShared.begin())
-					--j;
-			}
+			if (returnSize) // this needs to be false if the files don't exist anymore
+				bytesAdded += Util::getDirSize(*j);
+				
+			j = g_notShared.erase(j);
+			if (g_notShared.empty())
+				break;
+			if (j != g_notShared.begin())
+				--j;
 		}
 	}
 	

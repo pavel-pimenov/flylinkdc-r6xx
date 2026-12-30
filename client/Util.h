@@ -435,6 +435,24 @@ class Util : public BaseUtil
 			const auto i = path.rfind(PATH_SEPARATOR);
 			return (i != string_t::npos) ? path.substr(i + 1) : path;
 		}
+		static bool isPathSeparator(char p_ch)
+		{
+			return p_ch == PATH_SEPARATOR || p_ch == '/' || p_ch == '\\';
+		}
+		/** Case-insensitive check that p_path is p_prefix itself or lies inside it,
+		requiring a directory boundary when p_prefix has no trailing separator. */
+		static bool isPathInside(const string& p_path, const string& p_prefix)
+		{
+			if (p_prefix.empty() || p_path.size() < p_prefix.size())
+				return false;
+			if (!Text::isEqualsSubstringIgnoreCase(p_path, p_prefix))
+				return false;
+			if (p_path.size() == p_prefix.size())
+				return true;
+			if (isPathSeparator(p_prefix.back()))
+				return true;
+			return isPathSeparator(p_path[p_prefix.size()]);
+		}
 		static string getFileExtWithoutDot(const string& path)
 		{
 			const auto i = path.rfind('.');
