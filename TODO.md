@@ -1,4 +1,9 @@
-﻿## 2026-12-30 (1) — Linux/POSIX: безопасная склейка пути торрента
+﻿## 2026-12-30 (2) — Linux/POSIX: границы путей в ShareManager::isShareFolder
+- [x] `client/ShareManager.cpp`: `isShareFolder()` и `destinationShared()` на POSIX/Windows корректно распознают подпапки/корни и исключения, даже если корень share хранится без завершающего разделителя (проверка границы по `/`/`\`/`PATH_SEPARATOR`).
+- [x] Сборка `cmake --build build-wx -j4` (`flylinkdc_core` + `flylinkdc_wx` + `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED.
+- [ ] Дальше: аудит остальных POSIX-проблем (DirectoryListing protocol `\` vs local paths, ShareManager/Queue path boundary cases, smoke `flylinkdc_wx_core` на Linux).
+
+## 2026-12-30 (1) — Linux/POSIX: безопасная склейка пути торрента
 - [x] `client/DownloadManager.cpp`: `get_torrent_name()` собирает путь как `save_path + PATH_SEPARATOR_STR + name` с проверкой пустого `save_path` и наличия завершающего разделителя (защита от склейки `dir` + `name` на POSIX/Windows).
 - [x] Сборка `cmake --build build-wx -j4` (`flylinkdc_core` + `flylinkdc_wx` + `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED.
 - [ ] Дальше: аудит остальных POSIX-проблем (локальные пути в Queue/Share/DirectoryListing протокольные `\`, `File::isAbsolute`/Win32-предположения в core, wx UI пути/настройки), smoke-запуск `flylinkdc_wx_core` на Linux.

@@ -237,9 +237,14 @@ bool ShareManager::destinationShared(const string& file_or_dir_name)
 		// the name of the share can be empty and the path can be shorter than the name
 		if (i->first.empty() || file_or_dir_name.size() < i->first.size())
 			continue;
-		if (strnicmp(i->first, file_or_dir_name, i->first.size()) == 0 && file_or_dir_name[i->first.size() - 1] == PATH_SEPARATOR)
+		if (strnicmp(i->first, file_or_dir_name, i->first.size()) == 0)
 		{
-			return true;
+			if (file_or_dir_name.size() == i->first.size())
+				return true;
+			const bool l_shareEndsWithSep = (i->first.back() == PATH_SEPARATOR || i->first.back() == '/' || i->first.back() == '\\');
+			const char l_boundary = file_or_dir_name[i->first.size()];
+			if (l_shareEndsWithSep || l_boundary == PATH_SEPARATOR || l_boundary == '/' || l_boundary == '\\')
+				return true;
 		}
 	}
 	return false;
@@ -3284,8 +3289,10 @@ bool ShareManager::isShareFolder(const string& path, bool thoroughCheck /* = fal
 				return true;
 			else if (path.size() > l_shares.size()) // this might be a subfolder of a shared folder
 			{
-				// if the left-hand side matches and there is a separator in the remainder then it is a subfolder
-				if (Text::isEqualsSubstringIgnoreCase(path, l_shares) && path.find(PATH_SEPARATOR, l_shares.size()) != string::npos)
+				// Accept both normalized roots ending with a separator and roots without one.
+				const bool l_shareEndsWithSep = !l_shares.empty() && (l_shares.back() == PATH_SEPARATOR || l_shares.back() == '/' || l_shares.back() == '\\');
+				const char l_boundary = path[l_shares.size()];
+				if (Text::isEqualsSubstringIgnoreCase(path, l_shares) && (l_shareEndsWithSep || l_boundary == PATH_SEPARATOR || l_boundary == '/' || l_boundary == '\\'))
 				{
 					result = true;
 					break;
@@ -3306,7 +3313,9 @@ bool ShareManager::isShareFolder(const string& path, bool thoroughCheck /* = fal
 		{
 			if (path.size() > j->size())
 			{
-				if (Text::isEqualsSubstringIgnoreCase(path, *j) && path[j->size()] == PATH_SEPARATOR)
+				const bool l_exEndsWithSep = !j->empty() && (j->back() == PATH_SEPARATOR || j->back() == '/' || j->back() == '\\');
+				const char l_boundary = path[j->size()];
+				if (Text::isEqualsSubstringIgnoreCase(path, *j) && (l_exEndsWithSep || l_boundary == PATH_SEPARATOR || l_boundary == '/' || l_boundary == '\\'))
 					return false;
 			}
 		}

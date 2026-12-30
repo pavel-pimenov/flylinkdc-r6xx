@@ -1,4 +1,8 @@
-﻿## 2026-12-30 (1) - Linux/POSIX: безопасная склейка пути торрента
+﻿## 2026-12-30 (2) - Linux/POSIX: границы путей в ShareManager::isShareFolder
+- `client/ShareManager.cpp`: `isShareFolder()` и `destinationShared()` теперь считают подпапкой/корнем share только путь с корректной границей каталога (`PATH_SEPARATOR` или `/`/`\`) и поддерживают корни share/exclude без завершающего разделителя. Исправляет ложные отрицания/пропуски при thorough-проверке и проверке destination-shared на POSIX.
+- Проверка: `cmake --build build-wx -j4` (`flylinkdc_core`, `flylinkdc_wx`, `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED.
+
+## 2026-12-30 (1) - Linux/POSIX: безопасная склейка пути торрента
 - `client/DownloadManager.cpp`: `get_torrent_name()` теперь собирает путь сохранения торрента безопасно (`save_path` пустой -> только имя; есть завершающий разделитель -> конкатенация без дублирования; иначе вставляется `PATH_SEPARATOR_STR`). Устраняет латентную склейку `save_path + name` без разделителя на POSIX/Windows.
 - Проверка: `cmake --build build-wx -j4` (`flylinkdc_core`, `flylinkdc_wx`, `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED.
 
