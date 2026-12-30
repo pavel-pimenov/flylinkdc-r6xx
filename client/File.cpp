@@ -814,7 +814,9 @@ bool flyPatternMatch(const string& p_name, const string& p_pattern)
 {
 	if (p_pattern.empty() || p_pattern == "*" || p_pattern == "*.*")
 		return true;
-	return ::fnmatch(p_pattern.c_str(), p_name.c_str(), 0) == 0;
+	// Windows wildcards are case-insensitive; keep POSIX globbing consistent
+	// when scanning share directories or looking for *.xml* / *.log file lists.
+	return ::fnmatch(p_pattern.c_str(), p_name.c_str(), FNM_CASEFOLD) == 0;
 }
 
 void flyFillDirData(const string& p_dir, const string& p_name, FileFindIter::DirData& p_data)

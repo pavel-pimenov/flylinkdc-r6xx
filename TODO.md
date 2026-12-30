@@ -1,4 +1,9 @@
-﻿## 2026-12-30 (2) — Linux/POSIX: границы путей в ShareManager::isShareFolder
+﻿## 2026-12-30 (3) — Linux/POSIX: регистронезависимые wildcard-паттерны File/FileFindIter
+- [x] `client/File.cpp` (POSIX): `flyPatternMatch()` использует `FNM_CASEFOLD`, чтобы `File::findFiles()` и `FileFindIter` вели себя как Windows-шаблоны (`*.xml*`, `*.XML`, `*.log`) при сканировании шары/списков файлов/логов.
+- [x] Проверка: `cmake --build build-wx -j4` — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED; отдельный POSIX-тест `File::findFiles`/`FileFindIter` с `Mix.XML`, `list.xml.bz2`, `*.*`, `*.XML` — PASS.
+- [ ] Дальше: smoke-запуск `flylinkdc_wx_core` на Linux, аудит wx UI-путей/настроек и протокольных `\\` в DirectoryListing.
+
+## 2026-12-30 (2) — Linux/POSIX: границы путей в ShareManager::isShareFolder
 - [x] `client/ShareManager.cpp`: `isShareFolder()` и `destinationShared()` на POSIX/Windows корректно распознают подпапки/корни и исключения, даже если корень share хранится без завершающего разделителя (проверка границы по `/`/`\`/`PATH_SEPARATOR`).
 - [x] Сборка `cmake --build build-wx -j4` (`flylinkdc_core` + `flylinkdc_wx` + `flylinkdc_wx_core`) — PASS; `build-wx/flyhttp_test` — ALL TESTS PASSED.
 - [ ] Дальше: аудит остальных POSIX-проблем (DirectoryListing protocol `\` vs local paths, ShareManager/Queue path boundary cases, smoke `flylinkdc_wx_core` на Linux).
